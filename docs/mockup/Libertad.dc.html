@@ -64,7 +64,7 @@ main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { aporte: 800, gastos: 4000, rend: 6 }; }
+  constructor(props) { super(props); this.state = { aporte: 800, gastos: 4000, rend: 7 }; }
   renderVals() {
     const s = this.state, W = 560, H = 200;
     const P0 = 45000, RENT = 0, SUP = 85000, SUPA = 900, AGE = 34, Y0 = 2026;
@@ -89,7 +89,7 @@ class Component extends DCLogic {
       aporte: s.aporte, gastos: s.gastos, rend: s.rend,
       aporteTxt: fmt(s.aporte), gastosTxt: fmt(s.gastos), rendTxt: String(s.rend).replace('.', ',') + ' %', realTxt: String(Math.round(r * 1000) / 10).replace('.', ',') + ' %',
       set_aporte: slide('aporte'), set_gastos: slide('gastos'), set_rend: slide('rend'),
-      reset: () => this.setState({ aporte: 800, gastos: 4000, rend: 6 }),
+      reset: () => this.setState({ aporte: 800, gastos: 4000, rend: 7 }),
       targetTxt: fmt(target),
       result: hit === null ? 'Con estos números no llegas en 60 años' : 'Llegas en ' + (Y0 + hit) + ' (' + hit + (hit === 1 ? ' año)' : ' años)'),
       resultSub: hit === null ? 'Prueba invertir un poco más al mes o bajar tus gastos.' : 'Invirtiendo ' + fmt(s.aporte) + ' al mes con ' + String(s.rend).replace('.', ',') + ' % al año, tus ingresos pasivos alcanzan tus gastos de ' + fmt(s.gastos) + '.',
