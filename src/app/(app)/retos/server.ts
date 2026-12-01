@@ -8,7 +8,7 @@ import { fetchAll, must } from "@/server/data";
 import { award, notify, tryChallengeBadge } from "@/server/rewards";
 import type { Session } from "@/server/session";
 import {
-  dayNumber, dotsFor, goalShown, imageSrc, isDaily, joinable, phaseOf, rangeLabel, retoSignal, wildcardsLeft,
+  communityCount, communityRange, dayNumber, dotsFor, goalShown, imageSrc, isDaily, joinable, phaseOf, rangeLabel, retoSignal, showCommunityCount, wildcardsLeft,
   type Action, type Audience, type Dot, type Measure, type RetoSignal,
 } from "./lib";
 import { M, type RetosMessages } from "./messages";
@@ -47,7 +47,9 @@ export type ActiveView = {
 export type AvailableView = { challengeId: string; title: string; who: string; how: string; img: string; start: string; prize: string };
 export type FinishedView = { memberId: string; title: string; detail: string; points: number };
 export type BoardView = { memberId: string; title: string; on: boolean; rows: { pos: number; name: string; days: string; me: boolean }[] };
-export type RetosData = { active: ActiveView[]; available: AvailableView[]; finished: FinishedView[]; board: BoardView | null };
+/** Reto de la comunidad: fecha fija, publicado, que aún no termina. `people` ya viene listo ("1,240 personas participando") o "" si son menos de 10. */
+export type CommunityView = { challengeId: string; title: string; dates: string; by: string; people: string; joined: boolean };
+export type RetosData = { active: ActiveView[]; available: AvailableView[]; finished: FinishedView[]; board: BoardView | null; community: CommunityView[] };
 
 /** "+100 pts y la insignia "Colchón listo"" · "+30 pts" · "solo el hábito". Puntos solo si los logros están encendidos. */
 export function prizeText(m: RetosMessages, points: number, badge: string | null, gamification: boolean): string {
@@ -171,7 +173,28 @@ export async function loadRetos(s: Session, opts: { board?: boolean } = {}): Pro
       rows: rows.map((r, i) => ({ pos: i + 1, name: r.me ? m.boardMe : r.name || "—", days: r.days === 1 ? m.boardDay : fill(m.boardDays, { n: r.days }), me: r.me })),
     };
   }
-  return { active, available, finished, board };
+
+  // Retos de la comunidad: con fecha fija y que aún no terminan. El número de personas solo si son 10 o más (la base
+  // devuelve 0 por debajo); si la función no existe aún (migración 045 sin aplicar) o falla, se muestra sin número.
+  const fixed = challenges.filter((c) => c.starts_on && stillForMe.has(c.id) && joinable(c.starts_on, c.days, s.today));
+  let counts = new Map<string, number>();
+  if (fixed.length) {
+    const cr = await db.rpc("challenge_community");
+    if (!cr.error) counts = new Map(((cr.data ?? []) as { challenge_id: string; people: number }[]).map((r) => [r.challenge_id, r.people]));
+    else if (!notReady(cr.error)) console.error("[retos] comunidad", cr.error.code ?? "");
+  }
+  const joinedIds = new Set(members.filter((x) => x.status === "done" || (x.status === "active" && phaseOf(s.today, x.start_on, byId.get(x.challenge_id)?.days ?? 0) !== "ended")).map((x) => x.challenge_id));
+  const community: CommunityView[] = fixed.map((c) => {
+    const n = counts.get(c.id);
+    const creator = info.get(c.id)?.creator;
+    return {
+      challengeId: c.id, title: c.title, dates: communityRange(c.starts_on!, c.days, s.locale),
+      by: creator ? fill(m.commBy, { name: creator }) : c.description.trim(),
+      people: showCommunityCount(n) ? fill(m.commPeople, { n: communityCount(n) }) : "",
+      joined: joinedIds.has(c.id),
+    };
+  });
+  return { active, available, finished, board, community };
 }
 
 /**

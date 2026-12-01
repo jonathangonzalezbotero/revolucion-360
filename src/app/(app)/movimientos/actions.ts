@@ -11,7 +11,7 @@ import { legFor, parseGoalChoice } from "@/lib/engine/metas";
 import { cleanTag, MAX_TAGS, mergeTags, tagsChanged } from "@/lib/engine/registro";
 import { MAX_WATCHED } from "../analisis/lib";
 import { awardGoal, raw, syncGoalLinks, type Crossed } from "../metas/server";
-import { anchorDayOf, nextRecurringDate, rulePattern, signed, splitInTwo, type RecFrequency } from "./lib";
+import { anchorDayOf, goalTakesTxs, nextRecurringDate, rulePattern, signed, splitInTwo, type RecFrequency } from "./lib";
 import { M } from "./messages";
 import { clearMark, insertManualTx, lineForDate, lineOfYear, suggestionFor, txBetween } from "./server";
 import { countChallenge } from "../retos/server";
@@ -48,8 +48,9 @@ async function createRecurring(s: Session, r: RecInput): Promise<string | null> 
 }
 
 /** La meta de un recurrente: activa (ni archivada ni cumplida), porque cada movimiento nace como aporte. */
-async function activeGoal(s: Session, goalId: string): Promise<boolean> {
-  return !!must(await s.supabase.from("goals").select("id").eq("id", goalId).is("archived_at", null).is("completed_at", null).maybeSingle());
+async function activeGoal(s: Session, goalId: string): Promise<"ok" | "own" | "none"> {
+  const g = must(await s.supabase.from("goals").select("id, account_mode").eq("id", goalId).is("archived_at", null).is("completed_at", null).maybeSingle());
+  return !g ? "none" : goalTakesTxs(g) ? "ok" : "own";
 }
 
 /** Recurrente que nace de un movimiento: empieza en la fecha siguiente y el movimiento queda apuntando a él. */
@@ -77,7 +78,9 @@ export async function addRecurring(input: unknown) {
     // muy atrás generaría decenas de movimientos de golpe al abrir la pantalla
     if (p.data.first < addDays(s.today, -62)) return fail(m.errors.future);
     if (p.data.lineId && !(await lineOfYear(s, p.data.lineId, p.data.first))) return fail(m.errors.line);
-    if (p.data.goalId && !(await activeGoal(s, p.data.goalId))) return fail(s.t.errors.notFound);
+    const g = p.data.goalId ? await activeGoal(s, p.data.goalId) : "ok";
+    if (g === "own") return fail(m.errors.goalOwn);
+    if (g === "none") return fail(s.t.errors.notFound);
     const created = await createRecurring(s, {
       description: p.data.description, amountCents: signed(abs, p.data.direction), accountId: p.data.accountId, categoryId: p.data.categoryId,
       lineId: p.data.lineId, frequency: p.data.frequency, nextDate: p.data.first, anchorDay: anchorDayOf(p.data.first, p.data.frequency), goalId: p.data.goalId,
@@ -105,7 +108,9 @@ export async function updateRecurring(input: unknown) {
     if (p.data.first !== cur.next_date && p.data.first < addDays(s.today, -62)) return fail(m.errors.future);
     if (p.data.lineId && !(await lineOfYear(s, p.data.lineId, p.data.first))) return fail(m.errors.line);
     const curGoal = (cur as { goal_id?: string | null }).goal_id ?? null;
-    if (p.data.goalId && p.data.goalId !== curGoal && !(await activeGoal(s, p.data.goalId))) return fail(s.t.errors.notFound);
+    const g = p.data.goalId && p.data.goalId !== curGoal ? await activeGoal(s, p.data.goalId) : "ok";
+    if (g === "own") return fail(m.errors.goalOwn);
+    if (g === "none") return fail(s.t.errors.notFound);
     const amountCents = signed(abs, p.data.direction);
     const same = must(await s.supabase.from("recurring").select("id").eq("description", p.data.description).eq("amount_cents", amountCents).eq("frequency", p.data.frequency).neq("id", cur.id).limit(1));
     if (same.length) return fail(m.errors.recExists);
@@ -406,8 +411,9 @@ export async function setTxGoal(input: unknown) {
     type Leg = { id: string; amount_cents: number; kind: string; transfer_pair_id: string | null; parent_id: string | null };
     const tx = (must(await db.from("transactions").select("id, amount_cents, kind, transfer_pair_id, parent_id").eq("id", p.data.id).is("deleted_at", null)) as Leg[])[0];
     if (!tx || tx.parent_id) return fail(s.t.errors.notFound);
-    const goal = choice ? must(await s.supabase.from("goals").select("id, name, completed_at").eq("id", choice.goalId).is("archived_at", null).maybeSingle()) : null;
+    const goal = choice ? must(await s.supabase.from("goals").select("id, name, completed_at, account_mode").eq("id", choice.goalId).is("archived_at", null).maybeSingle()) : null;
     if (choice && (!goal || (choice.role === "in" && goal.completed_at))) return fail(s.t.errors.notFound);
+    if (goal && !goalTakesTxs(goal)) return fail(M[s.locale].errors.goalOwn);
     const pair = tx.kind === "transfer" && tx.transfer_pair_id
       ? (must(await db.from("transactions").select("id, amount_cents, kind, transfer_pair_id, parent_id").eq("id", tx.transfer_pair_id).is("deleted_at", null)) as Leg[])[0] ?? null : null;
     const legs = [tx.id, ...(pair ? [pair.id] : [])];

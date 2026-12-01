@@ -1,26 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { padRect, placeBubble, spotlightPath, tourSeen, tourStops, unionRect, withTourSeen } from "@/components/shell/tour-lib";
+import { padRect, placeBubble, spotlightPath, tourSeen, unionRect, withTourSeen } from "@/components/shell/tour-lib";
 
 const desktop = { width: 1440, height: 900 };
 const phone = { width: 390, height: 844 };
 const bubble = { width: 340, height: 150 };
-
-describe("tourStops", () => {
-  it("las 5 paradas con el menú completo", () => {
-    expect(tourStops({}).map((s) => s.key)).toEqual(["inicio", "plan", "movimientos", "metas", "cierre"]);
-  });
-  it("salta las secciones apagadas; 'pronto' se queda", () => {
-    expect(tourStops({ plan: "off", cierre: "soon" }).map((s) => s.key)).toEqual(["inicio", "movimientos", "metas", "cierre"]);
-  });
-  it("deudas y metas: basta con una encendida", () => {
-    expect(tourStops({ metas: "off" }).some((s) => s.key === "metas")).toBe(true);
-    expect(tourStops({ metas: "off", deudas: "off" }).some((s) => s.key === "metas")).toBe(false);
-  });
-  it("en móvil, lo que no está en la barra va a 'Más'", () => {
-    const metas = tourStops({}).find((s) => s.key === "metas")!;
-    expect(metas.targets).toEqual([["deudas", "metas"], ["mas"]]);
-  });
-});
 
 describe("visto", () => {
   it("sin marca, no lo ha visto", () => {

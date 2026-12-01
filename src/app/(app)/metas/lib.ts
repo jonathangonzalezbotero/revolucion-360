@@ -1,6 +1,6 @@
 // Cálculos propios de Metas (puros, con pruebas en tests/cuentas-metas.test.ts).
 import { ILLU } from "@/lib/images";
-import { daysInMonth, iso, monthShort, parts, payDatesInMonth, type Cents, type GoalPlan, type ISODate, type Tier } from "@/lib/engine";
+import { daysInMonth, goalSaved, iso, monthShort, parts, payDatesInMonth, type Cents, type GoalPlan, type ISODate, type Tier } from "@/lib/engine";
 import { etaDate, type GoalOutlook } from "@/lib/engine/metas";
 import { isGoalKey, readObjectives, type GoalKey } from "@/app/(onboarding)/bienvenida/lib";
 
@@ -169,4 +169,54 @@ export function planOutlook(base: GoalOutlook, contribution: Contribution | null
   const monthly = monthlyEquivalent(contribution);
   const when = etaDate(remainingCents, monthly, today);
   return when ? { kind: "plan", amountCents: contribution.amountCents, frequency: contribution.frequency, when } : base;
+}
+
+/** Cuenta y modo juntos: sin cuenta no hay modo; con cuenta y sin modo queda compartida (como las metas de antes). null = falta elegir la cuenta. */
+export function resolveAccount(d: { accountId: string; accountMode: "own" | "shared" | null }): { accountId: string | null; accountMode: "own" | "shared" | null } | null {
+  if (d.accountMode && !d.accountId) return null;
+  if (!d.accountId) return { accountId: null, accountMode: null };
+  return { accountId: d.accountId, accountMode: d.accountMode ?? "shared" };
+}
+
+export type AccountMode = "own" | "shared";
+
+/** Lo ahorrado de una meta según dónde guarda la plata: cuenta propia = saldo de la cuenta; si no, la suma de aportes. */
+export function savedFor(mode: AccountMode | null, accountBalanceCents: Cents, entries: Cents[]): Cents {
+  return goalSaved(mode === "own" ? { kind: "own", accountBalanceCents } : { kind: "shared", entries });
+}
+
+/** ¿Se puede elegir "Fondo de emergencia"? No si otra meta activa (no cumplida) ya lo es. */
+export const fundTaken = (goals: { id: string; isEmergencyFund: boolean; completed: boolean }[], exceptId: string | null): boolean =>
+  goals.some((g) => g.id !== exceptId && g.isEmergencyFund && !g.completed);
+
+/**
+ * Una cuenta propia es de una sola meta activa. Devuelve la meta que estorba, o null si se puede usar:
+ * - quiere `own`: estorba cualquier otra meta activa que ya use esa cuenta (propia o compartida);
+ * - quiere `shared`: estorba una meta activa con cuenta propia ahí.
+ * Un `account_mode` vacío con cuenta (dato viejo) cuenta como compartida.
+ */
+export function accountConflict(
+  goals: { id: string; name: string; accountId: string | null; accountMode: string | null; completed: boolean }[],
+  accountId: string, mode: AccountMode, exceptId: string | null,
+): { name: string; reason: "own" | "shared" } | null {
+  for (const g of goals) {
+    if (g.id === exceptId || g.completed || g.accountId !== accountId) continue;
+    if (g.accountMode === "own") return { name: g.name, reason: "own" };
+    if (mode === "own") return { name: g.name, reason: "shared" };
+  }
+  return null;
+}
+
+/**
+ * ¿Es fondo de emergencia al guardar? Si el tipo no cambió, se conserva lo que ya tenía (el formulario solo sabe del tipo);
+ * la regla de un solo fondo se valida únicamente cuando la meta pasa de no-fondo a fondo (quien hoy tiene dos puede seguir editándolos).
+ */
+export function resolveFund(p: { curIsFund: boolean; curType: GoalType; newType: GoalType; wantsFund: boolean }): { isFund: boolean; checkOther: boolean } {
+  if (p.curType === p.newType) return { isFund: p.curIsFund, checkOther: false };
+  return { isFund: p.wantsFund, checkOther: p.wantsFund && !p.curIsFund };
+}
+
+/** Hitos que el saldo ya cruzó y que todavía no se han dado (`given` guarda "<idMeta>:<pct>"). */
+export function pendingMilestones<T extends number>(goalId: string, reached: readonly T[], given: ReadonlySet<string>): T[] {
+  return reached.filter((pct) => !given.has(`${goalId}:${pct}`));
 }

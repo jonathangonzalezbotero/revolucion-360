@@ -63,12 +63,15 @@ main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),
         <section aria-labelledby="secs" style="background: #FFFFFF; border-radius: 14px; border: 1px solid #E6E4DC; padding: 8px 22px 14px">
           <h2 id="secs" style="margin: 0; padding: 16px 0 6px; font-size: 17px; font-weight: 600">Secciones del menú</h2>
           <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 12px; color: #5F6359"><span>Inicio siempre está visible</span><span>Estado</span></div>
-          <sc-for list="{{ items }}" as="i" hint-placeholder-count="8">
+          <sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+          <h3 style="margin: 14px 0 2px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5F6359">{{ g.name }}</h3>
+          <sc-for list="{{ g.items }}" as="i" hint-placeholder-count="5">
             <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 60px; border-top: 1px solid #EFEDE6; padding: 8px 0">
               <strong style="flex: 1 1 160px; font-size: 15px">{{ i.name }}</strong>
               <div role="radiogroup" aria-label="Estado de {{ i.name }}" style="display: flex; gap: 2px; background: #F6F5F0; border-radius: 10px; padding: 3px"><sc-for list="{{ i.opts }}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{ o.checked }}" onClick="{{ o.pick }}" style="font: inherit; font-size: 12px; font-weight: 600; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: {{ o.bg }}; color: {{ o.fg }}; cursor: pointer">{{ o.l }}</button></sc-for></div>
               
             </div>
+          </sc-for>
           </sc-for>
           <p style="margin: 8px 0 0; font-size: 12px; color: #5F6359; line-height: 1.5"><strong>Próximamente:</strong> aparece en el menú con candado y no se puede abrir. <strong>Oculto:</strong> no aparece.</p>
         </section>
@@ -94,30 +97,34 @@ main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),
       <aside aria-labelledby="prev" style="flex: 1 1 260px; max-width: 300px; background: #FFFFFF; border-radius: 14px; border: 1px solid #E6E4DC; padding: 20px; display: flex; flex-direction: column; gap: 6px">
         <h2 id="prev" style="margin: 0 0 8px; font-size: 14px; font-weight: 600">Así lo ve un usuario</h2>
         <sc-for list="{{ preview }}" as="p" hint-placeholder-count="8">
-          <div style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; font-size: 14px; color: {{ p.fg }}; background: #F8F7F2"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #CFCCC2"></span><span style="flex: 1">{{ p.n }}</span><sc-if value="{{ p.soon }}" hint-placeholder-val="{{ false }}"><span style="font-size: 10px; font-weight: 600; color: #8A4B12">PRONTO</span></sc-if></div>
+          <sc-if value="{{ p.head }}" hint-placeholder-val="{{ false }}"><span style="font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8A8D83; padding: 10px 10px 2px">{{ p.n }}</span></sc-if>
+          <sc-if value="{{ p.row }}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; font-size: 14px; color: {{ p.fg }}; background: #F8F7F2"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #CFCCC2"></span><span style="flex: 1">{{ p.n }}</span><sc-if value="{{ p.soon }}" hint-placeholder-val="{{ false }}"><span style="font-size: 10px; font-weight: 600; color: #8A4B12">PRONTO</span></sc-if></div></sc-if>
         </sc-for>
       </aside>
     </div>
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1350}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { st: { 'Plan anual': 'on', 'Movimientos': 'on', 'Proyección': 'on', 'Análisis': 'on', 'Deudas e impuestos': 'on', 'Inversiones': 'on', 'Academia': 'soon', 'Cierre de mes': 'on' },
+    this.state = { st: { 'Plan anual': 'on', 'Movimientos': 'on', 'Proyección': 'on', 'Análisis': 'on', 'Cierre de mes': 'on', 'Resumen': 'on', 'Cuentas': 'on', 'Metas': 'on', 'Deudas e impuestos': 'on', 'Inversiones': 'on', 'Libertad financiera': 'on', 'Academia': 'soon', 'Retos': 'on' },
       flags: { csv: true, comercios: true, multimoneda: false, remesas: true } };
   }
   renderVals() {
     const s = this.state;
     const O = [['on', 'Visible'], ['soon', 'Próximamente'], ['off', 'Oculto']];
-    const items = Object.keys(s.st).map((name) => ({ name,
+    const G = [['Flujo de caja', ['Plan anual', 'Movimientos', 'Proyección', 'Análisis', 'Cierre de mes']], ['Patrimonio', ['Resumen', 'Cuentas', 'Metas', 'Deudas e impuestos', 'Inversiones', 'Libertad financiera']], ['Aprender', ['Academia', 'Retos']]];
+    const mk = (name) => ({ name,
       opts: O.map(([id, l]) => { const on = s.st[name] === id; return { l, checked: String(on), bg: on ? (id === 'off' ? '#8A4B12' : (id === 'soon' ? '#E3B800' : '#141612')) : 'transparent', fg: on ? (id === 'soon' ? '#141612' : '#FFFFFF') : '#5F6359', pick: () => this.setState({ st: Object.assign({}, s.st, { [name]: id }) }) }; })
-    }));
-    const preview = ['Inicio'].concat(Object.keys(s.st).filter((n) => s.st[n] !== 'off')).map((n) => ({ n, soon: s.st[n] === 'soon', fg: s.st[n] === 'soon' ? '#8A948F' : '#3A3D36' }));
+    });
+    const groups = G.map(([name, list]) => ({ name, items: list.map(mk) }));
+    const preview = [{ n: 'Inicio', soon: false, head: false, row: true, fg: '#3A3D36' }];
+    G.forEach(([gname, list]) => { const vis = list.filter((n) => s.st[n] !== 'off'); if (vis.length) { preview.push({ n: gname, soon: false, head: true, row: false, fg: '#3A3D36' }); vis.forEach((n) => preview.push({ n, soon: s.st[n] === 'soon', head: false, row: true, fg: s.st[n] === 'soon' ? '#8A948F' : '#3A3D36' })); } });
     const F = [['csv', 'Importar CSV', 'Subir extractos bancarios en Movimientos'], ['comercios', 'Comercios', 'Ranking y comercios vigilados en Análisis'], ['remesas', 'Familia y remesas', 'Categoría sugerida en el asistente'], ['multimoneda', 'Cuentas en otra moneda', 'En prueba: conversión automática']];
     const flags = F.map(([id, t, d]) => { const on = s.flags[id]; return { t, d, checked: String(on), track: on ? '#141612' : '#CFCCC2', knob: on ? '20px' : '2px', toggle: () => this.setState({ flags: Object.assign({}, s.flags, { [id]: !on }) }) }; });
-    return { items, preview, flags };
+    return { groups, preview, flags };
   }
 }
 </script>

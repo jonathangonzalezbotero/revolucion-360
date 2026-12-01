@@ -32,6 +32,7 @@ export function AddForm({ year, defaultMonth, selMonth, categories, links, initi
   const [name, setName] = useState("");
   const [catId, setCatIdRaw] = useState(categories.some((c) => c.id === initialCat) ? initialCat! : categories[0]?.id ?? "");
   const [link, setLink] = useState("");
+  const [passive, setPassive] = useState(false);
   const setCatId = (v: string) => { setCatIdRaw(v); setLink(""); };
   const [mode, setMode] = useState<NewMode>("all");
   const [from, setFrom] = useState(defaultMonth);
@@ -52,6 +53,7 @@ export function AddForm({ year, defaultMonth, selMonth, categories, links, initi
   const total = months.reduce((x, y) => x + y, 0);
   const group = categories.find((c) => c.id === catId);
   const target = linkTarget(group?.kind);
+  const incomeSide = group ? sideOf(group.kind) === "income" : false;
   const pick = (kind: (c: Category) => boolean) => categories.find(kind)?.id ?? catId;
   const presets = [
     { label: a.presets.extra, apply: () => { setName(a.presetNames.extra); setCatId(pick((c) => c.kind === "income")); setMode("once"); setFrom(12); setTo(12); setFreq("monthly"); } },
@@ -65,7 +67,7 @@ export function AddForm({ year, defaultMonth, selMonth, categories, links, initi
     if (amountCents <= 0) return setError(t.errAmount);
     if (freq !== "monthly" && !date) return setError(t.errDate);
     setBusy(true);
-    const r = await addLine({ year, categoryId: catId, name, mode, from, to, frequency: freq, amount, firstPayDate: date || null, link: target ? link : undefined });
+    const r = await addLine({ year, categoryId: catId, name, mode, from, to, frequency: freq, amount, firstPayDate: date || null, link: target ? link : undefined, passive: incomeSide ? passive : undefined });
     setBusy(false);
     if (!r.ok) return setError(r.error);
     onAdded(r.data, r.points);
@@ -151,6 +153,7 @@ export function AddForm({ year, defaultMonth, selMonth, categories, links, initi
     <div className={css.q}>
       <label htmlFor={`${id}-amt`}>{sheet ? a.amountShort[freq] : fill(a.amount, { per: a.per[freq] })}</label>
       <input id={`${id}-amt`} className={`input num ${css.amount}`} type="text" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={a.amountPh} />
+      {incomeSide ? <PassiveField id={`${id}-pas`} checked={passive} onChange={setPassive} label={a.passive} /> : null}
     </div>
   );
   const preview = sheet ? (
@@ -227,6 +230,7 @@ export function EditForm({ line, row, auto, categories, links, linkedCount, defa
   // Un pago único o anual se mueve entero: si solo se recalculara desde hoy, cambiarle la fecha dejaría el monto viejo en su mes anterior.
   const [from, setFrom] = useState(line.frequency === "once" || line.frequency === "yearly" ? 1 : defaultFrom);
   const [applyAll, setApplyAll] = useState(false);
+  const [passive, setPassive] = useState(line.passive === true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -248,7 +252,7 @@ export function EditForm({ line, row, auto, categories, links, linkedCount, defa
     if (freq !== "custom" && (amountCents === null || amountCents < 0)) return setError(t.errAmount);
     if (freq !== "custom" && needsDate && !date) return setError(t.errDate);
     setBusy(true);
-    const r = await editLine({ lineId: line.id, name, categoryId: catId, frequency: freq, amount, firstPayDate: date || null, overwriteManual: applyAll && kept > 0, fromMonth: from, link: target ? link : undefined });
+    const r = await editLine({ lineId: line.id, name, categoryId: catId, frequency: freq, amount, firstPayDate: date || null, overwriteManual: applyAll && kept > 0, fromMonth: from, link: target ? link : undefined, passive: side === "income" ? passive : undefined });
     setBusy(false);
     if (!r.ok) return setError(r.error);
     onSaved({ line: r.data.line, row: r.data.row }, r.data.keptManual);
@@ -288,6 +292,7 @@ export function EditForm({ line, row, auto, categories, links, linkedCount, defa
           <select id={`${id}-from`} className="select" value={from} onChange={(x) => setFrom(Number(x.target.value))}>{MONTHS.map((x) => <option key={x} value={x}>{monthName(x, locale)}</option>)}</select>
         </div>
       ) : null}
+      {side === "income" ? <PassiveField id={`${id}-p`} checked={passive} onChange={setPassive} label={m.add.passive} /> : null}
       {line.kind === "expense" && side === "expense" ? <TypeField line={line} auto={auto} m={m} onType={onType} onError={setError} /> : null}
       {kept > 0 ? (
         <div className={css.notice} role="status">
@@ -302,6 +307,13 @@ export function EditForm({ line, row, auto, categories, links, linkedCount, defa
         <ConfirmButton onConfirm={remove} label={e.remove} confirmLabel={e.removeConfirm} />
       </div>
     </form>
+  );
+}
+
+/** Interruptor "Ingreso pasivo": solo se muestra en líneas de ingreso. */
+function PassiveField({ id, checked, onChange, label }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label htmlFor={id} className={css.check}><input id={id} type="checkbox" role="switch" checked={checked} onChange={(x) => onChange(x.target.checked)} /><span>{label}</span></label>
   );
 }
 

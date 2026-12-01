@@ -15,6 +15,7 @@ export function wizardContext(s: Session): { ctx: Ctx; freelance: string; bnpl: 
       labels: {
         income: m.income.defaultName, home: m.home.lines, basics: m.basics.names, debts: { ...m.debts.names, bnpl },
         debtTypes: m.debts.types, family: m.family.line, goal: m.goals.fallback,
+        accountKinds: m.accounts.kinds, assetKinds: m.investments.kinds,
       },
     },
   };

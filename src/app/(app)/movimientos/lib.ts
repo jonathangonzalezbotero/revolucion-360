@@ -161,6 +161,9 @@ export function foldedActive(f: Pick<Filter, "account" | "state">, otherYear: bo
  * Meta de un movimiento que genera un recurrente: aporte ("in") a la meta del recurrente, solo si sigue activa
  * (ni archivada ni cumplida; igual que "Aporte a…" en Movimientos). Si no, el movimiento queda sin meta.
  */
+/** Una meta con cuenta propia (`own`) no recibe aportes ni "pagado con": lo ahorrado es el saldo de su cuenta. */
+export const goalTakesTxs = (g: { account_mode?: string | null }): boolean => g.account_mode !== "own";
+
 export function recurringGoal(goalId: string | null | undefined, goals: { id: string; active: boolean }[]): { goal_id: string; goal_role: "in" } | null {
   if (!goalId) return null;
   return goals.some((g) => g.id === goalId && g.active) ? { goal_id: goalId, goal_role: "in" } : null;

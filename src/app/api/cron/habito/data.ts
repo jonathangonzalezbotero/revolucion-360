@@ -1,5 +1,5 @@
 import "server-only";
-import { addDays, lineMonthStatus, parts, type ISODate } from "@/lib/engine";
+import { lineMonthStatus, parts, type ISODate } from "@/lib/engine";
 import {
   dailyAllowance, fixedLineIds, fixedOverrides, fixedSlots, flexibleBudget, flexibleSpend, upcomingPayments,
   type Allowance, type DuePayment, type HabitCategory, type HabitLine, type HabitTx, type LinkedTx,
@@ -90,7 +90,7 @@ export function allowanceOf(p: HabitPlan, today: ISODate): Allowance {
 }
 
 /** Pagos fijos con fecha de verdad que caen mañana y siguen sin pagar. */
-export function dueTomorrow(p: HabitPlan, today: ISODate): DuePayment[] {
-  const tomorrow = addDays(today, 1);
-  return upcomingPayments({ lines: p.lines, cells: p.cells, fixed: p.fixed, paid: p.paid, from: tomorrow, to: tomorrow, explicitOnly: true });
+/** Pagos fijos de HOY sin marcar (decidido 1 dic 2026: el aviso "¿Pagado?" sale el día del pago y lleva a Inicio). */
+export function dueToday(p: HabitPlan, today: ISODate): DuePayment[] {
+  return upcomingPayments({ lines: p.lines, cells: p.cells, fixed: p.fixed, paid: p.paid, from: today, to: today, explicitOnly: true });
 }

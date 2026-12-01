@@ -12,6 +12,8 @@ export const M = {
     name: "Símbolo o nombre", namePh: "Ej. VOO, BTC, AustralianSuper", type: "Tipo", platform: "Plataforma (opcional)", platformPh: "Ej. Stake, CommSec, Binance",
     kinds: { etf: "ETF", stocks: "Acciones", crypto: "Cripto", fund: "Fondo", retirement: "{retirement}", property: "Propiedad", other: "Otro" },
 
+    belonging: "Es un bien (casa, carro)", belongingHint: "Suma a tu patrimonio, no a lo invertido.", belongingsTitle: "Bienes", belongingTag: "Bien", belongingsNote: "No suman a lo invertido.",
+
     views: "Agrupar inversiones", viewAsset: "Por activo", viewPlatform: "Por plataforma", viewKind: "Por tipo", list: "Tus activos", listSection: "Tus inversiones",
     noPlatform: "Sin plataforma", assets: "{n} activos", assetOne: "1 activo", balance: "Saldo",
     inPlatform: "{type} · en {platform}",
@@ -54,6 +56,8 @@ export const M = {
     newTitle: "Add an asset", newSub: "A share, an ETF, a crypto, a fund or your {retirement}. Then you log your buys.",
     name: "Ticker or name", namePh: "E.g. VOO, BTC, AustralianSuper", type: "Type", platform: "Platform (optional)", platformPh: "E.g. Stake, CommSec, Binance",
     kinds: { etf: "ETF", stocks: "Shares", crypto: "Crypto", fund: "Fund", retirement: "{retirement}", property: "Property", other: "Other" },
+
+    belonging: "It's a belonging (house, car)", belongingHint: "Adds to your net worth, not to what you've invested.", belongingsTitle: "Belongings", belongingTag: "Belonging", belongingsNote: "Not counted as invested.",
 
     views: "Group investments", viewAsset: "By asset", viewPlatform: "By platform", viewKind: "By type", list: "Your assets", listSection: "Your investments",
     noPlatform: "No platform", assets: "{n} assets", assetOne: "1 asset", balance: "Balance",

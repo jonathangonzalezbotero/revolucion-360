@@ -1,0 +1,53 @@
+.hero { border-top: 2px solid var(--tinta); border-bottom: 1px solid var(--linea); padding: 26px 0; display: flex; flex-direction: column; gap: 12px; }
+.def { margin: 0; font-size: 15px; font-weight: 500; color: var(--tinta-2); line-height: 1.45; }
+.cover { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; }
+.pct { font-size: 56px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
+.coverText { font-size: 14px; color: var(--tinta-2); }
+.bar { height: 10px; border-radius: 5px; background: var(--linea-2); overflow: hidden; }
+.bar > div { height: 100%; background: var(--tinta); border-radius: 5px; }
+.stats { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.stats > div { display: flex; flex-direction: column; gap: 2px; }
+.stats dt { font-size: 12px; color: var(--gris); }
+.stats dd { margin: 0; }
+.stats dd.num { font-size: 20px; font-weight: 600; }
+.note { font-size: 12px; color: var(--gris); line-height: 1.5; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; align-items: start; }
+.pace { background: var(--amarillo-suave); border: 1px solid var(--amarillo-borde); border-radius: var(--r-xl); padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; }
+.pace h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--amarillo-texto); }
+.result { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+.sub { font-size: 13px; color: var(--tinta-2); line-height: 1.5; }
+.chart { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.years { display: flex; justify-content: space-between; font-size: 11px; color: var(--gris); }
+.chart figcaption { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--tinta-2); }
+.lineSolid { display: inline-block; width: 14px; height: 2px; background: var(--tinta); vertical-align: middle; margin-right: 6px; }
+.lineDash { display: inline-block; width: 14px; border-top: 2px dashed var(--rojo); vertical-align: middle; margin-right: 6px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.panel { background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--r-xl); padding: 22px 24px; display: flex; flex-direction: column; gap: 16px; }
+.panel h2 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
+.slider { display: flex; flex-direction: column; gap: 6px; }
+.slider > div { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.slider label { font-size: 13px; font-weight: 600; }
+.slider .num { font-size: 15px; font-weight: 600; }
+.slider input { width: 100%; accent-color: var(--tinta); height: 28px; }
+.panel button { align-self: flex-start; }
+.superH { font-size: 15px !important; }
+.superText { font-size: 14px; color: var(--tinta-2); line-height: 1.5; }
+.stagesHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.stage { border: 1.5px solid var(--linea); background: var(--blanco); border-radius: var(--r-lg); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.stage[data-state="current"] { border-color: var(--tinta); background: var(--amarillo-suave); }
+.stage[data-state="done"] { border-color: var(--exito-borde); background: var(--verde-fondo); }
+.stageTop { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 12px; color: var(--gris); }
+.stageTop b { font-size: 11px; font-weight: 600; }
+.stage strong { font-size: 15px; font-weight: 600; }
+.stage > span:last-child { font-size: 12px; color: var(--tinta-2); line-height: 1.45; }
+.disclaimer { margin: 0; font-size: 12px; color: var(--gris); line-height: 1.5; border-top: 1px solid var(--linea); padding-top: 12px; }
+
+@media (max-width: 899px) {
+  .pct { font-size: 40px; }
+  .stats { grid-template-columns: minmax(0, 1fr); }
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  .stages { grid-template-columns: minmax(0, 1fr); }
+  .pace, .panel { padding: 18px; }
+}

@@ -83,3 +83,16 @@
   .board { padding: 16px; }
   .yes, .no, .join, .leave, .tab { min-height: 44px; }
 }
+
+/* Retos de la comunidad: tarjeta amarilla arriba (mockup Retos.dc.html). */
+.comm { background: var(--amarillo-suave); border: 1px solid var(--amarillo-borde); border-radius: var(--r-xl); padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; }
+.commHead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.commTitle { margin: 0; font-size: 16px; font-weight: 600; }
+.commLive { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: var(--r-pill); background: var(--tinta); color: var(--blanco); }
+.commCard { background: var(--blanco); border-radius: var(--r-lg); padding: 14px 16px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.commText { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 4px; }
+.commName { font-size: 15px; font-weight: 600; }
+.commSub { font-size: 13px; color: var(--tinta-2); }
+.commJoin { font: inherit; font-size: 15px; font-weight: 600; min-height: 48px; padding: 0 22px; border: 0; border-radius: var(--r-lg); background: var(--tinta); color: var(--blanco); cursor: pointer; }
+.commIn { font-size: 14px; font-weight: 600; color: var(--verde-fuerte); min-height: 44px; display: inline-flex; align-items: center; }
+.commNote { font-size: 12px; color: var(--amarillo-texto); line-height: 1.5; }

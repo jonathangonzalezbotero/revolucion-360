@@ -8,7 +8,7 @@ import { fetchAll, loadPlan, must } from "@/server/data";
 import { requireUser } from "@/server/session";
 import { term } from "@/server/terms";
 import { Inversiones, type AssetView, type GroupView } from "./Inversiones";
-import { ASSET_COLS, centsInputText, formatAvgPrice, formatUnitPrice, KIND_COLOR, KIND_INK, OP_COLS, priceInputText, toState, untyped, type AssetRow, type OpRow } from "./lib";
+import { ASSET_COLS_B, centsInputText, formatAvgPrice, formatUnitPrice, KIND_COLOR, KIND_INK, OP_COLS, priceInputText, splitBelongings, toState, untyped, type AssetRow, type OpRow } from "./lib";
 import { M } from "./messages";
 import { syncRecurring } from "./recurring";
 
@@ -28,7 +28,7 @@ export default async function InversionesPage() {
 
   const db = untyped(s.supabase);
   const [assetRes, opRows, plan, countryRes] = await Promise.all([
-    db.from("assets").select(ASSET_COLS).order("created_at"),
+    db.from("assets").select(ASSET_COLS_B).order("created_at"),
     fetchAll<OpRow>((a, b) => db.from("asset_operations").select(OP_COLS).is("deleted_at", null).order("date").order("created_at").order("id").range(a, b)),
     loadPlan(s, s.year),
     s.supabase.from("countries").select("terms").eq("code", s.profile.country).maybeSingle(),
@@ -62,7 +62,7 @@ export default async function InversionesPage() {
     const unitWord = a.kind === "crypto" && a.name.trim().length <= 5 && !/\s/.test(a.name.trim()) ? a.name.trim() : a.kind === "stocks" ? m.unitShares : m.unitUnits;
     return {
       id: a.id, name: a.name, ticker: tickerOf(a.name), kind: a.kind, kindLabel: kindLabel(a.kind), color: KIND_COLOR[a.kind], ink: KIND_INK[a.kind],
-      platform: a.platform, byUnits: a.by_units, archived: !!a.archived_at,
+      platform: a.platform, belonging: !!a.belonging, byUnits: a.by_units, archived: !!a.archived_at,
       qtyText: a.by_units ? `${formatDec(h.qty, nf)} ${unitWord}` : null,
       avgText: h.avgCostCents !== null ? formatAvgPrice(h.avgCostCents, s.fmt) : null,
       valueCents: h.valueCents, costCents: h.costCents, gainCents: h.gainCents, dividendsCents: h.dividendsCents, hasPrice: h.hasPrice,
@@ -83,7 +83,8 @@ export default async function InversionesPage() {
     };
   }).sort((x, y) => y.valueCents - x.valueCents);
 
-  const active = views.filter((v) => !v.archived);
+  // Los bienes (casa, carro) salen aparte: no suman a lo invertido, ni a los totales, ni a los grupos.
+  const active = splitBelongings(views.filter((v) => !v.archived)).invested;
   const totals = portfolioTotals(active);
   const byPlatform: GroupView[] = groupAssets(active.map((v) => ({ key: v.platform?.trim() || "", valueCents: v.valueCents, costCents: v.costCents })))
     .map((g) => ({ ...g, name: g.key || m.noPlatform, color: "var(--tinta)" }));

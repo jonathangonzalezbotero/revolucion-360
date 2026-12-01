@@ -109,3 +109,8 @@ select.input { padding: 0 10px; }
   .small, .chip, .remove, .actions :global(.btn), .archived :global(.btn) { min-height: 44px; }
   .dist { padding: 16px; }
 }
+
+.belongings { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--linea); }
+.belongingsTitle { font-size: 15px; font-weight: 600; margin: 0; }
+.belongingSwitch { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; line-height: 1.4; }
+.belongingSwitch input { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: var(--tinta); }

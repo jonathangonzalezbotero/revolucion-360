@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   adminStatus, ChallengeInput, challengeProblem, dayNumber, dotsFor, goalShown, isDaily, joinable, lastDay, normalizeChallenge,
-  pctOf, phaseOf, POINT_CAP, rangeLabel, retoSignal, targetOf, unitsOf, wildcardsLeft,
+  communityCount, communityRange, COMMUNITY_MIN, pctOf, phaseOf, showCommunityCount, POINT_CAP, rangeLabel, retoSignal, targetOf, unitsOf, wildcardsLeft,
 } from "@/app/(app)/retos/lib";
 import { CHALLENGE_IDLE_DAYS, challengeIdleRef, matchesTrigger } from "@/lib/crm/flow";
 import { TriggerSchema, TRIGGER_KINDS } from "@/lib/crm/schema";
@@ -284,5 +284,37 @@ describe("señal del menú (Retos amarillo y punto en Más)", () => {
 
   it("solo lectura: activo, pero sin punto (no puede marcar)", () => {
     expect(retoSignal({ ...base, canEdit: false, members: [{ challengeId: "mano", startOn: "2026-11-20", markedToday: false }] })).toEqual({ active: 1, pending: false });
+  });
+});
+
+describe("Retos de la comunidad", () => {
+  it("fechas del reto: 1–30 dic / Dec 1–30", () => {
+    expect(communityRange("2026-12-01", 30, "es")).toBe("1–30 dic");
+    expect(communityRange("2026-12-01", 30, "en")).toBe("Dec 1–30");
+  });
+  it("cruza de mes y de año", () => {
+    expect(communityRange("2026-11-28", 8, "es")).toBe("28 nov – 5 dic");
+    expect(communityRange("2026-12-28", 7, "en")).toBe("Dec 28, 2026 – Jan 3, 2027");
+  });
+  it("el conteo solo se muestra con 10 o más personas", () => {
+    expect(COMMUNITY_MIN).toBe(10);
+    expect(showCommunityCount(1240)).toBe(true);
+    expect(showCommunityCount(10)).toBe(true);
+    expect(showCommunityCount(9)).toBe(false);
+    expect(showCommunityCount(7)).toBe(false);
+    expect(showCommunityCount(0)).toBe(false);
+    expect(showCommunityCount(undefined)).toBe(false);
+    expect(showCommunityCount(null)).toBe(false);
+  });
+  it("1240 se escribe 1,240", () => {
+    expect(communityCount(1240)).toBe("1,240");
+    expect(communityCount(12)).toBe("12");
+  });
+  it("la migración 045 no borra datos y protege la función", () => {
+    const sql = readFileSync(path.join(__dirname, "..", "supabase", "migrations", "20261201000045_retos_comunidad.sql"), "utf8");
+    expect(findDangers(sql)).toEqual([]);
+    expect(sql).toMatch(/security definer set search_path = public/);
+    expect(sql).toMatch(/revoke execute on function public\.challenge_community\(\) from public, anon/);
+    expect(sql).toMatch(/>= 10/);
   });
 });

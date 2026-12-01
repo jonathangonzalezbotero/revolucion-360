@@ -1,13 +1,14 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  autoWindow, goalOutlook, leftoverMonthIsRecent, leftoverOf, milestonesCrossed, planSync, savedByGoal, wantedEntries, type LinkedEntry, type Milestone, type SyncGoal, type SyncTx,
+  autoWindow, goalOutlook, leftoverMonthIsRecent, leftoverOf, milestonesCrossed, milestonesReached, planSync, savedByGoal, wantedEntries, type LinkedEntry, type Milestone, type SyncGoal, type SyncTx,
 } from "@/lib/engine/metas";
 import { fetchAll, must } from "@/server/data";
 import { notifyHabit } from "@/server/habit-notify";
-import { award, type PointKind } from "@/server/rewards";
+import { award, tryBadge, type PointKind } from "@/server/rewards";
 import { crmEvent } from "@/server/crm";
 import type { Session } from "@/server/session";
+import { pendingMilestones } from "./lib";
 
 /**
  * Tablas y columnas de la migración 20261125000031_metas.sql (goals.why, goals.account_linked_on, goal_entries.kind,
@@ -30,6 +31,34 @@ async function notifyMilestone(s: Session, goal: { id: string; name: string; tar
   await notifyHabit(s.userId, "goal", {
     goalId: goal.id, goalName: goal.name, pct, remainingCents: Math.max(0, goal.target_cents - savedCents), eta: o.kind === "pace" || o.kind === "date" ? o.when : null,
   });
+}
+
+/**
+ * Metas con cuenta propia: lo ahorrado es el saldo de la cuenta (el motor: `goalSaved({kind:"own"})`).
+ * Si el saldo ya cruzó hitos, se otorgan al cargar la página; la base nunca los da dos veces (`award_points` devuelve 0 si ya estaban),
+ * así que solo lo que devuelve puntos se celebra y avisa. Sin gamificación `award` devuelve 0: no hay puntos ni aviso (el hito igual se ve en la tarjeta).
+ */
+export async function celebrateOwn(s: Session, goals: { id: string; name: string; target_cents: number; target_date: string | null; savedCents: number; isEmergencyFund?: boolean }[]): Promise<Crossed[]> {
+  if (!s.canEdit || goals.length === 0) return [];
+  const out: Crossed[] = [];
+  // Una sola lectura de los hitos ya dados; solo se llama a la base por los que el saldo cruzó y faltan.
+  const reached = goals.map((g) => ({ g, pcts: milestonesReached(g.target_cents, g.savedCents) })).filter((x) => x.pcts.length > 0);
+  if (reached.length > 0) {
+    const given = new Set((must(await raw(s).from("point_events").select("ref").eq("user_id", s.userId).eq("kind", "goal_milestone")
+      .in("ref", reached.flatMap(({ g, pcts }) => pcts.map((p) => `${g.id}:${p}`)))) as { ref: string }[]).map((r) => r.ref));
+    for (const { g, pcts } of reached) {
+      for (const pct of pendingMilestones(g.id, pcts, given)) {
+        const points = await awardGoal(s, "goal_milestone", `${g.id}:${pct}`);
+        if (points <= 0) continue;
+        await notifyMilestone(s, g, pct, g.savedCents);
+        await crmEvent({ userId: s.userId }, "goal_milestone", `${g.id}:${pct}`);
+        out.push({ goalId: g.id, name: g.name, pct, points });
+      }
+    }
+  }
+  // El fondo con cuenta propia cuenta el saldo de su cuenta para el Colchón de 1 mes (la base lo decide y no lo da dos veces).
+  if (goals.some((g) => g.isEmergencyFund)) await tryBadge(s, "shield");
+  return out;
 }
 
 export type Crossed = { goalId: string; name: string; pct: Milestone; points: number };
@@ -75,10 +104,11 @@ const TX_COLS = "id, account_id, date, amount_cents, kind, transfer_pair_id, del
 export async function syncGoalLinks(s: Session): Promise<Crossed[]> {
   if (!s.canEdit) return [];
   const db = raw(s);
-  const goalsRaw = must(await db.from("goals").select("id, account_id, account_linked_on, archived_at, completed_at")) as
-    { id: string; account_id: string | null; account_linked_on: string | null; archived_at: string | null; completed_at: string | null }[];
+  const goalsRaw = must(await db.from("goals").select("id, account_id, account_mode, account_linked_on, archived_at, completed_at")) as
+    { id: string; account_id: string | null; account_mode: string | null; account_linked_on: string | null; archived_at: string | null; completed_at: string | null }[];
   const ended = (g: { archived_at: string | null; completed_at: string | null }) => [g.archived_at, g.completed_at].filter((d): d is string => !!d).map((d) => d.slice(0, 10)).sort()[0] ?? null;
-  const goals: SyncGoal[] = goalsRaw.map((g) => ({ id: g.id, accountId: g.account_id, linkedOn: g.account_linked_on, archived: !!g.archived_at, completed: !!g.completed_at, endedOn: ended(g) }));
+  // Una meta `own` no recibe aportes automáticos: su avance ya es el saldo de su cuenta (se trata como si no tuviera cuenta aquí).
+  const goals: SyncGoal[] = goalsRaw.map((g) => ({ id: g.id, accountId: g.account_mode === "own" ? null : g.account_id, linkedOn: g.account_linked_on, archived: !!g.archived_at, completed: !!g.completed_at, endedOn: ended(g) }));
   const existingRaw = await fetchAll<{ id: string; transaction_id: string; goal_id: string; amount_cents: number; kind: string; date: string }>((a, b) =>
     db.from("goal_entries").select("id, transaction_id, goal_id, amount_cents, kind, date").not("transaction_id", "is", null).order("id").range(a, b));
   const existing: LinkedEntry[] = existingRaw.map((e) => ({ id: e.id, transactionId: e.transaction_id, goalId: e.goal_id, amountCents: e.amount_cents, kind: e.kind, date: e.date }));

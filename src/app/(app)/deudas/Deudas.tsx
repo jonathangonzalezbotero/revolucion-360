@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { fill, type Locale } from "@/i18n";
 import { Empty, PageHeader } from "@/components/ui/basics";
@@ -22,7 +23,7 @@ export type DebtView = {
 };
 type Props = {
   debts: DebtView[]; monthIncomeCents: Cents; yearIncomeCents: Cents; paidYearCents: Cents;
-  fmt: MoneyFormat; locale: Locale; today: ISODate; year: number; canEdit: boolean; m: DeudasMessages; t: { cancel: string; save: string }; bnpl: string; category: string; planOn: boolean;
+  fmt: MoneyFormat; locale: Locale; today: ISODate; year: number; canEdit: boolean; m: DeudasMessages; t: { cancel: string; save: string }; bnpl: string; category: string; planOn: boolean; cardsInAccounts?: boolean;
 };
 export type Run = <T>(fn: () => Promise<Result<T>>, after: (r: Extract<Result<T>, { ok: true }>) => void, onError: (e: string) => void) => void;
 
@@ -71,6 +72,14 @@ export function Deudas(p: Props) {
       </PageHeader>
 
       {showNew && canEdit ? <NewDebt p={p} run={run} pending={pending} onClose={() => setShowNew(false)} onSaved={(inPlan) => { setShowNew(false); toast(inPlan ? m.tCreatedPlan : m.tCreated); }} /> : null}
+
+      {sum.totalCents > 0 ? (
+        <p className={css.networth}>
+          <span>{m.networthLine} <strong className="num">−{money(sum.totalCents)}</strong></span>
+          <Link href="/patrimonio">{m.networthLink}</Link>
+        </p>
+      ) : null}
+      {p.cardsInAccounts && active.some((d) => d.kind === "card") ? <p className="xs muted">{m.cardsNote}</p> : null}
 
       <section aria-label={m.sumAria} className={css.summary}>
         <div className="only-desktop"><span className={css.k}>{m.sumTotal}</span><span className={`num ${css.v}`}>{money(sum.totalCents)}</span></div>

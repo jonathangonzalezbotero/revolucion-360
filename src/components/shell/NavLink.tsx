@@ -58,3 +58,13 @@ export function IconLink({ href, icon, label, dot }: { href: string; icon: IconN
     </Link>
   );
 }
+
+/** Pestaña "Pronto" de la barra inferior: sin enlace y apagada. */
+export function TabSoon({ icon, label, soonLabel }: { icon: IconName; label: string; soonLabel: string }) {
+  return (
+    <span aria-disabled="true" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, minHeight: 52, justifyContent: "center", fontSize: 11, color: "var(--gris-4)" }}>
+      <Icon name={icon} size={22} color="var(--gris-5)" />
+      {label}<span className="sr-only"> · {soonLabel}</span>
+    </span>
+  );
+}

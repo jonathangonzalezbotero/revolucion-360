@@ -69,6 +69,7 @@ export const M = {
       desc: "Falta la descripción.", line: "Esa línea es del plan de otro año. Elige una del año del movimiento.", split: "Las dos partes deben sumar el total del movimiento.",
       splitCat: "Elige la segunda categoría.", sameAccount: "Elige una cuenta distinta para la transferencia.", recExists: "Ya tienes ese recurrente.", future: "La primera fecha no es válida.",
       tagsSoon: "Las etiquetas llegan muy pronto. Por ahora guarda sin ellas o vigila una palabra.",
+      goalOwn: "Esta meta usa el saldo de su cuenta: transfiere a esa cuenta en vez de aportar.",
     },
     watch: {
       title: "Gastos que vigilas", note: "Es solo una vista: tus movimientos siguen en su categoría y tu plan no cambia.",
@@ -149,6 +150,7 @@ export const M = {
       desc: "The description is missing.", line: "That line belongs to another year's plan. Pick one from the transaction's year.", split: "Both parts must add up to the transaction total.",
       splitCat: "Pick the second category.", sameAccount: "Pick a different account for the transfer.", recExists: "You already have that recurring item.", future: "The first date isn't valid.",
       tagsSoon: "Tags are coming very soon. For now, save without them or watch a word.",
+      goalOwn: "This goal uses its account's balance: transfer to that account instead of contributing.",
     },
     watch: {
       title: "Spending you watch", note: "It's just a view: your transactions stay in their category and your plan doesn't change.",

@@ -2,6 +2,7 @@ export * from "./money";
 export * from "./dates";
 export * from "./plan";
 export * from "./finance";
+export * from "./patrimonio";
 export * from "./diagnostic";
 export * from "./forecast";
 export * from "./gamification";

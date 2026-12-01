@@ -77,7 +77,7 @@ export default async function DeudasPage() {
         debts={views} monthIncomeCents={year[s.month - 1].income} yearIncomeCents={year.reduce((a, x) => a + x.income, 0)}
         paidYearCents={payments.reduce((a, x) => a + x.amount_cents, 0)}
         fmt={s.fmt} locale={s.locale} today={s.today} year={s.year} canEdit={s.canEdit} m={m} t={{ cancel: s.t.actions.cancel, save: s.t.actions.save }}
-        bnpl={bnpl} category={debtCat?.name ?? m.category} planOn={s.config.menu.plan === "on"}
+        bnpl={bnpl} category={debtCat?.name ?? m.category} planOn={s.config.menu.plan === "on"} cardsInAccounts={accounts.some((a) => a.kind === "card")}
       />
       {taxReserve.show ? <Impuestos
         note={taxReserve.note} enabled={!!tax?.enabled} percentBps={tax?.percent_bps ?? 0} status={taxStatus(taxList, tax?.percent_bps ?? 0, s.year, s.month)} entries={taxList.slice(0, 8)}

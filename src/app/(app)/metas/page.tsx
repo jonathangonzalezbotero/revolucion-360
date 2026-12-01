@@ -4,21 +4,21 @@ import { fill } from "@/i18n";
 import { Empty, PageHeader } from "@/components/ui/basics";
 import { goalPlan, monthName } from "@/lib/engine";
 import {
-  goalOutlook, milestonesReached, monthContributions, nextMilestone, sharedAccounts,
+  goalOutlook, milestonesReached, monthContributions, nextMilestone,
 } from "@/lib/engine/metas";
 import { fetchAll, must } from "@/server/data";
 import { requireUser } from "@/server/session";
-import { asContribFreq, customKind, goalStatus, kindLabel, objectiveSuggestions, planOutlook, sortGoals, typeOf, type Contribution } from "./lib";
+import { asContribFreq, customKind, goalStatus, kindLabel, objectiveSuggestions, planOutlook, savedFor, sortGoals, typeOf, type AccountMode, type Contribution } from "./lib";
 import { M } from "./messages";
 import { Metas, type GoalView } from "./Metas";
-import { leftoverFor, raw, syncGoalLinks } from "./server";
+import { celebrateOwn, leftoverFor, raw, syncGoalLinks } from "./server";
 
 export const metadata: Metadata = { title: "Metas" };
 type Search = Promise<{ nueva?: string }>;
 
 type GoalRow = {
   id: string; name: string; kind: string; why: string; target_cents: number; target_date: string | null; is_emergency_fund: boolean;
-  completed_at: string | null; account_id: string | null; account_linked_on: string | null;
+  completed_at: string | null; account_id: string | null; account_mode: AccountMode | null; account_linked_on: string | null;
 };
 type EntryRow = { id: string; goal_id: string; date: string; amount_cents: number; note: string; kind: string };
 
@@ -40,16 +40,17 @@ export default async function MetasPage({ searchParams }: { searchParams: Search
 
   const db = raw(s);
   const [goalsRes, entries, linesRes, accountsRes, closuresRes, decidedRes] = await Promise.all([
-    db.from("goals").select("id, name, kind, why, target_cents, target_date, is_emergency_fund, completed_at, account_id, account_linked_on").is("archived_at", null).order("created_at"),
+    db.from("goals").select("id, name, kind, why, target_cents, target_date, is_emergency_fund, completed_at, account_id, account_mode, account_linked_on").is("archived_at", null).order("created_at"),
     fetchAll<EntryRow>((a, b) =>
       db.from("goal_entries").select("id, goal_id, date, amount_cents, note, kind").order("date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b)),
     s.supabase.from("plan_lines").select("goal_id, amount_cents, frequency").eq("year", s.year).is("archived_at", null).not("goal_id", "is", null).order("created_at"),
-    s.supabase.from("accounts").select("id, name, archived_at").order("sort").order("created_at"),
+    s.supabase.from("accounts").select("id, name, archived_at, balance_cents").order("sort").order("created_at"),
     s.supabase.from("month_closures").select("year, month, reopened_at, snapshot").is("reopened_at", null).order("year", { ascending: false }).order("month", { ascending: false }).limit(1),
     db.from("goal_leftovers").select("year, month"),
   ]);
   const accounts = must(accountsRes);
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
+  const accountBalance = new Map(accounts.map((a) => [a.id, a.balance_cents]));
   const goals = must(goalsRes) as GoalRow[];
   const goalLines = must(linesRes);
   const inPlan = new Set(goalLines.map((l) => l.goal_id));
@@ -60,7 +61,14 @@ export default async function MetasPage({ searchParams }: { searchParams: Search
     if (l.goal_id && frequency && l.amount_cents > 0 && !contributions.has(l.goal_id)) contributions.set(l.goal_id, { amountCents: l.amount_cents, frequency });
   }
   const labels = [M.es.types, M.en.types];
-  const shared = sharedAccounts(goals.map((g) => ({ id: g.id, accountId: g.account_id, linkedOn: g.account_linked_on, archived: false, completed: !!g.completed_at })));
+  // Cómo guarda cada meta su plata. Una cuenta con meta y sin modo (dato viejo) cuenta como compartida; sin cuenta, ninguna.
+  const modeOf = (g: GoalRow): "own" | "shared" | "none" => (!g.account_id ? "none" : g.account_mode === "own" ? "own" : "shared");
+  const savedOfGoal = (g: GoalRow, amounts: number[]) => savedFor(modeOf(g) === "own" ? "own" : null, accountBalance.get(g.account_id ?? "") ?? 0, amounts);
+
+  // Hitos que el saldo ya cruzó en metas con cuenta propia (activas): se otorgan al cargar, sin repetirse.
+  const crossedOwn = await celebrateOwn(s, goals.filter((g) => modeOf(g) === "own" && !g.completed_at).map((g) => ({
+    id: g.id, name: g.name, target_cents: g.target_cents, target_date: g.target_date, savedCents: savedOfGoal(g, []), isEmergencyFund: g.is_emergency_fund,
+  })));
 
   /** Historial: de dónde vino cada aporte o uso. Un aporte que quedó en 0 no se muestra. */
   const label = (e: EntryRow): string => {
@@ -76,12 +84,13 @@ export default async function MetasPage({ searchParams }: { searchParams: Search
   // Primero las que tienen algo ahorrado (de mayor a menor), después las de $0 (aprobado por Jonathan el 25 nov 2026).
   const views: GoalView[] = sortGoals(goals.map((g) => {
     const own = entries.filter((e) => e.goal_id === g.id);
-    const plan = goalPlan(g.target_cents, own.map((e) => e.amount_cents), g.target_date, s.today);
+    const amounts = own.map((e) => e.amount_cents);
+    const plan = goalPlan(g.target_cents, modeOf(g) === "own" ? [savedOfGoal(g, amounts)] : amounts, g.target_date, s.today);
     const lite = own.map((e) => ({ date: e.date, amountCents: e.amount_cents }));
     return {
       id: g.id, name: g.name, kind: g.kind, kindLabel: kindLabel(g.kind, m.types, labels), custom: customKind(g.kind, labels), why: g.why ?? "", type: typeOf(g.kind, labels), targetCents: g.target_cents, targetDate: g.target_date, isEmergencyFund: g.is_emergency_fund,
       accountId: g.account_id, accountName: (g.account_id && accountName.get(g.account_id)) || "",
-      accountMode: !g.account_id ? "none" : shared.has(g.account_id) ? "shared" : "auto",
+      accountMode: modeOf(g),
       completed: !!g.completed_at, inPlan: inPlan.has(g.id), plan, status: goalStatus(plan, g.target_cents, g.target_date, s.today),
       contribution: contributions.get(g.id) ?? null,
       outlook: planOutlook(
@@ -113,7 +122,7 @@ export default async function MetasPage({ searchParams }: { searchParams: Search
       wall={null}
       monthIn={monthIn} leftover={leftover}
       suggestions={s.canEdit ? objectiveSuggestions(s.profile.prefs) : []}
-      crossed={crossed.map((c) => ({ text: fill(m.tMilestone, { pct: c.pct, name: c.name }), points: c.points }))}
+      crossed={[...crossed, ...crossedOwn].map((c) => ({ text: fill(m.tMilestone, { pct: c.pct, name: c.name }), points: c.points }))}
     />
   );
 }

@@ -1,5 +1,5 @@
 // Cálculos propios del Cierre de mes (puros: sin base de datos). Los del motor se prueban en engine.test.ts.
-import { daysInMonth, iso, type Cents, type ISODate } from "@/lib/engine";
+import { daysInMonth, iso, patrimonio, type AccountKind, type Cents, type ISODate, type Patrimonio } from "@/lib/engine";
 
 export type Period = { year: number; month: number };
 export const ymRef = (p: Period) => `${p.year}-${String(p.month).padStart(2, "0")}`;
@@ -158,3 +158,32 @@ export function reminderDate(closed: Period, today: ISODate): ISODate | null {
 }
 /** Mes en que se creó la cuenta (no se cierran meses anteriores). */
 export const periodOfDate = (d: string): Period => ({ year: Number(d.slice(0, 4)), month: Number(d.slice(5, 7)) });
+
+// ───────── Patrimonio del mes que se cierra ─────────
+export type NetworthChange = { kind: "first" | "up" | "down" | "same"; deltaCents: Cents };
+/** Frente al último patrimonio guardado antes de este mes (null = primer cierre). */
+export function networthChange(prevCents: Cents | null, nowCents: Cents): NetworthChange {
+  if (prevCents === null) return { kind: "first", deltaCents: 0 };
+  const d = nowCents - prevCents;
+  return { kind: d > 0 ? "up" : d < 0 ? "down" : "same", deltaCents: d };
+}
+/** "Tu patrimonio subió $1,200 en noviembre". `t` trae las 4 frases; `amount` ya viene con formato de dinero. */
+export function networthLine(c: NetworthChange, t: { up: string; down: string; same: string; first: string }, vars: { month: string; amount: string }): string {
+  const tpl = c.kind === "up" ? t.up : c.kind === "down" ? t.down : c.kind === "same" ? t.same : t.first;
+  return tpl.replace(/\{(\w+)\}/g, (_, k: string) => (k === "month" ? vars.month : k === "amount" ? vars.amount : `{${k}}`));
+}
+/** Patrimonio en vivo del paso de saldos: lo escrito reemplaza el saldo guardado (las tarjetas se escriben en positivo = lo que debes). */
+export function livePatrimonio(input: {
+  accounts: { kind: string; balanceCents: Cents; inNetworth: boolean; typedCents: Cents | null }[];
+  investmentsCents: Cents[]; debtsCents: Cents;
+}): Patrimonio {
+  return patrimonio({
+    accounts: input.accounts.map((a) => ({ id: "", kind: a.kind as AccountKind, balanceCents: a.typedCents === null ? a.balanceCents : cardSigned(a.kind, a.typedCents), balanceDate: "", inNetworth: a.inNetworth, inForecast: false })),
+    investments: input.investmentsCents.map((valueCents) => ({ valueCents, retirement: false })),
+    assets: [], debts: [{ balanceCents: input.debtsCents }],
+  });
+}
+/** La fila de `networth_months` del mes que se cierra (aunque el mes calendario ya sea otro). */
+export function networthRow(userId: string, period: Period, p: Pick<Patrimonio, "totalCents" | "haveCents" | "oweCents">) {
+  return { user_id: userId, year: period.year, month: period.month, total_cents: p.totalCents, have_cents: p.haveCents, owe_cents: p.oweCents };
+}

@@ -7,13 +7,13 @@ import { formatMoney, type Cents, type ISODate, type MoneyFormat } from "@/lib/e
 import { ASSET_KINDS, type AssetKind, type Group, type OpKind, type Totals } from "@/lib/engine/inversiones";
 import type { Result } from "@/server/action";
 import { addOperation, createAsset, removeOperation, setAssetArchived, setAssetPrice, updateAsset } from "./actions";
-import { resultText, resultTone } from "./lib";
+import { belongingByDefault, resultText, resultTone, splitBelongings } from "./lib";
 import type { InversionesMessages } from "./messages";
 import css from "./inversiones.module.css";
 import { ILLU } from "@/lib/images";
 
 export type AssetView = {
-  id: string; name: string; ticker: string; kind: AssetKind; kindLabel: string; color: string; ink: string; platform: string | null; byUnits: boolean; archived: boolean;
+  id: string; name: string; ticker: string; kind: AssetKind; kindLabel: string; color: string; ink: string; platform: string | null; belonging: boolean; byUnits: boolean; archived: boolean;
   qtyText: string | null; avgText: string | null;
   valueCents: Cents; costCents: Cents; gainCents: Cents; dividendsCents: Cents; hasPrice: boolean;
   priceInput: string; priceDateLabel: string | null; lineId: string | null;
@@ -36,9 +36,10 @@ export function Inversiones(p: Props) {
   const [pending, start] = useTransition();
   const [showNew, setShowNew] = useState(false);
   const [view, setView] = useState<View>("asset");
-  const active = p.assets.filter((a) => !a.archived), archived = p.assets.filter((a) => a.archived);
+  const live = p.assets.filter((a) => !a.archived), archived = p.assets.filter((a) => a.archived);
+  const { invested: active, belongings } = splitBelongings(live); // los bienes no suman a lo invertido
   const [selId, setSelId] = useState<string | null>(null);
-  const sel = active.find((a) => a.id === selId) ?? active[0] ?? null;
+  const sel = live.find((a) => a.id === selId) ?? active[0] ?? belongings[0] ?? null;
   const detailRef = useRef<HTMLElement>(null);
   const run: Run = (fn, after, onError) => start(async () => {
     const r = await fn();
@@ -82,7 +83,7 @@ export function Inversiones(p: Props) {
         <NewAsset p={p} run={run} pending={pending} onClose={() => setShowNew(false)} onSaved={(id) => { setShowNew(false); setSelId(id); setView("asset"); toast(m.tCreated); }} />
       ) : null}
 
-      {active.length === 0 ? (
+      {live.length === 0 ? (
         <Empty icon="sprout" image={ILLU.vacioInversiones} title={m.emptyTitle} text={fill(m.emptyText, { retirement: p.retirement })}>
           {canEdit && !showNew ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowNew(true)}>{m.emptyCta}</button> : null}
         </Empty>
@@ -128,6 +129,23 @@ export function Inversiones(p: Props) {
                 ))}
               </ul>
             )}
+            {belongings.length ? (
+              <div className={css.belongings}>
+                <h2 id="inv-bienes" className={css.belongingsTitle}>{m.belongingsTitle}</h2>
+                <ul aria-labelledby="inv-bienes" className={css.rows}>
+                  {belongings.map((a) => (
+                    <li key={a.id}>
+                      <button type="button" className={css.row} aria-pressed={sel?.id === a.id} onClick={() => pick(a.id)}>
+                        <span aria-hidden="true" className={css.tile} style={{ background: a.color, color: a.ink }}>{a.ticker}</span>
+                        <span className={css.rowMid}><strong>{a.name}</strong><span>{m.belongingTag}</span></span>
+                        <span className={css.rowEnd}><strong className="num">{money(a.valueCents)}</strong></span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <p className="xs muted">{m.belongingsNote}</p>
+              </div>
+            ) : null}
           </section>
           {sel ? <Detail key={`${sel.id}:${sel.priceInput}`} a={sel} p={p} run={run} pending={pending} toast={toast} sectionRef={detailRef} /> : null}
         </div>
@@ -177,7 +195,7 @@ export function Inversiones(p: Props) {
 
 function NewAsset({ p, run, pending, onClose, onSaved }: { p: Props; run: Run; pending: boolean; onClose: () => void; onSaved: (id: string) => void }) {
   const { m } = p;
-  const [f, setF] = useState({ name: "", kind: "etf" as AssetKind, platform: "" });
+  const [f, setF] = useState({ name: "", kind: "etf" as AssetKind, platform: "", belonging: false });
   const [error, setError] = useState("");
   return (
     <form aria-labelledby="inv-new" className={css.form} onSubmit={(e) => { e.preventDefault(); setError(""); run(() => createAsset(f), (r) => onSaved(r.data), setError); }}>
@@ -187,15 +205,25 @@ function NewAsset({ p, run, pending, onClose, onSaved }: { p: Props; run: Run; p
       </div>
       <div className={css.grid3}>
         <div className="field"><label htmlFor="inv-n">{m.name}</label><input id="inv-n" className={css.input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={m.namePh} maxLength={80} required /></div>
-        <div className="field"><label htmlFor="inv-k">{m.type}</label><KindSelect id="inv-k" p={p} value={f.kind} onChange={(kind) => setF({ ...f, kind })} /></div>
+        <div className="field"><label htmlFor="inv-k">{m.type}</label><KindSelect id="inv-k" p={p} value={f.kind} onChange={(kind) => setF({ ...f, kind, belonging: belongingByDefault(kind) ? true : f.belonging })} /></div>
         <div className="field"><label htmlFor="inv-p">{m.platform}</label><input id="inv-p" className={css.input} value={f.platform} onChange={(e) => setF({ ...f, platform: e.target.value })} placeholder={m.platformPh} maxLength={80} /></div>
       </div>
+      <BelongingSwitch id="inv-b" m={m} checked={f.belonging} onChange={(belonging) => setF({ ...f, belonging })} />
       {error ? <p role="alert" className="error">{error}</p> : null}
       <div className={css.actions}>
         <button type="button" className="btn btn-secondary" onClick={onClose}>{p.t.cancel}</button>
         <button type="submit" className="btn" disabled={pending}>{p.t.add}</button>
       </div>
     </form>
+  );
+}
+
+function BelongingSwitch({ id, m, checked, onChange }: { id: string; m: InversionesMessages; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label htmlFor={id} className={css.belongingSwitch}>
+      <input id={id} type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="stack" style={{ gap: 2 }}><strong>{m.belonging}</strong><span className="xs muted">{m.belongingHint}</span></span>
+    </label>
   );
 }
 
@@ -328,7 +356,7 @@ function EditAsset({ a, p, run, pending, onClose, onSaved }: { a: AssetView; p: 
   const { m } = p;
   const options = p.lines.filter((l) => !l.takenBy || l.takenBy === a.id);
   // Si su línea ya no está en el plan de este año, el campo arranca en "Ninguna" (y guardar la desliga).
-  const [f, setF] = useState({ name: a.name, kind: a.kind, platform: a.platform ?? "", link: options.some((l) => l.id === a.lineId) ? (a.lineId as string) : "", monthly: "" });
+  const [f, setF] = useState({ name: a.name, kind: a.kind, platform: a.platform ?? "", belonging: a.belonging, link: options.some((l) => l.id === a.lineId) ? (a.lineId as string) : "", monthly: "" });
   const [error, setError] = useState("");
   return (
     <form aria-labelledby={`inv-e-${a.id}`} className="stack" style={{ gap: 14 }} onSubmit={(e) => {
@@ -338,9 +366,10 @@ function EditAsset({ a, p, run, pending, onClose, onSaved }: { a: AssetView; p: 
       <h3 id={`inv-e-${a.id}`} className={css.lbl}>{fill(m.editTitle, { name: a.name })}</h3>
       <div className={css.grid3}>
         <div className="field"><label htmlFor={`inv-en-${a.id}`}>{m.name}</label><input id={`inv-en-${a.id}`} className={css.input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} required /></div>
-        <div className="field"><label htmlFor={`inv-ek-${a.id}`}>{m.type}</label><KindSelect id={`inv-ek-${a.id}`} p={p} value={f.kind} onChange={(kind) => setF({ ...f, kind })} /></div>
+        <div className="field"><label htmlFor={`inv-ek-${a.id}`}>{m.type}</label><KindSelect id={`inv-ek-${a.id}`} p={p} value={f.kind} onChange={(kind) => setF({ ...f, kind, belonging: belongingByDefault(kind) ? true : f.belonging })} /></div>
         <div className="field"><label htmlFor={`inv-ep-${a.id}`}>{m.platform}</label><input id={`inv-ep-${a.id}`} className={css.input} value={f.platform} onChange={(e) => setF({ ...f, platform: e.target.value })} placeholder={m.platformPh} maxLength={80} /></div>
       </div>
+      <BelongingSwitch id={`inv-eb-${a.id}`} m={m} checked={f.belonging} onChange={(belonging) => setF({ ...f, belonging })} />
       {p.planOn ? (
         <div className={css.grid2}>
           <div className="field">

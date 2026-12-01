@@ -9,8 +9,9 @@ import { formatMoney, type MoneyFormat } from "@/lib/engine";
 import css from "../onboarding.module.css";
 import { commitPlan, saveProgress } from "./actions";
 import {
-  averageSummary, BASIC_KEYS, buildDrafts, cents, DEBT_KEYS, DEBT_TYPES, HOME_TYPES, MAX_ROWS, monthlyAverage, restOfPlan, summarize, visibleSteps, withRest,
-  type Answers, type Ctx, type DebtType, type Freq, type StepKey,
+  ACCOUNT_KINDS, ASSET_KINDS, averageSummary, BASIC_KEYS, buildDrafts, canSkip, cents, DEBT_KEYS, DEBT_TYPES, GOAL_PLACES, HOME_TYPES, MAX_ROWS, monthlyAverage, partOf,
+  restOfPlan, summarize, visibleSteps, wealthSummary, withRest,
+  type Answers, type Ctx, type DebtType, type ExistingWealth, type Freq, type StepKey,
 } from "./lib";
 import type { WizardMessages } from "./messages";
 
@@ -20,16 +21,18 @@ type Props = {
   loaded: boolean;
   /** Las líneas del plan del año y su monto en el mes que muestra el resumen */
   existing: { id: string; kind: "income" | "expense"; monthCents: number }[];
+  /** Parte 1: lo que ya existe en la cuenta (se muestra, cuenta en el patrimonio y no se toca) */
+  wealth: ExistingWealth;
   freelance: string; currencyName: string; familyCategory: string; taxSection: string; taxReserve: boolean; yes: string; no: string;
 };
 const FREQS: Freq[] = ["weekly", "fortnightly", "monthly"];
 const GREEN: React.CSSProperties = { fontSize: 12, color: "var(--verde-fuerte)", fontWeight: 600 };
 
-export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existing, initial, freelance, currencyName, familyCategory, taxSection, taxReserve, yes, no }: Props) {
+export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existing, wealth, initial, freelance, currencyName, familyCategory, taxSection, taxReserve, yes, no }: Props) {
   const router = useRouter();
   const toast = useToast();
   const steps = useMemo(() => visibleSteps(ctx.remesas), [ctx.remesas]);
-  const [a, setA] = useState<Answers>(() => (steps.includes(initial.step) ? initial : { ...initial, step: "goals" }));
+  const [a, setA] = useState<Answers>(() => (steps.includes(initial.step) ? initial : { ...initial, step: "accounts" }));
   const [redo] = useState(redoNow); // no cambia a mitad de camino, aunque el plan se cree
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -46,6 +49,8 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
   const toUpdate = drafts.lines.filter((l) => l.lineId && known.has(l.lineId)).length, toAdd = drafts.lines.length - toUpdate;
   const nLines = (n: number) => (n === 1 ? m.plan.linesOne : fill(m.plan.lines, { n }));
   const money = (c: number) => formatMoney(c, fmt);
+  const nw = useMemo(() => wealthSummary(wealth, drafts, ctx.today), [wealth, drafts, ctx.today]);
+  const part1 = partOf(a.step) === 1;
   const netLabel = sum.net < 0 ? m.missing : m.surplus;
   // Un ingreso que el asistente no sabe leer (mes a mes, anual, único) sigue en tu plan: también cuenta.
   const hasIncome = drafts.lines.some((l) => l.kind === "income") || existing.some((l) => l.kind === "income");
@@ -62,6 +67,7 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
     if (a.step === "income" && !hasIncome) return setError(m.errors.income);
     go(steps[idx + 1]);
   };
+  const skip = () => go(steps[idx + 1]);
   const commit = (to: "diagnostico" | "plan") => start(async () => {
     if (sent) return;
     setError("");
@@ -94,6 +100,31 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
   const upIncome = (i: number, patch: Partial<Answers["incomes"][number]>) => set({ incomes: a.incomes.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   const upExtra = (i: number, patch: Partial<Answers["extraDebts"][number]>) => set({ extraDebts: a.extraDebts.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   const upGoal = (i: number, patch: Partial<Answers["goals"][number]>) => set({ goals: a.goals.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
+  const upAccount = (i: number, patch: Partial<Answers["accounts"][number]>) => set({ accounts: a.accounts.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
+  const upInvest = (i: number, patch: Partial<Answers["investments"][number]>) => set({ investments: a.investments.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
+  // Cuentas donde puede vivir una meta: las que ya tenías y las nuevas (no tarjetas ni de empresa)
+  const goalAccounts = [
+    ...wealth.accounts.filter((x) => x.kind !== "card" && x.kind !== "business").map((x) => ({ value: x.id, label: x.name })),
+    ...a.accounts.filter((x) => x.kind !== "card" && x.kind !== "business").map((x) => ({ value: x.key, label: x.name.trim() || m.accounts.kinds[x.kind] })),
+  ];
+  // Cuentas que ya tienen meta (existente o de otra fila de este paso): una propia no admite otra meta; si la nueva es propia, tampoco una compartida
+  const usedBy = (i: number, own: boolean) => {
+    const out = new Map<string, string>();
+    for (const g of wealth.goals) if (g.accountId && (own || g.accountMode === "own") && !out.has(g.accountId)) out.set(g.accountId, g.name);
+    for (const [j, o] of a.goals.entries()) if (j !== i && o.account && (o.place === "own" || o.place === "shared") && (own || o.place === "own") && !out.has(o.account)) out.set(o.account, o.name.trim() || ctx.labels.goal);
+    return out;
+  };
+  const removeAccount = (i: number) => {
+    const key = a.accounts[i].key;
+    set({ accounts: a.accounts.filter((_, j) => j !== i), goals: a.goals.map((g) => (g.account === key ? { ...g, account: undefined, place: undefined } : g)) });
+  };
+  const existingBox = (items: { id: string; name: string; value: string }[]) => (items.length ? (
+    <div className={css.card} style={{ gap: 6 }}>
+      <span style={{ fontSize: 13, fontWeight: 600 }}>{m.existingTitle}</span>
+      {items.map((x) => <div key={x.id} className={css.asideRow}><span>{x.name}</span><span className="num">{x.value}</span></div>)}
+      <span className="hint">{m.existingNote}</span>
+    </div>
+  ) : null);
   const debtName = (k: (typeof DEBT_KEYS)[number]) => ctx.labels.debts[k];
 
   return (
@@ -101,20 +132,90 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
       <Image className={css.wzLogo} src="/brand/logo-360.webp" alt={m.logoAlt} width={900} height={219} priority style={{ height: 36, width: "auto", alignSelf: "flex-start" }} />
       <div className={css.wzTop}>
         <span style={{ fontSize: 13, fontWeight: 600, whiteSpace: "nowrap" }}><span className="only-desktop">{m.titleLong}</span><span className="only-mobile">{m.title}</span></span>
-        <ol aria-label={m.stepsLabel} style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", gap: 5, flex: 1 }}>
-          {steps.map((k, i) => <li key={k} aria-current={i === idx ? "step" : undefined} style={{ flex: i === idx ? 2 : 1, height: 6, borderRadius: 3, background: i <= idx ? "var(--tinta)" : "var(--linea-campo)" }}><span className="sr-only">{m.steps[k]}</span></li>)}
-        </ol>
+<div aria-label={m.stepsLabel} style={{ display: "flex", flexWrap: "wrap", gap: "8px 18px", flex: 1, minWidth: 0 }}>
+          {([1, 2] as const).map((part) => (
+            <div key={part} style={{ display: "flex", flexDirection: "column", gap: 4, flex: part === 1 ? "4 1 180px" : "5 1 200px", minWidth: 0 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: partOf(a.step) === part ? "var(--tinta)" : "var(--gris)" }}>{part === 1 ? m.parts.one : m.parts.two}</span>
+              <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", gap: 5 }}>
+                {steps.filter((k) => partOf(k) === part).map((k) => {
+                  const i = steps.indexOf(k);
+                  return <li key={k} aria-current={i === idx ? "step" : undefined} title={m.short[k]} style={{ flex: i === idx ? 2 : 1, height: 6, borderRadius: 3, background: i <= idx ? "var(--tinta)" : "var(--linea-campo)" }}><span className="sr-only">{m.short[k]}</span></li>;
+                })}
+              </ol>
+            </div>
+          ))}
+        </div>
         <span style={{ fontSize: 13, fontWeight: 600, color: "var(--gris)", whiteSpace: "nowrap" }}>{fill(m.stepOf, { n: idx + 1, total: steps.length })}</span>
       </div>
       {redo ? <div className="banner banner-info"><span style={{ flex: "1 1 280px" }}>{loaded ? fill(m.redoLoaded, { year: ctx.year, month: monthLabel }) : m.redo}</span><Link href="/inicio" className="link">{m.backHome}</Link></div> : null}
 
       <div className={css.wzCols}>
         <div className={css.wzStrip}>
-          <span style={{ fontSize: 13, color: "var(--gris)" }}>{fill(m.perMonth, { label: netLabel })}</span>
-          <strong className="num" style={{ fontSize: 20 }}>{money(Math.abs(sum.net))}</strong>
+          {part1 ? (
+            <>
+              <span style={{ fontSize: 13, color: "var(--gris)" }}>{m.nw.title}</span>
+              <strong className="num" style={{ fontSize: 20 }}>{money(nw.totalCents)}</strong>
+            </>
+          ) : (
+            <>
+              <span style={{ fontSize: 13, color: "var(--gris)" }}>{fill(m.perMonth, { label: netLabel })}</span>
+              <strong className="num" style={{ fontSize: 20 }}>{money(Math.abs(sum.net))}</strong>
+            </>
+          )}
         </div>
 
         <main className={css.wzForm}>
+          {a.step === "accounts" ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              {lead(m.accounts.title, m.accounts.text)}
+              {existingBox(wealth.accounts.map((x) => ({ id: x.id, name: x.name, value: money(x.balanceCents) })))}
+              {a.accounts.map((r, i) => (
+                <div key={r.key} className={css.card}>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <label htmlFor={`ga-n${i}`} className="sr-only">{m.accounts.name}</label>
+                    <input id={`ga-n${i}`} className={css.inp} type="text" maxLength={80} value={r.name} onChange={(e) => upAccount(i, { name: e.target.value })} placeholder={m.accounts.namePh} />
+                    <button type="button" className={css.x} aria-label={m.accounts.remove} onClick={() => removeAccount(i)}>×</button>
+                  </div>
+                  <div role="group" aria-label={m.accounts.type} style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {ACCOUNT_KINDS.map((k) => <button key={k} type="button" aria-pressed={r.kind === k} className={`${css.chip} ${css.chipSm}`} onClick={() => upAccount(i, { kind: k })}>{m.accounts.kinds[k]}</button>)}
+                  </div>
+                  <label htmlFor={`ga-a${i}`} style={{ fontSize: 13, fontWeight: 600 }}>{r.kind === "card" ? m.accounts.balanceCard : m.accounts.balance}</label>
+                  {moneyInput(`ga-a${i}`, r.amount, (v) => upAccount(i, { amount: v }), m.amountPh)}
+                  <span className="hint">{m.accounts.hints[r.kind]}</span>
+                </div>
+              ))}
+              {a.accounts.length < MAX_ROWS ? <button type="button" className={css.dashed} onClick={() => set({ accounts: [...a.accounts, { key: `n${Math.random().toString(36).slice(2, 10)}`, name: "", kind: "bank", amount: "" }] })}>{m.accounts.add}</button> : null}
+            </div>
+          ) : null}
+
+          {a.step === "investments" ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              {lead(m.investments.title, m.investments.text)}
+              {existingBox(wealth.assets.map((x) => ({ id: x.id, name: x.name, value: money(x.valueCents) })))}
+              {a.investments.map((r, i) => (
+                <div key={i} className={css.card}>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <label htmlFor={`gn-n${i}`} className="sr-only">{m.investments.name}</label>
+                    <input id={`gn-n${i}`} className={css.inp} type="text" maxLength={80} value={r.name} onChange={(e) => upInvest(i, { name: e.target.value })} placeholder={m.investments.namePh} />
+                    <button type="button" className={css.x} aria-label={m.investments.remove} onClick={() => set({ investments: a.investments.filter((_, j) => j !== i) })}>×</button>
+                  </div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <label htmlFor={`gn-t${i}`} className="sr-only">{m.investments.type}</label>
+                    <select id={`gn-t${i}`} className={css.sel} style={{ flex: 1 }} value={r.kind} onChange={(e) => upInvest(i, { kind: e.target.value as Answers["investments"][number]["kind"] })}>
+                      {ASSET_KINDS.map((k) => <option key={k} value={k}>{m.investments.kinds[k]}</option>)}
+                    </select>
+                    <label htmlFor={`gn-a${i}`} className="sr-only">{m.investments.value}</label>
+                    {moneyInput(`gn-a${i}`, r.amount, (v) => upInvest(i, { amount: v }), m.investments.value, { width: 140, flex: "none" })}
+                  </div>
+                  <button type="button" role="switch" aria-checked={r.belonging} className={`${css.chip} ${css.chipSm}`} style={{ alignSelf: "flex-start" }}
+                    onClick={() => upInvest(i, { belonging: !r.belonging, ...(!r.belonging && r.kind !== "property" && r.kind !== "other" ? { kind: "property" as const } : {}) })}>{m.investments.belonging}</button>
+                  {r.belonging ? <span className="hint">{m.investments.belongingNote}</span> : null}
+                </div>
+              ))}
+              {a.investments.length < MAX_ROWS ? <button type="button" className={css.dashed} onClick={() => set({ investments: [...a.investments, { name: "", kind: "etf", amount: "", belonging: false }] })}>{m.investments.add}</button> : null}
+            </div>
+          ) : null}
+
           {a.step === "income" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               {lead(m.income.title, m.income.text)}
@@ -182,6 +283,7 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
           {a.step === "debts" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {lead(m.debts.title, m.debts.text)}
+              {existingBox(wealth.debts.filter((x) => !wealth.coveredDebts.includes(x.id)).map((x) => ({ id: x.id, name: x.name, value: money(x.balanceCents) })))}
               {DEBT_KEYS.map((k) => {
                 const d = a.debts[k];
                 return (
@@ -193,6 +295,14 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
                       <>
                         <label htmlFor={`gd-${k}`} className="sr-only">{fill(m.debts.payment, { name: debtName(k) })}</label>
                         {moneyInput(`gd-${k}`, d.amount, (v) => set({ debts: { ...a.debts, [k]: { ...d, amount: v } } }), m.debts.paymentPh, { width: 120, flex: "none" })}
+                        {d.lineId ? null : (
+                          <div style={{ display: "flex", gap: 8, flexBasis: "100%" }}>
+                            <label htmlFor={`gd-b-${k}`} className="sr-only">{m.debts.balance}</label>
+                            {moneyInput(`gd-b-${k}`, d.balance ?? "", (v) => set({ debts: { ...a.debts, [k]: { ...d, balance: v } } }), m.debts.balancePh, { flex: 1 })}
+                            <label htmlFor={`gd-r-${k}`} className="sr-only">{m.debts.rate}</label>
+                            {moneyInput(`gd-r-${k}`, d.rate ?? "", (v) => set({ debts: { ...a.debts, [k]: { ...d, rate: v } } }), m.debts.ratePh, { width: 110, flex: "none" })}
+                          </div>
+                        )}
                       </>
                     ) : null}
                   </div>
@@ -213,6 +323,14 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
                     <label htmlFor={`gx-v${i}`} className="sr-only">{m.debts.monthly}</label>
                     {moneyInput(`gx-v${i}`, x.amount, (v) => upExtra(i, { amount: v }), m.debts.paymentPh, { width: 120, flex: "none" })}
                   </div>
+                  {x.lineId ? null : (
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <label htmlFor={`gx-b${i}`} className="sr-only">{m.debts.balance}</label>
+                      {moneyInput(`gx-b${i}`, x.balance ?? "", (v) => upExtra(i, { balance: v }), m.debts.balancePh, { flex: 1 })}
+                      <label htmlFor={`gx-r${i}`} className="sr-only">{m.debts.rate}</label>
+                      {moneyInput(`gx-r${i}`, x.rate ?? "", (v) => upExtra(i, { rate: v }), m.debts.ratePh, { width: 110, flex: "none" })}
+                    </div>
+                  )}
                 </div>
               ))}
               {a.extraDebts.length < MAX_ROWS ? <button type="button" className={css.dashed} onClick={() => set({ extraDebts: [...a.extraDebts, { name: "", type: "mortgage", amount: "" }] })}>{m.debts.add}</button> : null}
@@ -242,6 +360,7 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
           {a.step === "goals" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {lead(m.goals.title, m.goals.text)}
+              {existingBox(wealth.goals.filter((x) => !wealth.coveredGoals.includes(x.id)).map((x) => ({ id: x.id, name: x.name, value: x.accountName ? fill(m.goals.livesIn, { name: x.accountName }) : money(x.targetCents) })))}
               {a.goals.map((g, i) => (
                 <div key={i} className={css.card} style={{ gap: 8 }}>
                   <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -255,6 +374,30 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
                     <label htmlFor={`gm-f${i}`} className="sr-only">{m.goals.date}</label>
                     <input id={`gm-f${i}`} className={css.inp} type="month" min={ctx.today.slice(0, 7)} value={g.date} onChange={(e) => upGoal(i, { date: e.target.value })} style={{ width: 150, flex: "none" }} />
                   </div>
+                  {g.lineId ? null : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      <span style={{ fontSize: 13, fontWeight: 600 }}>{m.goals.place}</span>
+                      <div role="group" aria-label={m.goals.place} style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {GOAL_PLACES.map((pl) => (
+                          <button key={pl} type="button" aria-pressed={(g.place ?? "none") === pl} className={`${css.chip} ${css.chipSm}`} onClick={() => upGoal(i, pl === "none" ? { place: undefined, account: undefined } : { place: pl })}>{m.goals.places[pl]}</button>
+                        ))}
+                      </div>
+                      {g.place === "own" || g.place === "shared" ? (
+                        goalAccounts.length ? (
+                          <>
+                            <label htmlFor={`gm-c${i}`} className="sr-only">{m.goals.account}</label>
+                            <select id={`gm-c${i}`} className={css.sel} value={g.account ?? ""} onChange={(e) => upGoal(i, { account: e.target.value || undefined })}>
+                              <option value="">{m.goals.pick}</option>
+                              {goalAccounts.map((x) => {
+                                const by = usedBy(i, g.place === "own").get(x.value);
+                                return <option key={x.value} value={x.value} disabled={!!by && g.account !== x.value}>{by ? `${x.label} · ${m.goals.usedBy.replace("{goal}", by)}` : x.label}</option>;
+                              })}
+                            </select>
+                          </>
+                        ) : <span className="hint">{m.goals.noAccounts}</span>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
               ))}
               {a.goals.length < MAX_ROWS ? <button type="button" className={css.dashed} onClick={() => set({ goals: [...a.goals, { name: "", amount: "", date: "" }] })}>{m.goals.add}</button> : null}
@@ -283,11 +426,27 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
 
           <div className={css.wzNav}>
             <button type="button" className={css.back} onClick={() => go(steps[idx - 1])} disabled={pending || sent} style={{ visibility: idx === 0 ? "hidden" : "visible" }}><span aria-hidden="true">‹ </span>{m.nav.back}</button>
+            {canSkip(a.step) ? <button type="button" className={css.textLink} onClick={skip}>{m.skip}</button> : null}
             {isPlan ? null : <button type="button" className={css.next} onClick={forward}>{steps[idx + 1] === "plan" ? m.nav.create : m.nav.next}</button>}
           </div>
         </main>
 
-        <aside aria-label={m.aside.title} className={css.wzAside}>
+        <aside aria-label={part1 ? m.nw.title : m.aside.title} className={css.wzAside}>
+          {part1 ? (
+            <>
+              <span style={{ fontSize: 13, color: "var(--gris)", fontWeight: 600 }}>{m.nw.title}</span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>{m.nw.today}</span><strong className="num big" style={{ fontSize: 26 }}>{money(nw.totalCents)}</strong>
+              </div>
+              <div className={css.asideRow} style={{ color: "var(--tinta)" }}><span>{m.nw.accounts}</span><strong className="num">{money(nw.accountsCents)}</strong></div>
+              <div className={css.asideRow}><span>{m.nw.cards}</span><span className="num">{money(-nw.cardsCents)}</span></div>
+              <div className={css.asideRow}><span>{m.nw.debts}</span><span className="num">{money(-nw.debtsCents)}</span></div>
+              <div className={css.asideRow}><span>{m.nw.investments}</span><span className="num">{money(nw.investmentsCents)}</span></div>
+              {nw.assetsCents > 0 ? <div className={css.asideRow}><span>{m.nw.belongings}</span><span className="num">{money(nw.assetsCents)}</span></div> : null}
+              <span style={{ fontSize: 12, color: "var(--gris)", lineHeight: 1.5 }}>{a.step === "accounts" && a.accounts.some((r) => r.kind === "business") ? m.accounts.hints.business : m.nw.note}</span>
+            </>
+          ) : (
+            <>
           <span style={{ fontSize: 13, color: "var(--gris)", fontWeight: 600 }}>{m.aside.title}</span>
           <div className={css.asideRow} style={{ color: "var(--tinta)" }}><span>{m.aside.in}</span><strong className="num">{money(sum.income)}</strong></div>
           <div className={css.asideRow}><span>{m.aside.home}</span><span className="num">{money(sum.home)}</span></div>
@@ -300,6 +459,9 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
             <span style={{ fontSize: 14, fontWeight: 600 }}>{netLabel}</span><strong className="num big" style={{ fontSize: 26 }}>{money(Math.abs(sum.net))}</strong>
           </div>
           <span style={{ fontSize: 12, color: "var(--gris)", lineHeight: 1.5 }}>{isPlan ? fill(m.aside.noteReal, { month: monthLabel }) : m.aside.note}</span>
+              <div className={css.asideRow}><span>{m.nw.today}</span><span className="num">{money(nw.totalCents)}</span></div>
+            </>
+          )}
         </aside>
       </div>
     </div>

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_BENCHMARKS, diagnose, priority } from "@/lib/engine";
 import {
   adjustedNet, balanceGap, buildSnapshot, cardShown, cardSigned, categoryReal, changedCells, closureStreak, deviations, moneyInput,
-  nextPeriod, parsePeriod, pendingOptions, pendingWrites, periodOfDate, readSnapshot, realTotals, reminderDate, ymRef, type CatInput,
+  livePatrimonio, networthChange, networthLine, networthRow, nextPeriod, parsePeriod, pendingOptions, pendingWrites, periodOfDate, readSnapshot, realTotals, reminderDate, ymRef, type CatInput,
 } from "@/app/(app)/cierre/lib";
 import { benchmarksFrom, canDiagnose, joinNames, levelCounts, levelTone, monthsText, pctText, referenceVars, studentStep, valueText, withFundState } from "@/app/(app)/diagnostico/lib";
 import { M as DM } from "@/app/(app)/diagnostico/messages";
@@ -214,5 +214,31 @@ describe("diagnóstico · siguiente paso del alumno", () => {
   });
   it("'none': nada", () => {
     expect(studentStep({ student: true, mode: "none", course: "ahorro" }).show).toBe(false);
+  });
+});
+
+describe("cierre · patrimonio del mes", () => {
+  const t = { up: "Tu patrimonio subió {amount} en {month}", down: "Tu patrimonio bajó {amount} en {month}", same: "Igual en {month}", first: "Este es tu primer cierre: desde aquí verás cómo crece." };
+  it("sube: noviembre guardado $47,050 y hoy $48,250", () => {
+    const c = networthChange(4_705_000, 4_825_000);
+    expect(c).toEqual({ kind: "up", deltaCents: 120_000 });
+    expect(networthLine(c, t, { month: "noviembre", amount: "$1,200" })).toBe("Tu patrimonio subió $1,200 en noviembre");
+  });
+  it("baja, igual y primer cierre", () => {
+    expect(networthLine(networthChange(4_825_000, 4_705_000), t, { month: "noviembre", amount: "$1,200" })).toBe("Tu patrimonio bajó $1,200 en noviembre");
+    expect(networthChange(100, 100).kind).toBe("same");
+    const first = networthChange(null, 4_825_000);
+    expect(first.kind).toBe("first");
+    expect(networthLine(first, t, { month: "noviembre", amount: "$0" })).toBe(t.first);
+  });
+  it("patrimonio en vivo: un saldo escrito cambia el total; las tarjetas restan", () => {
+    const base = { accounts: [{ kind: "bank", balanceCents: 100_000, inNetworth: true, typedCents: null as number | null }, { kind: "card", balanceCents: -20_000, inNetworth: true, typedCents: null as number | null }], investmentsCents: [50_000], debtsCents: 10_000 };
+    expect(livePatrimonio(base).totalCents).toBe(120_000);
+    expect(livePatrimonio({ ...base, accounts: [{ ...base.accounts[0], typedCents: 150_000 }, base.accounts[1]] }).totalCents).toBe(170_000);
+    expect(livePatrimonio({ ...base, accounts: [base.accounts[0], { ...base.accounts[1], typedCents: 30_000 }] }).totalCents).toBe(110_000);
+  });
+  it("la fila de networth_months es del mes que se cierra, no del calendario", () => {
+    expect(networthRow("u1", { year: 2026, month: 11 }, { totalCents: 4_825_000, haveCents: 5_000_000, oweCents: 175_000 }))
+      .toEqual({ user_id: "u1", year: 2026, month: 11, total_cents: 4_825_000, have_cents: 5_000_000, owe_cents: 175_000 });
   });
 });

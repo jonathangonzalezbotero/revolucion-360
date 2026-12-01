@@ -38,6 +38,8 @@ export const M = {
     errEnded: "Este reto ya terminó.", errDone: "Ya terminaste este reto.", errGone: "Este reto ya no está disponible para ti.", errNotStarted: "Este reto aún no empieza.", errDayPassed: "Ese día ya quedó marcado. Vuelve mañana.",
     soonTitle: "Retos aún no está disponible", soonText: "Esta sección se activa junto con Metas.", goHome: "Ir a Inicio",
     notReadyTitle: "Los retos aún no están listos", notReadyText: "Estamos terminando de prepararlos. Vuelve pronto.",
+    commTitle: "Retos de la comunidad", commLive: "En vivo", commBy: "lanzado por {name}", commPeople: "{n} personas participando",
+    commJoin: "Unirme", commIn: "Ya estás dentro", commPrivacy: "Solo contamos personas. Nadie ve tus montos.",
     doneNotice: "¡Lo lograste! {name}", doneNoticeBody: "Terminaste el reto. Lo que lograste queda en Retos › Terminados.",
   },
   en: {
@@ -77,6 +79,8 @@ export const M = {
     errEnded: "This challenge has ended.", errDone: "You already finished this challenge.", errGone: "This challenge is no longer available to you.", errNotStarted: "This challenge hasn't started yet.", errDayPassed: "That day is already marked. Come back tomorrow.",
     soonTitle: "Challenges aren't available yet", soonText: "This section turns on together with Goals.", goHome: "Go to Home",
     notReadyTitle: "Challenges aren't ready yet", notReadyText: "We're finishing setting them up. Come back soon.",
+    commTitle: "Community challenges", commLive: "Live", commBy: "launched by {name}", commPeople: "{n} people taking part",
+    commJoin: "Join", commIn: "You're in", commPrivacy: "We only count people. Nobody sees your amounts.",
     doneNotice: "You did it! {name}", doneNoticeBody: "You finished the challenge. What you achieved stays in Challenges › Finished.",
   },
 } satisfies Messages<unknown>;

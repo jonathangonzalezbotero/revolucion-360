@@ -14,6 +14,7 @@ export const M = {
     bnplHint: "Se paga en 4 partes iguales cada 2 semanas; la primera, el día de la compra. La app arma el calendario.",
     toPlan: "Agregar la cuota a mi Plan anual", toPlanSub: "Crea la línea en \"{category}\" solo en los meses que dure.", saveNew: "Guardar deuda",
 
+    networthLine: "Lo que debes resta a tu patrimonio:", networthLink: "Ver Patrimonio →", cardsNote: "Tus tarjetas ya están en Cuentas: en tu patrimonio no se restan dos veces. Aquí sigues su pago.",
     sumAria: "Totales de deuda", sumTotal: "Deuda pendiente", sumTotalShort: "Pendiente total", sumMonthly: "Cuotas este mes", ofIncome: "{pct} de tus ingresos", ofIncomeShort: "{pct} de ingresos",
     sumPaid: "Pagado en {year}", sumFree: "Libre de deudas", freeNever: "Con estas cuotas, no", freeMissing: "Falta el saldo de {n}", freeMissingOne: "Falta el saldo de 1 deuda", freeNone: "Sin deudas",
 
@@ -85,6 +86,7 @@ export const M = {
     bnplHint: "Paid in 4 equal parts every 2 weeks; the first on the purchase date. The app builds the schedule.",
     toPlan: "Add the repayment to my yearly plan", toPlanSub: "Creates the line in \"{category}\" only for the months it lasts.", saveNew: "Save debt",
 
+    networthLine: "What you owe is subtracted from your net worth:", networthLink: "See Net worth →", cardsNote: "Your cards are already in Accounts: they aren't subtracted twice from your net worth. Track their payments here.",
     sumAria: "Debt totals", sumTotal: "Debt owing", sumTotalShort: "Total owing", sumMonthly: "Repayments this month", ofIncome: "{pct} of your income", ofIncomeShort: "{pct} of income",
     sumPaid: "Paid in {year}", sumFree: "Debt-free", freeNever: "Not with these repayments", freeMissing: "{n} balances missing", freeMissingOne: "1 balance missing", freeNone: "No debts",
 

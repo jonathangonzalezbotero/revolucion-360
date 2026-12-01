@@ -6,7 +6,7 @@ import { fetchAll, loadPlan, must } from "@/server/data";
 import { archiveLine, createLine, setCell, updateLine } from "@/server/plan-write";
 import { award, touchWeek, tryBadge } from "@/server/rewards";
 import type { Session } from "@/server/session";
-import { canUse, CONTRIB_FREQS, contribCells, contribPayDate, contribRange, planRange, resolveTargetDate, type Contribution } from "./lib";
+import { accountConflict, canUse, CONTRIB_FREQS, resolveAccount, resolveFund, typeOf, savedFor, type AccountMode, contribCells, contribPayDate, contribRange, planRange, resolveTargetDate, type Contribution } from "./lib";
 import { M } from "./messages";
 import { awardGoal, celebrate, leftoverFor, raw, savedNow, type Crossed } from "./server";
 import { countChallenge } from "../retos/server";
@@ -18,6 +18,8 @@ const Id = z.string().uuid();
 const Fields = z.object({
   name: z.string().trim().min(1).max(80), kind: z.string().trim().max(40).default(""), target: z.string().max(40).default(""),
   month: z.string().max(7).default(""), isEmergencyFund: z.boolean().default(false), accountId: z.union([Id, z.literal("")]).default(""),
+  /** "¿Dónde guardas esta plata?": own = cuenta solo de esta meta; shared = la comparte con otras; null = en ninguna cuenta todavía. */
+  accountMode: z.enum(["own", "shared"]).nullable().default(null),
   why: z.string().trim().max(160).default(""),
   /** "¿Cuánto vas a aportar?": vacío = sin aporte (la línea del plan, si ya hay, no se toca). */
   contribution: z.string().max(40).default(""), contribFreq: z.enum(CONTRIB_FREQS).default("monthly"),
@@ -30,8 +32,33 @@ function contributionOf(d: { contribution: string; contribFreq: Contribution["fr
   return cents === null || cents <= 0 ? "bad" : { amountCents: cents, frequency: d.contribFreq };
 }
 
-const savedOf = async (s: Session, goalId: string): Promise<Cents> =>
-  (await fetchAll<{ amount_cents: number }>((a, b) => s.supabase.from("goal_entries").select("amount_cents").eq("goal_id", goalId).order("id").range(a, b))).reduce((x, e) => x + e.amount_cents, 0);
+/** Lo ahorrado de una meta: con cuenta propia, el saldo de la cuenta; si no, la suma de sus aportes. */
+const savedOf = async (s: Session, goalId: string): Promise<Cents> => {
+  const g = must(await raw(s).from("goals").select("account_id, account_mode").eq("id", goalId).maybeSingle()) as { account_id: string | null; account_mode: AccountMode | null } | null;
+  const own = g?.account_mode === "own" && g.account_id;
+  const balance = own ? must(await s.supabase.from("accounts").select("balance_cents").eq("id", g.account_id as string).maybeSingle())?.balance_cents ?? 0 : 0;
+  const entries = own ? [] : (await fetchAll<{ amount_cents: number }>((x, y) => s.supabase.from("goal_entries").select("amount_cents").eq("goal_id", goalId).order("id").range(x, y))).map((e) => e.amount_cents);
+  return savedFor(own ? "own" : g?.account_mode ?? null, balance, entries);
+};
+
+/** Un solo fondo de emergencia: ¿ya hay otra meta activa marcada como fondo? */
+async function hasOtherFund(s: Session, exceptId: string | null): Promise<boolean> {
+  let q = raw(s).from("goals").select("id").eq("is_emergency_fund", true).is("archived_at", null).is("completed_at", null);
+  if (exceptId) q = q.neq("id", exceptId);
+  return (must(await q.limit(1)) as { id: string }[]).length > 0;
+}
+
+/** Reglas de la cuenta: no archivada, y una sola meta activa si es propia (ver `accountConflict`). Devuelve el mensaje de error o null. */
+async function accountError(s: Session, accountId: string | null, mode: AccountMode | null, exceptId: string | null): Promise<string | null> {
+  if (!accountId || !mode) return null;
+  const m = M[s.locale];
+  const acc = must(await s.supabase.from("accounts").select("id, archived_at").eq("id", accountId).maybeSingle());
+  if (!acc || acc.archived_at) return m.errAccountArchived;
+  const rows = must(await raw(s).from("goals").select("id, name, account_id, account_mode").eq("account_id", accountId).is("archived_at", null).is("completed_at", null)) as
+    { id: string; name: string; account_id: string | null; account_mode: string | null }[];
+  const c = accountConflict(rows.map((g) => ({ id: g.id, name: g.name, accountId: g.account_id, accountMode: g.account_mode, completed: false })), accountId, mode, exceptId);
+  return c ? (c.reason === "own" ? m.errOwnTaken : m.errSharedHasOwn).replace("{goal}", c.name) : null;
+}
 
 type GoalRow = { id: string; name: string; target_cents: number; target_date: ISODate | null };
 
@@ -109,9 +136,14 @@ export async function createGoal(input: unknown) {
     if (target === null || target < 0) return fail(s.t.errors.amount);
     const contrib = contributionOf(p.data);
     if (contrib === "bad") return fail(M[s.locale].errContrib);
+    const acct = resolveAccount(p.data);
+    if (!acct) return fail(M[s.locale].errAccount);
+    if (p.data.isEmergencyFund && await hasOtherFund(s, null)) return fail(M[s.locale].errFund);
+    const acctErr = await accountError(s, acct.accountId, acct.accountMode, null);
+    if (acctErr) return fail(acctErr);
     const row = must(await raw(s).from("goals").insert({
       user_id: s.userId, name: p.data.name, kind: p.data.kind, target_cents: target, target_date: resolveTargetDate(p.data.month, null), is_emergency_fund: p.data.isEmergencyFund,
-      account_id: p.data.accountId || null, why: p.data.why, account_linked_on: p.data.accountId ? s.today : null,
+      account_id: acct.accountId, account_mode: acct.accountMode, why: p.data.why, account_linked_on: acct.accountId ? s.today : null,
     }).select("id, name, target_cents, target_date").single()) as GoalRow;
     // La meta ya quedó creada: si la línea del plan falla, se avisa "sin plan" y se puede poner el aporte después al editarla.
     const line = contrib ? await upsertContribLine(s, row, contrib).catch(() => null) : null;
@@ -129,19 +161,30 @@ export async function updateGoal(input: unknown) {
     if (target === null || target < 0) return fail(s.t.errors.amount);
     const contrib = contributionOf(p.data);
     if (contrib === "bad") return fail(M[s.locale].errContrib);
-    const cur = must(await s.supabase.from("goals").select("target_date, account_id, completed_at").eq("id", p.data.id).maybeSingle());
+    const cur = must(await s.supabase.from("goals").select("target_date, account_id, completed_at, kind, is_emergency_fund").eq("id", p.data.id).maybeSingle());
     if (!cur) return fail(s.t.errors.notFound);
+    const curMode = (must(await raw(s).from("goals").select("account_mode").eq("id", p.data.id).maybeSingle()) as { account_mode: string | null } | null)?.account_mode ?? null;
+    const acct = resolveAccount(p.data);
+    if (!acct) return fail(M[s.locale].errAccount);
+    const labels = [M.es.types, M.en.types];
+    const fund = resolveFund({ curIsFund: cur.is_emergency_fund, curType: typeOf(cur.kind, labels), newType: typeOf(p.data.kind, labels), wantsFund: p.data.isEmergencyFund });
+    if (fund.checkOther && await hasOtherFund(s, p.data.id)) return fail(M[s.locale].errFund);
+    // Solo se revisa la cuenta si cambió: quien ya la tiene puede seguir editando su meta.
+    if (acct.accountId && (acct.accountId !== cur.account_id || acct.accountMode !== curMode)) {
+      const acctErr = await accountError(s, acct.accountId, acct.accountMode, p.data.id);
+      if (acctErr) return fail(acctErr);
+    }
     const date = resolveTargetDate(p.data.month, cur.target_date);
-    const accountId = p.data.accountId || null;
-    // Cambió la cuenta: las transferencias cuentan solas desde hoy (nunca las viejas de golpe).
-    const link = accountId === cur.account_id ? {} : { account_linked_on: accountId ? s.today : null };
+    const accountId = acct.accountId;
+    // Cambió la cuenta o el modo: las transferencias cuentan solas desde hoy (nunca las viejas de golpe).
+    const link = accountId === cur.account_id && acct.accountMode === curMode ? {} : { account_linked_on: accountId ? s.today : null };
     // Y las otras metas que se quedan en la cuenta anterior también empiezan hoy: las transferencias viejas que esta meta
     // compartía no se van de golpe a ellas.
     if (cur.account_id && accountId !== cur.account_id) {
       must(await raw(s).from("goals").update({ account_linked_on: s.today }).eq("account_id", cur.account_id).neq("id", p.data.id).is("archived_at", null).is("completed_at", null).select("id"));
     }
     must(await raw(s).from("goals").update({
-      name: p.data.name, kind: p.data.kind, target_cents: target, target_date: date, is_emergency_fund: p.data.isEmergencyFund, account_id: accountId, why: p.data.why, ...link,
+      name: p.data.name, kind: p.data.kind, target_cents: target, target_date: date, is_emergency_fund: fund.isFund, account_id: accountId, account_mode: acct.accountMode, why: p.data.why, ...link,
     }).eq("id", p.data.id).select("id"));
     const goal = { id: p.data.id, name: p.data.name, target_cents: target, target_date: date };
     // una meta cumplida no vuelve al plan; sin aporte escrito, la línea (si hay) solo cambia de nombre
@@ -164,8 +207,9 @@ export async function addEntry(input: unknown) {
     const amount = p.success ? parseMoney(p.data.amount) : null;
     if (!p.success || amount === null || amount === 0) return fail(s.t.errors.amount);
     const cents = Math.abs(amount);
-    const goal = must(await s.supabase.from("goals").select("id, is_emergency_fund").eq("id", p.data.goalId).is("archived_at", null).is("completed_at", null).maybeSingle());
+    const goal = must(await raw(s).from("goals").select("id, is_emergency_fund, account_mode").eq("id", p.data.goalId).is("archived_at", null).is("completed_at", null).maybeSingle()) as { id: string; is_emergency_fund: boolean; account_mode: string | null } | null;
     if (!goal) return fail(s.t.errors.notFound);
+    if (goal.account_mode === "own") return fail(M[s.locale].errOwnEntry); // su avance es el saldo de su cuenta
     if (p.data.mode === "out" && !canUse(cents, await savedOf(s, goal.id))) return fail(M[s.locale].errUse);
     const before = await savedNow(s);
     const entry = must(await s.supabase.from("goal_entries").insert({ user_id: s.userId, goal_id: goal.id, date: s.today, amount_cents: p.data.mode === "in" ? cents : -cents }).select("id").single());
@@ -237,8 +281,9 @@ export async function sendLeftover(input: unknown): Promise<Result<{ amountCents
     if (!closure || closure.reopened_at) return fail(s.t.errors.notFound);
     const amount = await leftoverFor(s, { year, month }, closure.snapshot);
     if (goalId && amount <= 0) return fail(s.t.errors.generic); // mes viejo, o no sobró nada
-    const goal = goalId ? must(await s.supabase.from("goals").select("id, name, is_emergency_fund").eq("id", goalId).is("archived_at", null).is("completed_at", null).maybeSingle()) : null;
+    const goal = goalId ? must(await s.supabase.from("goals").select("id, name, is_emergency_fund, account_mode").eq("id", goalId).is("archived_at", null).is("completed_at", null).maybeSingle()) as { id: string; name: string; is_emergency_fund: boolean; account_mode: string | null } | null : null;
     if (goalId && !goal) return fail(s.t.errors.notFound);
+    if (goal?.account_mode === "own") return fail(m.errOwnEntry);
     const db = raw(s);
     const decided = await db.from("goal_leftovers").insert({ user_id: s.userId, year, month, goal_id: goal?.id ?? null, amount_cents: goal ? amount : 0 });
     if (decided.error) {

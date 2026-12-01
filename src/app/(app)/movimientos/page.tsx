@@ -10,7 +10,7 @@ import { MAX_WATCHED } from "../analisis/lib";
 import { Watches, type WatchItem } from "./Watches";
 import { requireUser } from "@/server/session";
 import { Detail, type Period } from "./Detail";
-import { buildRows, movHref, STATES, type Filter, type Query, type RecFrequency, type StateFilter } from "./lib";
+import { buildRows, goalTakesTxs, movHref, STATES, type Filter, type Query, type RecFrequency, type StateFilter } from "./lib";
 import { M } from "./messages";
 import css from "./mov.module.css";
 import { Recurring, type RecItem } from "./Recurring";
@@ -87,11 +87,11 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
   // Va después de generar los recurrentes: los que nacen como aporte a una meta entran a la meta aquí.
   if (s.canEdit && s.config.menu.metas === "on") await syncGoalLinks(s);
   const [goalsRes, linked] = s.config.menu.metas === "on" ? await Promise.all([
-    s.supabase.from("goals").select("id, name, completed_at").is("archived_at", null).order("created_at"),
+    s.supabase.from("goals").select("id, name, completed_at, account_mode").is("archived_at", null).order("created_at"),
     fetchAll<{ transaction_id: string; goal_id: string; amount_cents: number }>((a, b) =>
       raw(s).from("goal_entries").select("transaction_id, goal_id, amount_cents").not("transaction_id", "is", null).order("id").range(a, b)),
   ]) : [{ data: [], error: null }, []];
-  const goals = must(goalsRes).map((g) => ({ id: g.id, name: g.name, active: !g.completed_at }));
+  const goals = must(goalsRes).filter(goalTakesTxs).map((g) => ({ id: g.id, name: g.name, active: !g.completed_at }));
   const goalChoice: Record<string, string> = Object.fromEntries(linked.map((e) => [e.transaction_id, choiceOfEntry({ goalId: e.goal_id, amountCents: e.amount_cents })]));
 
   const txs = kind === "any"

@@ -2,8 +2,14 @@ import type { Messages } from "@/i18n";
 
 export const M = {
   es: {
+    cash: "Flujo de caja de {month}", perDayLead: "Puedes gastar", perDayUnit: "por día", perDayText: "en comida, salidas y antojos. Te quedan {left} para {days} días.", perDayTextOne: "en comida, salidas y antojos. Te quedan {left} para hoy.", cashMonth: "Flujo de caja del mes",
+    account: "Tu cuenta", bell: "Notificaciones", bellUnread: "Notificaciones: hay sin leer",
+    worth: "Patrimonio", worthUp: "+{amount} desde {month}", worthDown: "-{amount} desde {month}", worthFirst: "Tu primer mes: desde aquí verás cómo crece", worthSee: "Ver tu patrimonio ›",
+    mainGoal: "Tu meta principal", liveIn: "Vive en: {account}", otherGoals: "Tus otras metas",
+    paidAsk: { title: "Hoy vence {name}", sub: "¿Ya lo pagaste?", yes: "Sí, pagado", no: "Todavía no", marked: "{name}: marcado como pagado en tu Plan anual." },
+    payday: "Te llegó {name}: {amount}", paydaySub: "Día de pago. ¿Lo repartimos? Págate primero a ti.",
     title: "Inicio", hello: "Hola, {name}", closeCta: "Hacer el cierre de {month}", closeCtaShort: "Cierre del mes",
-    heroPlan: "Según tu plan, en {month} te sobra", heroShort: "En {month} te sobra", heroMissing: "Según tu plan, en {month} te falta", heroMissingShort: "En {month} te falta",
+   
     yourMonth: "Tu mes", in: "Entra", out: "Sale", paid: "Ya pagado", toPay: "Falta por pagar", allPaid: "Todo lo del mes está pagado.", more: "y {n} más",
     today: "Para hoy", review: "{n} movimientos por revisar", reviewOne: "1 movimiento por revisar", reviewSub: "Elige su categoría y la app aprende para la próxima.",
     company: "Clasifica {amount} de retiros de {name}", companySub: "Sueldo, dividendo, devolución o préstamo.",
@@ -12,7 +18,7 @@ export const M = {
     wildcard: "Tu racha se puede salvar", wildcardSub: "La semana pasada no registraste nada. Tienes 1 comodín este mes.",
     nothing: "Nada pendiente por hoy", nothingSub: "Tu plan está al día. Registra el café de hoy si quieres.",
     goals: "Tus metas", newGoal: "+ Nueva meta", saved: "Ahorrado", ofTarget: "de {target}", noDate: "Sin fecha", noGoals: "Aún no tienes metas", noGoalsSub: "Ponle nombre y fecha a lo que quieres lograr. La app calcula cuánto apartar.", createGoal: "Crear una meta",
-    year: "Tu año, mes a mes", openPlan: "Abrir Plan anual ›", thisMonth: "este mes", plan: "plan", left: "Te sobra", missing: "Te falta", pickMonth: "Elige un mes", legendOut: "Sale", legendIn: "Entra", aria: "{month}: entra {in}, sale {out}",
+    year: "Tu año, mes a mes", openPlan: "Abrir Plan anual ›", thisMonth: "este mes", plan: "plan", left: "Flujo de caja", missing: "Flujo de caja", pickMonth: "Elige un mes", legendOut: "Sale", legendIn: "Entra", aria: "{month}: entra {in}, sale {out}",
     diag: "Tu diagnóstico financiero", diagSub: "5 indicadores de tu situación y en qué enfocarte. Se actualiza en cada cierre de mes.", see: "Ver ›",
     habit: {
       label: "Disponible del mes", title: "Este mes te quedan",
@@ -30,8 +36,14 @@ export const M = {
     reto: { eyebrow: "Reto de hoy · ¿Lo cumpliste?", progress: "Tu avance", wild: "Comodines:", prize: "Premio", see: "Ver reto ›", seeAria: "Ver el reto \"{name}\"", askSub: "Te tomas un segundo." },
   },
   en: {
+    cash: "Cash flow for {month}", perDayLead: "You can spend", perDayUnit: "per day", perDayText: "on food, going out and treats. You have {left} left for {days} days.", perDayTextOne: "on food, going out and treats. You have {left} left for today.", cashMonth: "Cash flow this month",
+    account: "Your account", bell: "Notifications", bellUnread: "Notifications: some unread",
+    worth: "Net worth", worthUp: "+{amount} since {month}", worthDown: "-{amount} since {month}", worthFirst: "Your first month: from here you'll see how it grows", worthSee: "See your net worth ›",
+    mainGoal: "Your main goal", liveIn: "Lives in: {account}", otherGoals: "Your other goals",
+    paidAsk: { title: "{name} is due today", sub: "Did you already pay it?", yes: "Yes, paid", no: "Not yet", marked: "{name}: marked as paid in your yearly plan." },
+    payday: "{name} arrived: {amount}", paydaySub: "Payday. Shall we split it? Pay yourself first.",
     title: "Home", hello: "Hi, {name}", closeCta: "Close {month}", closeCtaShort: "Month close",
-    heroPlan: "By your plan, in {month} you have left over", heroShort: "In {month} you have left", heroMissing: "By your plan, in {month} you're short", heroMissingShort: "In {month} you're short",
+   
     yourMonth: "Your month", in: "In", out: "Out", paid: "Already paid", toPay: "Still to pay", allPaid: "Everything for this month is paid.", more: "and {n} more",
     today: "For today", review: "{n} transactions to review", reviewOne: "1 transaction to review", reviewSub: "Pick its category and the app learns for next time.",
     company: "Classify {amount} of withdrawals from {name}", companySub: "Salary, dividend, repayment or loan.",
@@ -40,7 +52,7 @@ export const M = {
     wildcard: "Your streak can be saved", wildcardSub: "You logged nothing last week. You have 1 wildcard this month.",
     nothing: "Nothing pending today", nothingSub: "Your plan is up to date. Log today's coffee if you like.",
     goals: "Your goals", newGoal: "+ New goal", saved: "Saved", ofTarget: "of {target}", noDate: "No date", noGoals: "You don't have goals yet", noGoalsSub: "Name what you want and set a date. The app works out how much to set aside.", createGoal: "Create a goal",
-    year: "Your year, month by month", openPlan: "Open yearly plan ›", thisMonth: "this month", plan: "plan", left: "Left over", missing: "Short", pickMonth: "Pick a month", legendOut: "Out", legendIn: "In", aria: "{month}: in {in}, out {out}",
+    year: "Your year, month by month", openPlan: "Open yearly plan ›", thisMonth: "this month", plan: "plan", left: "Cash flow", missing: "Cash flow", pickMonth: "Pick a month", legendOut: "Out", legendIn: "In", aria: "{month}: in {in}, out {out}",
     diag: "Your financial check-up", diagSub: "5 indicators of where you stand and what to focus on. Updated at every month close.", see: "View ›",
     habit: {
       label: "Left this month", title: "This month you have",

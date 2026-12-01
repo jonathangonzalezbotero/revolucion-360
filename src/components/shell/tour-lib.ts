@@ -1,6 +1,6 @@
 // Recorrido general (primera vez en la app): cálculos puros, sin React, con pruebas en tests/tour.test.ts.
 
-export type TourStopKey = "inicio" | "plan" | "movimientos" | "metas" | "cierre";
+export type TourStopKey = "inicio" | "flujo" | "registrar" | "patrimonio" | "cierre";
 export type TourStop = {
   key: TourStopKey;
   /** Marcas `data-tour` que se resaltan, en orden de preferencia: se usan todas las visibles del primer grupo que tenga alguna. */
@@ -9,16 +9,17 @@ export type TourStop = {
 type MenuState = "on" | "soon" | "off";
 
 /**
- * Paradas del recorrido según el menú que decide admin. Una sección apagada no tiene enlace: su parada se salta.
- * Escritorio: el enlace del menú lateral. Móvil: el ícono de la barra inferior o "Más".
+ * Paradas del recorrido según el menú que decide admin: Inicio, Flujo de caja, el botón +, Patrimonio y Cierre de mes.
+ * Una sección apagada no tiene enlace: su parada se salta. Escritorio: el enlace del menú lateral. Móvil: la pestaña de la barra
+ * inferior (el cierre no tiene pestaña propia: se marca "Flujo de caja", donde vive).
  */
-export function tourStops(menu: Partial<Record<"plan" | "movimientos" | "metas" | "deudas" | "cierre", MenuState>>): TourStop[] {
+export function tourStops(menu: Partial<Record<"plan" | "movimientos" | "proyeccion" | "analisis" | "cierre" | "cuentas", MenuState>>): TourStop[] {
   const on = (k: keyof typeof menu) => (menu[k] ?? "on") !== "off";
   const stops: TourStop[] = [{ key: "inicio", targets: [["inicio"]] }];
-  if (on("plan")) stops.push({ key: "plan", targets: [["plan"], ["mas"]] });
-  if (on("movimientos")) stops.push({ key: "movimientos", targets: [["movimientos"], ["mas"]] });
-  if (on("metas") || on("deudas")) stops.push({ key: "metas", targets: [["deudas", "metas"], ["mas"]] });
-  if (on("cierre")) stops.push({ key: "cierre", targets: [["cierre"], ["mas"]] });
+  if (on("plan") || on("movimientos") || on("proyeccion") || on("analisis") || on("cierre")) stops.push({ key: "flujo", targets: [["flujo"]] });
+  stops.push({ key: "registrar", targets: [["registrar"]] });
+  if (on("cuentas")) stops.push({ key: "patrimonio", targets: [["patrimonio"]] });
+  if (on("cierre")) stops.push({ key: "cierre", targets: [["cierre"], ["flujo"]] });
   return stops;
 }
 

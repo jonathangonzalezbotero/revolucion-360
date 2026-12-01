@@ -8,6 +8,8 @@ import type { Category, CategoryKind } from "@/server/data";
 export type LineLite = Pick<PlanLine, "id" | "name" | "kind" | "categoryId" | "year" | "frequency" | "amountCents" | "firstPayDate" | "debtId" | "goalId"> & {
   /** "Tipo de gasto" (`plan_lines.fixed`): null o sin dato = automático, true = fijo, false = del día a día. */
   fixed?: boolean | null;
+  /** Ingreso pasivo (`plan_lines.passive`): arriendos, dividendos. Solo tiene sentido en ingresos. */
+  passive?: boolean;
 };
 /** Los 12 meses de una línea: montos y cuáles se editaron a mano (índice 0 = enero). */
 export type CellRow = { a: Cents[]; m: boolean[] };
@@ -89,6 +91,14 @@ export function buildGroups(categories: Category[], lines: LineLite[], state: Ce
   });
 }
 export const negativeMonths = (months: { net: Cents }[]): number => months.filter((x) => x.net < 0).length;
+
+/** `passive` solo se guarda en líneas de ingreso: en un gasto siempre es false, pidan lo que pidan. */
+export const passiveFor = (side: "income" | "expense", wanted: boolean | undefined): boolean => side === "income" && wanted === true;
+
+/** Flujo de caja con signo: "+$9,709", "−$86" (cero sin signo). `fmt` da el monto sin signo. */
+export function flowText(cents: Cents, fmt: (abs: Cents) => string): string {
+  return `${cents > 0 ? "+" : cents < 0 ? "−" : ""}${fmt(Math.abs(cents))}`;
+}
 
 /** +1.2k, −86: lo que sobra o falta de un mes en un botón pequeño. */
 export function compactNet(cents: Cents): string {

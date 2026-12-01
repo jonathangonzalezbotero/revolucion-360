@@ -11,9 +11,9 @@ import { requireUser } from "@/server/session";
 import { Cierre, type CierreProps } from "./Cierre";
 import { cardShown, deviations, nextPeriod, parsePeriod, pendingOptions, periodOfDate, readSnapshot, realTotals, type Period } from "./lib";
 import { M } from "./messages";
-import { assetName, closeAssets, closeData } from "./server";
-import { formatUnitPrice } from "../inversiones/lib";
-import { decFromDb } from "@/lib/engine/inversiones";
+import { assetName, assetValue, closeAssets, closeData, closeDebts } from "./server";
+import { formatUnitPrice, toState } from "../inversiones/lib";
+import { computeHolding, decFromDb, decToDb } from "@/lib/engine/inversiones";
 import { leftoverFor, raw } from "../metas/server";
 import { movMode } from "@/lib/engine/registro";
 
@@ -47,13 +47,16 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
   const name = monthName(period.month, s.locale), nextName = monthName(next.month, s.locale);
   const lower = name.toLowerCase(), nextLower = nextName.toLowerCase();
 
-  const [data, closuresRes, reviewRes, nextPlan, thisPlan, accounts, inv] = await Promise.all([
+  const [data, closuresRes, reviewRes, nextPlan, thisPlan, accounts, inv, debtsCents, nwRes] = await Promise.all([
     closeData(s, period),
     s.supabase.from("month_closures").select("year, month, closed_at, reopened_at, snapshot").order("year", { ascending: false }).order("month", { ascending: false }),
     s.supabase.from("transactions").select("id", { count: "exact", head: true }).eq("status", "review").is("deleted_at", null),
     loadPlan(s, next.year), loadPlan(s, period.year), loadAccounts(s),
-    closeAssets(s),
+    closeAssets(s), closeDebts(s),
+    s.supabase.from("networth_months").select("year, month, total_cents").order("year", { ascending: false }).order("month", { ascending: false }),
   ]);
+  // Patrimonio guardado del mes anterior al que se cierra (si la tabla no responde, se trata como primer cierre).
+  const prevNw = (nwRes.data ?? []).find((r) => r.year < period.year || (r.year === period.year && r.month < period.month));
   // Lo que sobró: ¿a qué meta va? Una sola decisión por mes (aunque se reabra y se cierre de nuevo).
   const [goalsRes, decidedRes] = await Promise.all([
     s.config.menu.metas === "on" ? s.supabase.from("goals").select("id, name").is("archived_at", null).is("completed_at", null).order("created_at") : Promise.resolve({ data: [], error: null }),
@@ -67,7 +70,8 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
     const note = !date ? m.noValue
       : a.by_units ? (price !== null ? fill(m.lastPrice, { amount: formatUnitPrice(price, s.fmt), date }) : m.noValue)
       : fill(m.lastValue, { amount: formatMoney(a.balance_cents ?? 0, s.fmt), date });
-    return { id: a.id, name: assetName(a), byUnits: a.by_units, note };
+    const holding = computeHolding(toState(a, inv.ops.filter((o) => o.asset_id === a.id)));
+    return { id: a.id, name: assetName(a), byUnits: a.by_units, note, baseCents: assetValue(a, inv.ops), qty: a.by_units ? decToDb(holding.qty) : null };
   });
   const closures = must(closuresRes);
   if (reviewRes.error) throw new Error(`db: ${reviewRes.error.message}`);
@@ -105,7 +109,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
   const balances: CierreProps["balances"] = accounts.map((a) => {
     const moved = movMode(s.profile.movLevel) === "diario" || txs.some((t) => t.accountId === a.id && t.date > a.balanceDate);
     return {
-      id: a.id, name: a.name, kind: a.kind, card: a.kind === "card", balanceCents: a.balanceCents, shownCents: cardShown(a.kind, a.balanceCents),
+      id: a.id, name: a.name, kind: a.kind, inNetworth: a.inNetworth, card: a.kind === "card", balanceCents: a.balanceCents, shownCents: cardShown(a.kind, a.balanceCents),
       expectedCents: expectedBalance(a, txs), reconcile: moved, dateLabel: formatDate(a.balanceDate, s.locale, "short"),
     };
   });
@@ -123,7 +127,8 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
     pending, over, review: reviewRes.count ?? 0, unplanned: view.unplanned.length, assumed: data.assumed, saved: data.saved,
     compare: { plan: data.plan, real, devs: deviations(data.cats) },
     adjust: { year: next.year, month: next.month, income: nextIncome, lines: nextLines },
-    balances, investments, list, leftover,
+    balances, investments, list, leftover, debtsCents,
+    prevNetworth: prevNw ? { month: prevNw.month, totalCents: prevNw.total_cents, label: monthName(prevNw.month, s.locale) } : null,
     links: { review: s.config.menu.movimientos === "on" ? "/movimientos?ver=revisar" : null, monthPlan: planMonthHref(period, s.year), nextPlan: planMonthHref(next, s.year), cuentas: "/cuentas" },
   };
 

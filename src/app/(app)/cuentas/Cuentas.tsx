@@ -7,14 +7,14 @@ import { ConfirmButton, Modal, Switch, useToast } from "@/components/ui/client";
 import { formatDate, formatMoney, parseMoney, type AccountKind, type Cents, type ISODate, type MoneyFormat } from "@/lib/engine";
 import type { Result } from "@/server/action";
 import { addAccount, archiveAccount, setAccountFlags, setBalance, transfer, updateAccount } from "./actions";
-import { balanceCheck, cardBalance, initialOf, KIND_COLOR, KINDS } from "./lib";
+import { balanceCheck, type AccountLine, cardBalance, initialOf, KIND_COLOR, KINDS } from "./lib";
 import type { CuentasMessages } from "./messages";
 import css from "./cuentas.module.css";
 import { ILLU } from "@/lib/images";
 
 export type AccountView = {
   id: string; name: string; institution: string; kind: AccountKind; balanceCents: Cents; balanceDate: ISODate;
-  inNetworth: boolean; inForecast: boolean; isEmergencyFund: boolean; expectedCents: Cents; reconcile: boolean;
+  inNetworth: boolean; inForecast: boolean; line: AccountLine | null; expectedCents: Cents; reconcile: boolean;
   last: { id: string; title: string; sub: string; amountCents: Cents }[];
 };
 type Actions = { save: string; cancel: string; close: string };
@@ -38,17 +38,27 @@ function KindChips({ m, value, onChange, labelId }: { m: CuentasMessages; value:
   );
 }
 
+function GoalLine({ line, m, fmt }: { line: AccountLine; m: CuentasMessages; fmt: MoneyFormat }) {
+  const base = { fontSize: 12 } as const;
+  if (line.kind === "own") return <Link href="/metas" className="xs" style={{ ...base, color: "var(--teal)", fontWeight: 600 }}>{fill(m.forGoal, { goal: line.goalName, pct: String(line.pct) })}</Link>;
+  return (
+    <span className="xs" style={base}>
+      <Link href="/metas" className="muted">{m.apart} {line.parts.map((p) => `${p.name} ${formatMoney(p.savedCents, fmt)}`).join(" · ")} · {m.free} {formatMoney(line.freeCents, fmt)}</Link>
+      {line.overCents > 0 ? <span style={{ display: "block", color: "var(--rojo)", fontWeight: 600 }}>{fill(m.over, { amount: formatMoney(line.overCents, fmt) })}</span> : null}
+    </span>
+  );
+}
+
 function Detail({ a, p, run, pending, sheet, onArchived }: { a: AccountView; p: Props; run: Run; pending: boolean; sheet?: boolean; onArchived: () => void }) {
   const { m, fmt, canEdit } = p;
   const toast = useToast();
   const [edit, setEdit] = useState<{ name: string; institution: string; kind: AccountKind } | null>(null);
   const [error, setError] = useState("");
   const sub = `${a.institution ? `${a.institution} · ` : ""}${m.kinds[a.kind]}`;
-  const flag = (patch: { inForecast?: boolean; inNetworth?: boolean; isEmergencyFund?: boolean }) => run(() => setAccountFlags({ id: a.id, ...patch }), undefined, (e) => toast(e));
+  const flag = (patch: { inForecast?: boolean; inNetworth?: boolean }) => run(() => setAccountFlags({ id: a.id, ...patch }), undefined, (e) => toast(e));
   const options: { label: string; sub: string; on: boolean; set: (v: boolean) => void }[] = [
     { label: m.forecast, sub: m.forecastSub, on: a.inForecast, set: (v) => flag({ inForecast: v }) },
     { label: m.networth, sub: m.networthSub, on: a.inNetworth, set: (v) => flag({ inNetworth: v }) },
-    { label: m.fund, sub: m.fundSub, on: a.isEmergencyFund, set: (v) => flag({ isEmergencyFund: v }) },
   ];
   const uid = sheet ? "s" : "d";
   return (
@@ -153,7 +163,7 @@ export function Cuentas(p: Props) {
 
       {accounts.length > 0 ? (
         <section aria-label={m.totals} className={css.totals}>
-          <div><span className={css.k}>{totals.businessOut ? m.net : m.netAll}</span><span className={`num big ${css.main}`}>{formatMoney(totals.net, fmt)}</span></div>
+          <div><Link href="/patrimonio" className={css.k} style={{ textDecoration: "none" }}>{totals.businessOut ? m.net : m.netAll} ›</Link><span className={`num big ${css.main}`}>{formatMoney(totals.net, fmt)}</span></div>
           <div><span className={css.k}>{m.avail}</span><span className={`num big ${css.side}`}>{formatMoney(totals.avail, fmt)}</span></div>
           <div><span className={css.k}>{m.cards}</span><span className={`num big ${css.side}`} style={totals.cards < 0 ? { color: "var(--rojo)" } : undefined}>{formatMoney(totals.cards, fmt)}</span></div>
         </section>
@@ -222,7 +232,8 @@ export function Cuentas(p: Props) {
                       <span aria-hidden="true" className={css.initial} style={{ background: KIND_COLOR[a.kind] }}>{initialOf(a.name)}</span>
                       <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
                         <strong style={{ fontSize: 15 }}>{a.name}</strong>
-                        <span className="xs muted">{a.institution ? `${a.institution} · ` : ""}{m.kinds[a.kind]}{a.isEmergencyFund ? ` · ${m.fundTag}` : ""}</span>
+                        <span className="xs muted">{a.institution ? `${a.institution} · ` : ""}{m.kinds[a.kind]}</span>
+                        {a.line ? <GoalLine line={a.line} m={m} fmt={fmt} /> : null}
                         {a.inNetworth ? null : <span style={{ fontSize: 11, color: "var(--azul-oscuro)", fontWeight: 600 }}>{m.notNet}</span>}
                       </span>
                     </button>

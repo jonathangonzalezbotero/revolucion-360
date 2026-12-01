@@ -47,7 +47,7 @@ describe("asistente: día de pago", () => {
 describe("asistente: respuestas → líneas del plan", () => {
   it("sin montos no crea nada", () => {
     const d = buildDrafts(base(), ctx);
-    expect(d).toEqual({ lines: [], debts: [], goals: [], freelance: false, mainFrequency: null });
+    expect(d).toEqual({ accounts: [], assets: [], lines: [], debts: [], goals: [], freelance: false, mainFrequency: null });
   });
 
   it("ingreso semanal con su día de pago y gastos que siguen ese mismo día", () => {
@@ -204,8 +204,8 @@ describe("asistente: avance guardado y categorías", () => {
     expect(readAnswers(undefined, fallback)).toBe(fallback);
   });
   it("el paso de familia desaparece sin remesas", () => {
-    expect(visibleSteps(true)).toHaveLength(7);
-    expect(visibleSteps(false)).toEqual(["income", "home", "basics", "debts", "goals", "plan"]);
+    expect(visibleSteps(true)).toHaveLength(9);
+    expect(visibleSteps(false)).toEqual(["accounts", "debts", "investments", "goals", "income", "home", "basics", "plan"]);
   });
   it("elige la categoría por tipo, aunque le hayan cambiado el nombre", () => {
     const cats: CatLite[] = [
@@ -342,5 +342,120 @@ describe("asistente: arranca con el plan que ya tienes y lo actualiza sin duplic
   it("sin plan, arranca desde cero (no cambia el punto de partida)", () => {
     expect(answersFromPlan([], [], base(), labels, true)).toEqual(base());
     expect(answersFromPlan([lines[1]], [], base(), labels, true).incomes).toEqual(base().incomes); // solo un pago único: nada que leer
+  });
+});
+
+describe("asistente: dos partes (patrimonio y flujo de caja)", async () => {
+  const lib = await import("@/app/(onboarding)/asistente/lib");
+  const { patrimonio } = await import("@/lib/engine");
+  const U = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const pat = (d: ReturnType<typeof buildDrafts>, extra: Partial<Parameters<typeof lib.wealthSummary>[0]> = {}) =>
+    lib.wealthSummary({ accounts: [], debts: [], assets: [], goals: [], coveredDebts: [], coveredGoals: [], ...extra }, d, ctx.today);
+
+  it("orden de pasos y partes; cada paso de la parte 1 se puede saltar", () => {
+    expect(visibleSteps(true)).toEqual(["accounts", "debts", "investments", "goals", "income", "home", "basics", "family", "plan"]);
+    expect(visibleSteps(false)).not.toContain("family");
+    expect(lib.PART1_STEPS.map((k) => lib.partOf(k))).toEqual([1, 1, 1, 1]);
+    expect(lib.PART2_STEPS.map((k) => lib.partOf(k))).toEqual([2, 2, 2, 2, 2]);
+    expect(lib.PART1_STEPS.every((k) => lib.canSkip(k))).toBe(true);
+    expect(lib.PART2_STEPS.some((k) => lib.canSkip(k))).toBe(false);
+    expect(base().step).toBe("accounts");
+  });
+
+  it("AC2: una tarjeta se guarda en negativo y el patrimonio la resta", () => {
+    const a = base();
+    a.accounts = [{ key: "k1", name: "Visa", kind: "card", amount: "1450" }, { key: "k2", name: "Ubank", kind: "bank", amount: "6250" }];
+    const d = buildDrafts(a, ctx);
+    expect(d.accounts.find((x) => x.name === "Visa")?.balanceCents).toBe(-145000);
+    const p = pat(d);
+    expect(p.cardsCents).toBe(145000);
+    expect(p.totalCents).toBe(625000 - 145000);
+  });
+
+  it("la cuenta de empresa queda fuera del patrimonio y del pronóstico", () => {
+    const a = base();
+    a.accounts = [{ key: "k1", name: "Mi empresa", kind: "business", amount: "9000" }, { key: "k2", name: "Efectivo", kind: "cash", amount: "100" }];
+    const d = buildDrafts(a, ctx);
+    expect(d.accounts[0]).toMatchObject({ inNetworth: false, inForecast: false, balanceCents: 900000 });
+    expect(d.accounts[1]).toMatchObject({ inNetworth: true, inForecast: true });
+    expect(pat(d).totalCents).toBe(10000);
+  });
+
+  it("inversiones y bienes: el bien suma al patrimonio como bien, no como inversión", () => {
+    const a = base();
+    a.investments = [
+      { name: "Stake", kind: "etf", amount: "3000", belonging: false },
+      { name: "Mi carro", kind: "property", amount: "8000", belonging: true },
+      { name: "", kind: "other", amount: "", belonging: false },
+    ];
+    const d = buildDrafts(a, ctx);
+    expect(d.assets).toEqual([
+      { name: "Stake", kind: "etf", valueCents: 300000, belonging: false },
+      { name: "Mi carro", kind: "property", valueCents: 800000, belonging: true },
+    ]);
+    const p = pat(d);
+    expect(p.investmentsCents).toBe(300000);
+    expect(p.assetsCents).toBe(800000);
+    expect(p.totalCents).toBe(1100000);
+  });
+
+  it("deudas con saldo y tasa; el saldo resta del patrimonio", () => {
+    const a = base();
+    a.debts.car = { on: true, amount: "400", balance: "12000", rate: "7.5" };
+    const d = buildDrafts(a, ctx);
+    expect(d.debts[0]).toMatchObject({ paymentCents: 40000, balanceCents: 1200000, rateBps: 750 });
+    expect(pat(d).totalCents).toBe(-1200000);
+  });
+
+  it("AC3: una meta con cuenta propia queda ligada a la cuenta y en modo own", () => {
+    const a = base();
+    a.accounts = [{ key: "k1", name: "Ahorro viaje", kind: "savings", amount: "4600" }];
+    a.goals = [{ name: "Ir a Colombia", amount: "10000", date: "", place: "own", account: "k1" }, { name: "Sin cuenta", amount: "", date: "" }];
+    const d = buildDrafts(a, ctx);
+    expect(d.goals[0]).toMatchObject({ accountKey: "k1", accountMode: "own" });
+    expect(d.goals[1].accountKey).toBeUndefined();
+    // elegir "En ninguna cuenta" no deja cuenta aunque quede una elegida
+    a.goals[0] = { ...a.goals[0], place: undefined };
+    expect(buildDrafts(a, ctx).goals[0].accountKey).toBeUndefined();
+  });
+
+  it("AC4: reabrir con cuentas existentes las cuenta, pero no las vuelve a crear", () => {
+    const existing = {
+      accounts: [
+        { id: U(1), name: "Ubank", kind: "bank" as const, balanceCents: 625000, inNetworth: true },
+        { id: U(2), name: "NAB Visa", kind: "card" as const, balanceCents: -118000, inNetworth: true },
+      ],
+      debts: [{ id: U(3), name: "Préstamo del carro", balanceCents: 500000 }],
+      assets: [{ id: U(4), name: "Super", valueCents: 2000000, belonging: false, retirement: true }],
+      goals: [], coveredDebts: [], coveredGoals: [],
+    };
+    const d = buildDrafts(base(), ctx); // no agregó nada
+    expect(d.accounts).toEqual([]);
+    expect(d.assets).toEqual([]);
+    const p = pat(d, existing);
+    expect(p.accountsCents).toBe(625000);
+    expect(p.cardsCents).toBe(118000);
+    expect(p.retirementCents).toBe(2000000);
+    expect(p.totalCents).toBe(625000 - 118000 + 2000000 - 500000);
+    expect(p).toEqual(patrimonio({
+      accounts: existing.accounts.map((x) => ({ id: x.id, kind: x.kind, balanceCents: x.balanceCents, balanceDate: ctx.today, inNetworth: true, inForecast: true })),
+      investments: [{ valueCents: 2000000, retirement: true }], assets: [], debts: [{ balanceCents: 500000 }],
+    }));
+    // una deuda ligada a una línea del plan (ya existe) no se cuenta dos veces
+    const linked = base();
+    linked.debts.car = { on: true, amount: "400", balance: "9999", lineId: U(5) };
+    expect(pat(buildDrafts(linked, ctx), existing).totalCents).toBe(p.totalCents);
+  });
+
+  it("AC5: un borrador viejo (sin cuentas ni inversiones) con step income sigue funcionando; un paso desconocido empieza en Cuentas", () => {
+    const old = JSON.parse(JSON.stringify(base())) as Record<string, unknown>;
+    delete old.accounts;
+    delete old.investments;
+    old.step = "income";
+    const r = readAnswers(old, base());
+    expect(r.step).toBe("income");
+    expect(r.accounts).toEqual([]);
+    expect(r.investments).toEqual([]);
+    expect(readAnswers({ ...old, step: "paso-que-ya-no-existe" }, base()).step).toBe("accounts");
   });
 });

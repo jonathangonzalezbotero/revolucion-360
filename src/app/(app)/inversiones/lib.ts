@@ -23,9 +23,13 @@ export async function countAssets(db: unknown, userId: string): Promise<number> 
 
 export const ASSET_COLS = "id, name, kind, platform, by_units, unit_price_cents::text, balance_cents, price_date, price_at, plan_line_id, recurring_from, archived_at, created_at";
 export type AssetRow = {
+  /** Solo viene si se pidió con ASSET_COLS_B. Bien (casa, carro): suma al patrimonio, no a lo invertido. */
+  belonging?: boolean;
   id: string; name: string; kind: AssetKind; platform: string | null; by_units: boolean; unit_price_cents: string | null; balance_cents: number | null;
   price_date: ISODate | null; price_at: string | null; plan_line_id: string | null; recurring_from: ISODate | null; archived_at: string | null; created_at: string;
 };
+/** ASSET_COLS + `belonging`: así lo piden Inversiones y sus acciones (ASSET_COLS queda igual para quien le agrega la columna). */
+export const ASSET_COLS_B = `${ASSET_COLS}, belonging`;
 export const OP_COLS = "id, asset_id, date, kind, quantity::text, unit_price_cents::text, amount_cents, source, recurring_month, created_at";
 export type OpRow = {
   id: string; asset_id: string; date: ISODate; kind: OpKind; quantity: string | null; unit_price_cents: string | null; amount_cents: number;
@@ -90,3 +94,15 @@ export function resultText(gainCents: Cents, costCents: Cents, fmt: MoneyFormat)
 }
 /** Verde si ganó, ámbar si perdió (estados siempre con signo además del color). */
 export const resultTone = (gain: Cents) => (gain < 0 ? "var(--ambar-texto)" : "var(--verde-fuerte)");
+
+/** Al elegir este tipo, el interruptor "Es un bien" se prende solo (se puede apagar). */
+export const belongingByDefault = (kind: AssetKind): boolean => kind === "property";
+
+/**
+ * Separa bienes (casa, carro) de inversiones: los bienes no suman a "Invertido", a los totales del portafolio ni a los grupos.
+ * Función pura: `invested` son los que van al portafolio; `belongingsCents` su valor aparte.
+ */
+export function splitBelongings<T extends { belonging: boolean; valueCents: Cents }>(items: T[]): { invested: T[]; belongings: T[]; belongingsCents: Cents } {
+  const invested = items.filter((i) => !i.belonging), belongings = items.filter((i) => i.belonging);
+  return { invested, belongings, belongingsCents: belongings.reduce((s, i) => s + i.valueCents, 0) };
+}

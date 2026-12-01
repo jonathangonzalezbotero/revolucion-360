@@ -67,6 +67,8 @@ export async function ensurePlanYear(s: Session, year: number): Promise<boolean>
   // "Tipo de gasto" (`plan_lines.fixed`, migración 20261125000035) viaja al año nuevo. loadLines usa select("*"): llega solo si la
   // columna existe; se copia solo cuando es true/false, así el insert no la nombra mientras la migración no esté aplicada.
   const fixedOf = new Map(prevLines.map((r) => [r.id, (r as { fixed?: boolean | null }).fixed]));
+  // Ingresos pasivos (1 dic 2026): siguen marcados en el año nuevo (Libertad financiera los usa).
+  const passiveOf = new Set(prevLines.filter((r) => (r as { passive?: boolean }).passive === true).map((r) => r.id));
   const debts = new Map(must(debtsRes).map((d) => [d.id, d]));
   const goals = new Map(must(goalsRes).map((g) => [g.id, g]));
   // No se copian: pagos únicos, cuotas de deudas saldadas o de compra-ahora-paga-después (son de 4 pagos),
@@ -98,6 +100,7 @@ export async function ensurePlanYear(s: Session, year: number): Promise<boolean>
       first_pay_date: first, sort: l.sort, debt_id: l.debtId ?? null, goal_id: l.goalId ?? null, investment_id: l.investmentId ?? null,
       // `as never` puntual hasta regenerar los tipos con la columna `fixed`.
       ...(typeof fixedOf.get(l.id) === "boolean" ? ({ fixed: fixedOf.get(l.id) } as never) : {}),
+      ...(l.kind === "income" && passiveOf.has(l.id) ? { passive: true } : {}),
     }).select("id").single());
     const cells = l.frequency === "custom"
       ? prevCells.filter((c) => c.line_id === l.id).map((c) => ({ lineId: row.id, month: c.month, amountCents: c.amount_cents, manual: false }))
@@ -228,7 +231,7 @@ export const loadMonthView = cache(async (s: Session, year: number, month: numbe
 export async function loadDiagnosticInput(s: Session, year: number, month: number) {
   const [plan, accounts, goalsRes] = await Promise.all([
     loadPlan(s, year), loadAccounts(s),
-    s.supabase.from("goals").select("id, is_emergency_fund, goal_entries(amount_cents)").eq("is_emergency_fund", true).is("archived_at", null),
+    s.supabase.from("goals").select("id, is_emergency_fund, account_id, account_mode, goal_entries(amount_cents)").eq("is_emergency_fund", true).is("archived_at", null),
   ]);
   const goals = must(goalsRes);
   const map = cellMap(plan.cells);
@@ -242,7 +245,11 @@ export async function loadDiagnosticInput(s: Session, year: number, month: numbe
     if (c?.kind === "debt") debt += v;
     if (c?.isBasic) basic += v;
   }
-  const fundFromGoals = (goals ?? []).reduce((a, g) => a + ((g.goal_entries as { amount_cents: number }[]) ?? []).reduce((x, e) => x + e.amount_cents, 0), 0);
+  // El fondo de emergencia es una meta (1 dic 2026): con cuenta propia, lo ahorrado es el saldo de la cuenta; si no, sus aportes.
+  const balanceOf = new Map(accounts.map((a) => [a.id, a.balanceCents]));
+  const fundFromGoals = (goals ?? []).reduce((a, g) => a + (g.account_mode === "own" && g.account_id && balanceOf.has(g.account_id)
+    ? Math.max(0, balanceOf.get(g.account_id) as number)
+    : ((g.goal_entries as { amount_cents: number }[]) ?? []).reduce((x, e) => x + e.amount_cents, 0)), 0);
   const fundFromAccounts = accounts.filter((a) => a.isEmergencyFund).reduce((a, x) => a + x.balanceCents, 0);
   const hasEmergencyFund = goals.length > 0 || accounts.some((a) => a.isEmergencyFund);
   return { incomeCents: income, expenseCents: expense, savingCents: saving, debtPaymentsCents: debt, basicExpensesCents: basic, emergencyFundCents: Math.max(fundFromGoals, fundFromAccounts), largestIncomeCents: largest, hasEmergencyFund };

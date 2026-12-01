@@ -9,7 +9,7 @@ import type { CierreText } from "./messages";
 
 export type LeftoverProps = { year: number; month: number; monthLabel: string; cents: Cents; goals: { id: string; name: string }[] };
 
-/** "Cerraste noviembre y te sobraron $X. ¿A qué meta va?" con "Ahora no". Una sola decisión por mes; después desaparece. */
+/** "Tu flujo de caja positivo de noviembre: $X. ¿A qué meta lo mandas?" con "Ahora no". Una sola decisión por mes; después desaparece. */
 export function Leftover({ lf, fmt, m }: { lf: LeftoverProps; fmt: MoneyFormat; m: CierreText }) {
   const toast = useToast();
   const [pending, start] = useTransition();

@@ -139,14 +139,14 @@ isOneToOne: false
                   ]
                 },"assets": {
                   Row: {
-                    "archived_at": string | null,"balance_cents": number | null,"by_units": boolean,"created_at": string,"id": string,"kind": string,"legacy_investment_id": string | null,"name": string,"plan_line_id": string | null,"platform": string | null,"price_at": string | null,"price_date": string | null,"recurring_from": string | null,"unit_price_cents": number | null,"user_id": string
+                    "belonging": boolean,"archived_at": string | null,"balance_cents": number | null,"by_units": boolean,"created_at": string,"id": string,"kind": string,"legacy_investment_id": string | null,"name": string,"plan_line_id": string | null,"platform": string | null,"price_at": string | null,"price_date": string | null,"recurring_from": string | null,"unit_price_cents": number | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"balance_cents"?: number | null,"by_units"?: boolean,"created_at"?: string,"id"?: string,"kind"?: string,"legacy_investment_id"?: string | null,"name": string,"plan_line_id"?: string | null,"platform"?: string | null,"price_at"?: string | null,"price_date"?: string | null,"recurring_from"?: string | null,"unit_price_cents"?: number | null,"user_id": string
+                    "belonging"?: boolean,"archived_at"?: string | null,"balance_cents"?: number | null,"by_units"?: boolean,"created_at"?: string,"id"?: string,"kind"?: string,"legacy_investment_id"?: string | null,"name": string,"plan_line_id"?: string | null,"platform"?: string | null,"price_at"?: string | null,"price_date"?: string | null,"recurring_from"?: string | null,"unit_price_cents"?: number | null,"user_id": string
                   }
                   Update: {
-                    "archived_at"?: string | null,"balance_cents"?: number | null,"by_units"?: boolean,"created_at"?: string,"id"?: string,"kind"?: string,"legacy_investment_id"?: string | null,"name"?: string,"plan_line_id"?: string | null,"platform"?: string | null,"price_at"?: string | null,"price_date"?: string | null,"recurring_from"?: string | null,"unit_price_cents"?: number | null,"user_id"?: string
+                    "belonging"?: boolean,"archived_at"?: string | null,"balance_cents"?: number | null,"by_units"?: boolean,"created_at"?: string,"id"?: string,"kind"?: string,"legacy_investment_id"?: string | null,"name"?: string,"plan_line_id"?: string | null,"platform"?: string | null,"price_at"?: string | null,"price_date"?: string | null,"recurring_from"?: string | null,"unit_price_cents"?: number | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -803,14 +803,14 @@ isOneToOne: false
                   ]
                 },"goals": {
                   Row: {
-                    "account_id": string | null,"account_linked_on": string | null,"archived_at": string | null,"completed_at": string | null,"created_at": string,"id": string,"is_emergency_fund": boolean,"kind": string,"name": string,"target_cents": number,"target_date": string | null,"user_id": string,"why": string
+                    "account_mode": string | null,"account_id": string | null,"account_linked_on": string | null,"archived_at": string | null,"completed_at": string | null,"created_at": string,"id": string,"is_emergency_fund": boolean,"kind": string,"name": string,"target_cents": number,"target_date": string | null,"user_id": string,"why": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id"?: string | null,"account_linked_on"?: string | null,"archived_at"?: string | null,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"is_emergency_fund"?: boolean,"kind"?: string,"name": string,"target_cents"?: number,"target_date"?: string | null,"user_id": string,"why"?: string
+                    "account_mode"?: string | null,"account_id"?: string | null,"account_linked_on"?: string | null,"archived_at"?: string | null,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"is_emergency_fund"?: boolean,"kind"?: string,"name": string,"target_cents"?: number,"target_date"?: string | null,"user_id": string,"why"?: string
                   }
                   Update: {
-                    "account_id"?: string | null,"account_linked_on"?: string | null,"archived_at"?: string | null,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"is_emergency_fund"?: boolean,"kind"?: string,"name"?: string,"target_cents"?: number,"target_date"?: string | null,"user_id"?: string,"why"?: string
+                    "account_mode"?: string | null,"account_id"?: string | null,"account_linked_on"?: string | null,"archived_at"?: string | null,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"is_emergency_fund"?: boolean,"kind"?: string,"name"?: string,"target_cents"?: number,"target_date"?: string | null,"user_id"?: string,"why"?: string
                   }
                   Relationships: [
                     {
@@ -1051,6 +1051,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"networth_months": {
+                  Row: {
+                    "have_cents": number,"month": number,"owe_cents": number,"total_cents": number,"updated_at": string,"user_id": string,"year": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "have_cents": number,"month": number,"owe_cents": number,"total_cents": number,"updated_at"?: string,"user_id": string,"year": number
+                  }
+                  Update: {
+                    "have_cents"?: number,"month"?: number,"owe_cents"?: number,"total_cents"?: number,"updated_at"?: string,"user_id"?: string,"year"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"month_totals": {
                   Row: {
                     "amount_cents": number,"category_id": string,"month": number,"user_id": string,"year": number
@@ -1107,14 +1121,14 @@ isOneToOne: false
                   ]
                 },"plan_lines": {
                   Row: {
-                    "amount_cents": number,"archived_at": string | null,"category_id": string,"created_at": string,"debt_id": string | null,"first_pay_date": string | null,"fixed": boolean | null,"frequency": string,"goal_id": string | null,"id": string,"investment_id": string | null,"kind": string,"name": string,"sort": number,"user_id": string,"year": number
+                    "passive": boolean,"amount_cents": number,"archived_at": string | null,"category_id": string,"created_at": string,"debt_id": string | null,"first_pay_date": string | null,"fixed": boolean | null,"frequency": string,"goal_id": string | null,"id": string,"investment_id": string | null,"kind": string,"name": string,"sort": number,"user_id": string,"year": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents"?: number,"archived_at"?: string | null,"category_id": string,"created_at"?: string,"debt_id"?: string | null,"first_pay_date"?: string | null,"fixed"?: boolean | null,"frequency"?: string,"goal_id"?: string | null,"id"?: string,"investment_id"?: string | null,"kind": string,"name": string,"sort"?: number,"user_id": string,"year": number
+                    "passive"?: boolean,"amount_cents"?: number,"archived_at"?: string | null,"category_id": string,"created_at"?: string,"debt_id"?: string | null,"first_pay_date"?: string | null,"fixed"?: boolean | null,"frequency"?: string,"goal_id"?: string | null,"id"?: string,"investment_id"?: string | null,"kind": string,"name": string,"sort"?: number,"user_id": string,"year": number
                   }
                   Update: {
-                    "amount_cents"?: number,"archived_at"?: string | null,"category_id"?: string,"created_at"?: string,"debt_id"?: string | null,"first_pay_date"?: string | null,"fixed"?: boolean | null,"frequency"?: string,"goal_id"?: string | null,"id"?: string,"investment_id"?: string | null,"kind"?: string,"name"?: string,"sort"?: number,"user_id"?: string,"year"?: number
+                    "passive"?: boolean,"amount_cents"?: number,"archived_at"?: string | null,"category_id"?: string,"created_at"?: string,"debt_id"?: string | null,"first_pay_date"?: string | null,"fixed"?: boolean | null,"frequency"?: string,"goal_id"?: string | null,"id"?: string,"investment_id"?: string | null,"kind"?: string,"name"?: string,"sort"?: number,"user_id"?: string,"year"?: number
                   }
                   Relationships: [
                     {
@@ -1555,6 +1569,9 @@ isOneToOne: false
                            },
 "award_points":
 { Args: { "p_kind": string,"p_ref": string }; Returns: number
+                           },
+"community_closed_count":
+{ Args: { "p_month": number,"p_year": number }; Returns: number
                            },
 "can_write":
 { Args: Record<PropertyKey, never>; Returns: boolean

@@ -5,7 +5,7 @@ import {
   portfolioTotals, qtyFor, recurringDue, sortOps, tickerOf, tracksUnits, type AssetOp, type AssetState,
 } from "@/lib/engine/inversiones";
 import { parseMoney } from "@/lib/engine";
-import { centsInputText, formatAvgPrice, formatUnitPrice, priceInputText, resultText } from "@/app/(app)/inversiones/lib";
+import { belongingByDefault, centsInputText, formatAvgPrice, splitBelongings, formatUnitPrice, priceInputText, resultText } from "@/app/(app)/inversiones/lib";
 
 const d = (s: string) => {
   const v = parseDecimal(s);
@@ -284,5 +284,26 @@ describe("inversiones: lo que muestra la pantalla", () => {
     expect(resultText(-5_000, 100_000, AUD)).toBe("−$50 (−5.0%)");
     expect(resultText(0, 0, AUD)).toBe("$0");
     expect(resultText(10_000, 0, COP)).toBe("+$100");
+  });
+});
+
+describe("inversiones: bienes (casa, carro) aparte de lo invertido", () => {
+  const items = [
+    { name: "VOO", belonging: false, valueCents: 1_000_00, costCents: 800_00, dividendsCents: 0 },
+    { name: "Mazda 3", belonging: true, valueCents: 18_000_00, costCents: 20_000_00, dividendsCents: 0 },
+  ];
+  it("un bien sale en Bienes y no cambia el total invertido", () => {
+    const { invested, belongings, belongingsCents } = splitBelongings(items);
+    expect(belongings.map((b) => b.name)).toEqual(["Mazda 3"]);
+    expect(belongingsCents).toBe(18_000_00);
+    expect(portfolioTotals(invested)).toEqual(portfolioTotals([items[0]]));
+    expect(portfolioTotals(invested).valueCents).toBe(1_000_00);
+  });
+  it("sin bienes, todo es inversión", () => {
+    expect(splitBelongings([items[0]])).toEqual({ invested: [items[0]], belongings: [], belongingsCents: 0 });
+  });
+  it("el tipo Propiedad prende el interruptor solo", () => {
+    expect(belongingByDefault("property")).toBe(true);
+    expect(belongingByDefault("etf")).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 // Retos: cálculos puros (con pruebas en tests/retos.test.ts). Las mismas reglas las impone la base
 // (supabase/migrations/20261125000037_retos.sql): meta, ventana de días, tope de puntos y comodines.
 import { z } from "zod";
-import { addDays, diffDays, formatDate, parts, type ISODate } from "@/lib/engine";
+import { addDays, diffDays, formatDate, monthShort, parts, type ISODate } from "@/lib/engine";
 
 export const MEASURES = ["checkin", "app"] as const;
 export type Measure = (typeof MEASURES)[number];
@@ -126,6 +126,22 @@ export function rangeLabel(start: ISODate, days: number, locale: string, t: { ra
   const from = sameYear ? (a.m === b.m && locale !== "en" ? String(a.d) : formatDate(start, locale, "day")) : formatDate(start, locale, "long");
   const to = sameYear ? formatDate(end, locale, "day") : formatDate(end, locale, "long");
   return t.range.replace("{from}", from).replace("{to}", to);
+}
+
+/** Menos de 10 personas: no se muestra el número (con pocas, podría señalar a alguien). La base ya devuelve 0 por debajo. */
+export const COMMUNITY_MIN = 10;
+export const showCommunityCount = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n) && n >= COMMUNITY_MIN;
+/** 1240 → "1,240" (igual en es y en). */
+export const communityCount = (n: number) => Math.round(n).toLocaleString("en-US");
+
+/** "1–30 dic" · "28 nov – 5 dic" · "Dec 1–30" · "Dec 28 – Jan 5" (con otro año: "28 dic 2026 – 3 ene 2027"). */
+export function communityRange(start: ISODate, days: number, locale: string): string {
+  const a = parts(start), b = parts(lastDay(start, days));
+  const en = locale === "en";
+  const mon = (m: number) => { const t = monthShort(m, locale).toLowerCase(); return en ? t.charAt(0).toUpperCase() + t.slice(1) : t; };
+  if (a.y !== b.y) return en ? `${mon(a.m)} ${a.d}, ${a.y} – ${mon(b.m)} ${b.d}, ${b.y}` : `${a.d} ${mon(a.m)} ${a.y} – ${b.d} ${mon(b.m)} ${b.y}`;
+  if (a.m === b.m) return en ? `${mon(a.m)} ${a.d}–${b.d}` : `${a.d}–${b.d} ${mon(a.m)}`;
+  return en ? `${mon(a.m)} ${a.d} – ${mon(b.m)} ${b.d}` : `${a.d} ${mon(a.m)} – ${b.d} ${mon(b.m)}`;
 }
 
 // ───────── Formulario del panel ─────────

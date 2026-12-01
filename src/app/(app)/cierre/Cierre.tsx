@@ -6,10 +6,10 @@ import { fill, type Locale } from "@/i18n";
 import { ConfirmButton, useToast } from "@/components/ui/client";
 import { Empty } from "@/components/ui/basics";
 import { formatDate, formatMoney, monthName, parseMoney, type Cents, type MoneyFormat } from "@/lib/engine";
-import { parseUnitPrice } from "@/lib/engine/inversiones";
+import { decFromDb, mulToCents, parseUnitPrice } from "@/lib/engine/inversiones";
 import { closeMonth, reopenMonth, resolvePending, saveNext, undoPending, type CloseResult, type Undo } from "./actions";
 import css from "./cierre.module.css";
-import { adjustedNet, balanceGap, cardSigned, changedCells, moneyInput, type Deviation, type PendingOpt, type Period, type Snapshot, type Totals } from "./lib";
+import { adjustedNet, balanceGap, cardSigned, changedCells, livePatrimonio, moneyInput, networthChange, networthLine, type Deviation, type PendingOpt, type Period, type Snapshot, type Totals } from "./lib";
 import type { CierreText } from "./messages";
 import { Leftover } from "./Leftover";
 import { ILLU } from "@/lib/images";
@@ -27,11 +27,15 @@ export type CierreProps = {
   compare: { plan: Totals; real: Totals; devs: Deviation[] };
   adjust: { year: number; month: number; income: Cents; lines: { lineId: string; name: string; cents: Cents }[] };
   /** Activos de Inversiones: por unidades se escribe el precio por unidad de hoy; por saldo, el saldo de hoy. `note`: último dato escrito. */
-  investments: { id: string; name: string; byUnits: boolean; note: string }[];
-  balances: { id: string; name: string; kind: string; card: boolean; balanceCents: Cents; shownCents: Cents; expectedCents: Cents; reconcile: boolean; dateLabel: string }[];
+  investments: { id: string; name: string; byUnits: boolean; note: string; baseCents: Cents; /** unidades que tienes (texto de la base); null si es por saldo */ qty: string | null }[];
+  balances: { id: string; name: string; kind: string; inNetworth: boolean; card: boolean; balanceCents: Cents; shownCents: Cents; expectedCents: Cents; reconcile: boolean; dateLabel: string }[];
   list: { month: number; label: string; reopened: boolean; href: string; current: boolean }[];
   links: { review: string | null; monthPlan: string; nextPlan: string; cuentas: string };
   /** Metas activas para mandar lo que sobró, y si ya se decidió qué hacer con lo de este mes. */
+  /** Deudas abiertas hoy (suman a lo que debes en el patrimonio). */
+  debtsCents: Cents;
+  /** Último patrimonio guardado antes de este mes; null = primer cierre. */
+  prevNetworth: { month: number; totalCents: Cents; label: string } | null;
   leftover: { goals: { id: string; name: string }[]; decided: boolean; closedCents: Cents };
 };
 
@@ -59,22 +63,28 @@ export function Cierre(p: CierreProps) {
   // ───────── Éxito (se pinta con lo que devolvió la acción, no con las props que se recargan) ─────────
   if (result) {
     const rLower = monthName(result.month, p.locale).toLowerCase();
+    const rName = monthName(result.month, p.locale);
     const rNext = monthName(result.month === 12 ? 1 : result.month + 1, p.locale).toLowerCase();
     return (
       <div className={css.wrap}>
         <section className={css.success} aria-live="polite">
           <Image src={ILLU.celCierre} alt="" aria-hidden="true" width={120} height={120} sizes="120px" className={css.celImg} />
-          <h2 className={css.h2}>{fill(m.doneTitle, { month: rLower })}</h2>
+          <h2 className={css.h2}>{fill(m.doneTitle, { month: rName })}</h2>
           <p className={css.successText}>
             {result.points > 0 ? <><span className={css.pts}>{fill(m.points, { n: result.points })}</span>{" "}</> : null}
             <strong>{result.streak > 1 ? fill(m.streak, { n: result.streak }) : m.streakOne}</strong>{" "}
             {result.reminder ? fill(m.remind, { next: rNext, date: formatDate(result.reminder, p.locale) }) : null}
           </p>
+          {result.networthCents !== null ? (
+            <p className={css.successText}><strong>{networthLine(networthChange(result.networthDeltaCents === null ? null : result.networthCents - result.networthDeltaCents, result.networthCents), { up: m.nwUp, down: m.nwDown, same: m.nwSame, first: m.nwFirst }, { month: rLower, amount: money(Math.abs(result.networthDeltaCents ?? 0)) })}</strong></p>
+          ) : null}
+          {result.community !== null && result.community > 0 ? <p className={css.successText}>{fill(m.communityLine, { n: result.community, month: rLower })}</p> : null}
           {p.canEdit && !p.leftover.decided && result.leftoverCents > 0
             ? <Leftover lf={{ year: result.year, month: result.month, monthLabel: rLower, cents: result.leftoverCents, goals: p.leftover.goals }} fmt={fmt} m={m} /> : null}
           <div className={css.ctas}>
-            <Link href="/diagnostico" className={css.ctaMain}>{m.seeDiag}</Link>
+            <Link href="/patrimonio" className={css.ctaMain}>{m.seeNw}</Link>
             <Link href="/inicio" className={css.ctaAlt}>{m.backHome}</Link>
+            <Link href="/diagnostico" className={css.ctaAlt}>{m.seeDiag}</Link>
           </div>
         </section>
       </div>
@@ -111,8 +121,8 @@ export function Cierre(p: CierreProps) {
           <h2 id="cerrado" className={css.h2}>{fill(m.closedTitle, { month: p.name, year: p.period.year })}</h2>
           {p.closed.closedOn ? <p className={css.lead}>{fill(m.closedOn, { date: p.closed.closedOn })}</p> : null}
           {sn ? <div className={css.grid2}>
-            <div className={css.stat}><span className={css.k}>{m.closedPlan} · {sn.plan.net < 0 ? m.short : m.left}</span><span className={`num big ${css.v}`}>{money(Math.abs(sn.plan.net))}</span><span className="xs muted">{fill(m.inOutPlan, { in: money(sn.plan.income), out: money(sn.plan.expense) })}</span></div>
-            <div className={css.stat}><span className={css.k}>{m.closedReal} · {sn.real.net < 0 ? m.short : m.left}</span><span className={`num ${css.v2}`} style={{ color: sn.real.net < 0 ? "var(--rojo)" : "var(--tinta)" }}>{money(Math.abs(sn.real.net))}</span><span className="xs muted">{fill(m.inOut, { in: money(sn.real.income), out: money(sn.real.expense) })}</span></div>
+            <div className={css.stat}><span className={css.k}>{m.closedPlan} · {m.cashflow}</span><span className={`num big ${css.v}`}>{money(sn.plan.net)}</span><span className="xs muted">{fill(m.inOutPlan, { in: money(sn.plan.income), out: money(sn.plan.expense) })}</span></div>
+            <div className={css.stat}><span className={css.k}>{m.closedReal} · {m.cashflow}</span><span className={`num ${css.v2}`} style={{ color: sn.real.net < 0 ? "var(--rojo)" : "var(--tinta)" }}>{money(sn.real.net)}</span><span className="xs muted">{fill(m.inOut, { in: money(sn.real.income), out: money(sn.real.expense) })}</span></div>
           </div> : null}
           {sn && (sn.balances.length || sn.investments.length) ? (
             <div className={css.rows}>
@@ -173,26 +183,43 @@ export function Cierre(p: CierreProps) {
   });
   const adj = adjustedNet(p.adjust.income, adjRows);
 
+  // Patrimonio en vivo: lo escrito en el paso de saldos reemplaza lo guardado.
+  const invValue = (i: CierreProps["investments"][number]): Cents => {
+    const t = (inv[i.id] ?? "").trim();
+    if (!t) return i.baseCents;
+    if (i.byUnits) {
+      const price = parseUnitPrice(t, fmt.numberLocale), qty = decFromDb(i.qty);
+      return price === null || qty === null ? i.baseCents : mulToCents(qty, price);
+    }
+    const c = parseMoney(t);
+    return c === null || c < 0 ? i.baseCents : c;
+  };
+  const nw = livePatrimonio({
+    accounts: p.balances.map((b) => { const t = (bal[b.id] ?? "").trim(); return { kind: b.kind, balanceCents: b.balanceCents, inNetworth: b.inNetworth, typedCents: t ? parseMoney(t) : null }; }),
+    investmentsCents: p.investments.map(invValue), debtsCents: p.debtsCents,
+  });
+  const nwChange = networthChange(p.prevNetworth ? p.prevNetworth.totalCents : null, nw.totalCents);
+  const barMax = Math.max(1, nw.totalCents, p.prevNetworth?.totalCents ?? 0);
+  const barPct = (c: Cents) => Math.max(4, Math.min(100, Math.round((Math.max(0, c) / barMax) * 100)));
+
   const goNext = async () => {
     setError(null);
-    if (step === 2 && p.canEdit) {
-      const bad = adjRows.find((r) => r.raw.trim() !== "" && (r.typed === null || r.typed < 0));
-      if (bad) return setError(fill(m.badAmount, { name: bad.name }));
-      const cells = changedCells(adjRows);
-      if (cells.length) {
-        setBusy("next");
-        const r = await saveNext({ year: p.adjust.year, month: p.adjust.month, cells: cells.map((c) => ({ lineId: c.lineId, amount: moneyInput(c.cents) })) });
-        setBusy(null);
-        if (!r.ok) return setError(r.error);
-      }
-    }
-    if (step === 3) {
-      if (!p.canEdit) return;
+    if (step === 0 && p.canEdit) {
       const bad = p.balances.find((b) => (bal[b.id] ?? "").trim() !== "" && parseMoney(bal[b.id]) === null);
       if (bad) return setError(fill(m.badBalance, { name: bad.name }));
       const badInv = p.investments.find((i) => (inv[i.id] ?? "").trim() !== "" && (i.byUnits ? parseUnitPrice(inv[i.id], fmt.numberLocale) === null : (parseMoney(inv[i.id]) ?? -1) < 0));
       if (badInv) return setError(fill(m.badBalance, { name: badInv.name }));
+    }
+    if (step === 3) {
+      if (!p.canEdit) return;
+      const bad = adjRows.find((r) => r.raw.trim() !== "" && (r.typed === null || r.typed < 0));
+      if (bad) return setError(fill(m.badAmount, { name: bad.name }));
+      const cells = changedCells(adjRows);
       setBusy("close");
+      if (cells.length) {
+        const rn = await saveNext({ year: p.adjust.year, month: p.adjust.month, cells: cells.map((c) => ({ lineId: c.lineId, amount: moneyInput(c.cents) })) });
+        if (!rn.ok) { setBusy(null); return setError(rn.error); }
+      }
       const r = await closeMonth({ year: p.period.year, month: p.period.month, balances: p.balances.map((b) => ({ id: b.id, amount: bal[b.id] ?? "" })), investments: p.investments.map((i) => ({ id: i.id, amount: inv[i.id] ?? "" })) });
       setBusy(null);
       if (!r.ok) return setError(r.error);
@@ -216,7 +243,7 @@ export function Cierre(p: CierreProps) {
       {!p.canEdit ? <div className="banner" role="note">{m.readOnly}</div> : null}
       {p.reopened ? <div className="banner banner-info" role="note">{m.reopenedBanner}</div> : null}
 
-      {step === 0 ? (
+      {step === 1 ? (
         <section className={css.section} aria-labelledby="paso">
           <h2 id="paso" className={css.h2}>{fill(m.reviewTitle, { month: p.lower })}</h2>
           {p.review > 0 && p.links.review ? (
@@ -269,18 +296,27 @@ export function Cierre(p: CierreProps) {
         </section>
       ) : null}
 
-      {step === 1 ? (
+      {step === 2 ? (
         <section className={css.section} aria-labelledby="paso">
-          <h2 id="paso" className={css.h2}>{m.compareTitle}</h2>
+          <h2 id="paso" className={css.h2}>{fill(m.nwTitle, { month: p.lower })}</h2>
+          <p className={css.nwLine} aria-live="polite"><strong>{networthLine(nwChange, { up: m.nwUp, down: m.nwDown, same: m.nwSame, first: m.nwFirst }, { month: p.lower, amount: money(Math.abs(nwChange.deltaCents)) })}</strong></p>
+          <div className={css.nwBars} role="img" aria-label={fill(m.nwTitle, { month: p.lower })}>
+            {p.prevNetworth ? (
+              <div className={css.nwBar}><span className={css.nwName}>{p.prevNetworth.label}</span><span className={css.nwTrack}><span className={css.nwFill} style={{ width: `${barPct(p.prevNetworth.totalCents)}%` }} /></span><span className="num">{money(p.prevNetworth.totalCents)}</span></div>
+            ) : null}
+            <div className={css.nwBar}><span className={css.nwName}>{p.name}</span><span className={css.nwTrack}><span className={`${css.nwFill} ${css.nwFillNow}`} style={{ width: `${barPct(nw.totalCents)}%` }} /></span><span className="num">{money(nw.totalCents)}</span></div>
+          </div>
+          <p className={css.para}>{m.nwNote}</p>
+          <h3 className={css.h3}>{m.cashTitle}</h3>
           <div className={css.grid2}>
             <div className={css.stat}>
-              <span className={css.k}>{p.compare.plan.net < 0 ? m.plannedShort : m.plannedLeft}</span>
-              <span className={`num big ${css.v}`}>{money(Math.abs(p.compare.plan.net))}</span>
+              <span className={css.k}>{m.cashPlanned}</span>
+              <span className={`num big ${css.v}`}>{money(p.compare.plan.net)}</span>
               <span className="xs muted">{fill(m.inOutPlan, { in: money(p.compare.plan.income), out: money(p.compare.plan.expense) })}</span>
             </div>
             <div className={css.stat}>
-              <span className={css.k}>{p.compare.real.net < 0 ? m.realShort : m.realLeft}</span>
-              <span className={`num ${css.v2}`} style={{ color: p.compare.real.net < 0 ? "var(--rojo)" : "var(--tinta)" }}>{money(Math.abs(p.compare.real.net))}</span>
+              <span className={css.k}>{m.cashReal}</span>
+              <span className={`num ${css.v2}`} style={{ color: p.compare.real.net < 0 ? "var(--rojo)" : "var(--tinta)" }}>{money(p.compare.real.net)}</span>
               <span className="xs muted">{fill(m.inOut, { in: money(p.compare.real.income), out: money(p.compare.real.expense) })}</span>
             </div>
           </div>
@@ -303,7 +339,7 @@ export function Cierre(p: CierreProps) {
         </section>
       ) : null}
 
-      {step === 2 ? (
+      {step === 3 ? (
         <section className={css.section} aria-labelledby="paso">
           <h2 id="paso" className={css.h2}>{fill(m.adjustTitle, { next: p.nextLower })}</h2>
           {p.adjust.lines.length === 0 ? (
@@ -311,7 +347,7 @@ export function Cierre(p: CierreProps) {
           ) : (
             <>
               <div className={css.netBar} data-neg={adj.net < 0} aria-live="polite">
-                <span>{fill(m.adjustBar, { in: money(p.adjust.income), out: money(adj.out) })}</span>
+                <span>{fill(m.adjustCash, { next: p.nextLower })} · {fill(m.adjustBar, { in: money(p.adjust.income), out: money(adj.out) })}</span>
                 <strong className="num">{formatMoney(adj.net, fmt)}</strong>
               </div>
               {adj.net < 0 ? <span className={css.warn}>{fill(m.adjustNeg, { next: p.nextLower })}</span> : null}
@@ -330,10 +366,11 @@ export function Cierre(p: CierreProps) {
         </section>
       ) : null}
 
-      {step === 3 ? (
+      {step === 0 ? (
         <section className={css.section} aria-labelledby="paso">
           <h2 id="paso" className={css.h2}>{m.balTitle}</h2>
           <p className={css.lead}>{m.balText}</p>
+          <div className={css.netBar} aria-live="polite"><span>{m.nwNow}</span><strong className="num">{money(nw.totalCents)}</strong></div>
           {p.balances.length === 0 && p.investments.length === 0 ? (
             <Empty icon="wallet" title={m.balEmpty} text={m.balEmptyText}><Link href={p.links.cuentas} className="btn btn-secondary btn-sm">{m.balEmptyCta}</Link></Empty>
           ) : (
@@ -372,7 +409,7 @@ export function Cierre(p: CierreProps) {
       <div className={css.nav}>
         {step > 0 ? <button type="button" className={css.backBtn} onClick={() => { setError(null); setStep((s) => Math.max(0, s - 1)); }}>{m.back}</button> : null}
         {step < 3 || p.canEdit ? (
-          <button type="button" className={css.nextBtn} onClick={goNext} disabled={!!busy}>{busy === "next" || busy === "close" ? m.saving : step === 3 ? m.finish : m.next}</button>
+          <button type="button" className={css.nextBtn} onClick={goNext} disabled={!!busy}>{busy === "close" ? m.saving : step === 3 ? m.finish : m.next}</button>
         ) : null}
       </div>
 

@@ -4,7 +4,7 @@ import { parts } from "@/lib/engine";
 import { byIds, FIRST_UUID, BATCH, loadCronConfig, runCron, type Admin } from "@/lib/email/cron";
 import { readPrefs } from "@/lib/email/lib";
 import { challengeNoticeFor, notifyHabit, type HabitProfile, type HabitSendResult } from "@/server/habit-notify";
-import { allowanceOf, dueTomorrow, loadHabitPlan, type HabitPlan } from "./data";
+import { allowanceOf, dueToday, loadHabitPlan, type HabitPlan } from "./data";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -85,7 +85,7 @@ export async function GET(request: Request) {
             sent = await notifyHabit(p.id, "close", { year: y, month: m, points: cfg.gamification ? cfg.closurePoints : null }, { db, profile, now });
           } else if (k === "due") {
             const pl = await getPlan();
-            const due = pl ? dueTomorrow(pl, today) : [];
+            const due = pl ? dueToday(pl, today) : [];
             if (!due.length) continue;
             sent = await notifyHabit(p.id, "due", { date: due[0].date, items: due.map((d) => ({ lineId: d.lineId, name: d.name, amountCents: d.amountCents })) }, { db, profile, now });
           } else if (k === "weekly") {

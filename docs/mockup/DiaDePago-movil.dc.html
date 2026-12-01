@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Día de pago · móvil</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F5F0;-webkit-font-smoothing:antialiased}
+a{color:#141612;text-decoration-color:#F2CD00;text-decoration-thickness:2px;text-underline-offset:3px}a:hover{color:#000}
+strong,b{font-weight:600}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+h1{font-family:Newsreader,Georgia,serif!important;font-weight:500!important;letter-spacing:-0.015em!important}
+.big{font-family:Newsreader,Georgia,serif!important;font-weight:500!important;letter-spacing:-0.02em!important;font-variant-numeric:lining-nums tabular-nums}
+input,select,textarea{transition:border-color .15s ease,box-shadow .15s ease}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#141612!important;box-shadow:0 0 0 3px rgba(242,205,0,.45)}
+button,a{transition:transform .12s ease,background-color .15s ease,color .15s ease}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid #141612;outline-offset:2px}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+main>*{animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+main>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3){animation-delay:.08s}main>*:nth-child(4){animation-delay:.12s}main>*:nth-child(5){animation-delay:.16s}main>*:nth-child(n+6){animation-delay:.2s}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+</style>
+<style>/*ds*/
+body{margin:0;background:#F6F5F0;-webkit-font-smoothing:antialiased}
+a{color:#141612;text-decoration-color:#F2CD00;text-decoration-thickness:2px;text-underline-offset:3px}
+strong,b{font-weight:600}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+h1{font-family:Newsreader,Georgia,serif!important;font-weight:500!important;letter-spacing:-0.015em!important}
+.big{font-family:Newsreader,Georgia,serif!important;font-weight:500!important;letter-spacing:-0.02em!important}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#141612!important;box-shadow:0 0 0 3px rgba(242,205,0,.45)}
+button,a{transition:transform .12s ease,background-color .15s ease,color .15s ease}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid #141612;outline-offset:2px}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+main>*,.mb>*{animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),.mb>*:nth-child(3){animation-delay:.08s}main>*:nth-child(4),.mb>*:nth-child(4){animation-delay:.12s}main>*:nth-child(n+5),.mb>*:nth-child(n+5){animation-delay:.16s}
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+[role=status]{animation:pop .35s cubic-bezier(.2,.7,.2,1) both}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1000px; box-sizing: border-box; background: #F6F5F0; font-family: Geist, system-ui, sans-serif; color: #141612; display: flex; flex-direction: column">
+  <header style="padding: 20px 16px 6px; display: flex; align-items: center; gap: 8px">
+    <a href="Inicio-movil.dc.html" aria-label="Volver a Inicio" style="text-decoration: none; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #141612"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#141612" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #5F6359">Lunes 1 de diciembre</span><h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.03em">Día de pago</h1></div>
+  </header>
+  <main style="flex: 1; padding: 8px 16px 28px; display: flex; flex-direction: column; gap: 14px">
+    <section aria-labelledby="dp-in" style="background: #FFFFFF; border: 1px solid #E6E4DC; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 13px; color: #5F6359">Sueldo · Easy Aussie · Débito ANZ</span>
+      <h2 id="dp-in" style="margin: 0; font-size: 16px; font-weight: 600">Te llegaron <span class="num big" style="display: block; font-size: 44px; font-weight: 600; letter-spacing: -0.04em; line-height: 1.1; color: #2F6B4F">$3,200</span></h2>
+      <p style="margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: #3A3D36"><strong>Págate primero a ti:</strong> aparta para tus metas e inversión antes de gastar.</p>
+    </section>
+    <section aria-labelledby="dp-r" style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px"><h2 id="dp-r" style="margin: 0; font-size: 17px; font-weight: 600">Te proponemos este reparto</h2><span style="font-size: 12px; color: #5F6359">Según tu plan</span></div>
+      <div style="background: #FFFFFF; border: 1px solid #E6E4DC; border-radius: 14px; overflow: hidden">
+        <sc-for list="{{ rows }}" as="r" hint-placeholder-count="5">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: {{ r.border }}">
+            <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; flex: none; background: {{ r.dot }}"></span>
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><label for="{{ r.id }}" style="font-size: 14px; font-weight: 600">{{ r.name }}</label><span style="font-size: 12px; color: #5F6359">{{ r.sub }}</span></span>
+            <span style="display: flex; align-items: center; border: 1px solid #E6E4DC; border-radius: 10px; padding: 0 8px; min-height: 44px; width: 96px; box-sizing: border-box"><span aria-hidden="true" style="font-size: 14px; color: #5F6359">$</span><input id="{{ r.id }}" class="num" inputmode="numeric" value="{{ r.val }}" onInput="{{ r.edit }}" style="font: inherit; font-size: 15px; font-weight: 600; width: 100%; border: 0; padding: 0 0 0 4px; background: transparent; color: #141612; text-align: right"></span>
+          </div>
+        </sc-for>
+      </div>
+      <div role="status" style="display: flex; justify-content: space-between; padding: 6px 6px 0; font-size: 13px; color: #5F6359"><span>Repartido <strong class="num" style="color: #141612">{{ total }}</strong> de <span class="num">$3,200</span></span><strong style="color: {{ leftColor }}; font-weight: 600">{{ leftText }}</strong></div>
+    </section>
+    <p style="margin: 0; padding: 0 4px; font-size: 12px; color: #5F6359; line-height: 1.5">Al confirmar, el arriendo queda pagado en tu Plan anual y lo de cada meta suma a su avance. Puedes cambiar el reparto de los próximos pagos en tu Plan anual.</p>
+    <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px">
+      <a href="Inicio-movil.dc.html" style="text-decoration: none; min-height: 52px; border-radius: 14px; background: #141612; color: #FFFFFF; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">Confirmar reparto</a>
+      <a href="Inicio-movil.dc.html" style="min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600">Ahora no</a>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { v: [1800, 200, 300, 150, 750] }; }
+  renderVals() {
+    const base = [
+      { name: 'Arriendo', sub: 'Gasto fijo · se marca pagado', dot: '#141612' },
+      { name: 'Fondo de emergencia', sub: 'Meta · vive en Cuenta Ahorro', dot: '#4C7FB5' },
+      { name: 'Ir a Colombia', sub: 'Meta · vive en Cuenta Viaje', dot: '#E3B800' },
+      { name: 'Inversión', sub: 'ETF mensual', dot: '#2F6B4F' },
+      { name: 'Día a día', sub: 'Comida, salidas y antojos', dot: '#C46A2A' },
+    ];
+    const v = this.state.v;
+    const fmt = (n) => '$' + Math.abs(n).toLocaleString('en-AU');
+    const rows = base.map((r, i) => ({ ...r, id: 'dp' + i, val: String(v[i]), border: i === 0 ? '0' : '1px solid #EFEDE6',
+      edit: (e) => { const n = parseInt(String(e.target.value).replace(/[^0-9]/g, ''), 10) || 0; const nv = v.slice(); nv[i] = n; this.setState({ v: nv }); } }));
+    const sum = v.reduce((a, b) => a + b, 0), left = 3200 - sum;
+    return { rows, total: fmt(sum), leftText: left === 0 ? 'Todo repartido' : left > 0 ? 'Sin repartir ' + fmt(left) : 'Te pasas ' + fmt(left), leftColor: left < 0 ? '#B4441C' : '#141612' };
+  }
+}
+</script>
+</body>
+</html>

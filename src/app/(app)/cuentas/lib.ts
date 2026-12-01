@@ -1,5 +1,5 @@
 // Cálculos propios de Cuentas (puros, con pruebas en tests/cuentas-metas.test.ts).
-import { unregistered, type AccountKind, type Cents, type ISODate } from "@/lib/engine";
+import { accountSplit, goalSaved, unregistered, type AccountKind, type Cents, type ISODate } from "@/lib/engine";
 
 export const KINDS: AccountKind[] = ["bank", "savings", "card", "cash", "business", "other"];
 
@@ -58,4 +58,29 @@ export function transferRows(userId: string, from: Ref, to: Ref, amountCents: Ce
     { ...base, account_id: from.id, amount_cents: -amount, description: labels.to.replace("{name}", to.name) },
     { ...base, account_id: to.id, amount_cents: amount, description: labels.from.replace("{name}", from.name) },
   ];
+}
+
+export type AccountGoal = { id: string; name: string; targetCents: Cents; mode: "own" | "shared" };
+export type AccountLine =
+  | { kind: "own"; goalName: string; pct: number }
+  | { kind: "shared"; parts: { id: string; name: string; savedCents: Cents }[]; freeCents: Cents; overCents: Cents };
+
+/**
+ * Línea de una cuenta que dice para qué es su plata.
+ * - meta propia: saldo / monto de la meta, tope 100 %.
+ * - metas compartidas: lo apartado por meta (aportes) y lo libre.
+ * - sin metas: null.
+ */
+export function accountLine(balanceCents: Cents, goals: AccountGoal[], entriesByGoal: Record<string, Cents>): AccountLine | null {
+  const own = goals.find((g) => g.mode === "own");
+  if (own) {
+    const saved = goalSaved({ kind: "own", accountBalanceCents: balanceCents });
+    const pct = own.targetCents > 0 ? Math.min(100, Math.round((saved / own.targetCents) * 100)) : 0;
+    return { kind: "own", goalName: own.name, pct };
+  }
+  const shared = goals.filter((g) => g.mode === "shared");
+  if (shared.length === 0) return null;
+  const parts = shared.map((g) => ({ id: g.id, name: g.name, savedCents: goalSaved({ kind: "shared", entries: [entriesByGoal[g.id] ?? 0] }) }));
+  const split = accountSplit(balanceCents, parts.map((p) => ({ id: p.id, savedCents: p.savedCents })));
+  return { kind: "shared", parts, freeCents: split.freeCents, overCents: split.overCents };
 }

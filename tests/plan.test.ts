@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { annualTotals, parseMoney, yearTotals, type PlanCell } from "@/lib/engine";
 import type { Category } from "@/server/data";
+import { M } from "../src/app/(app)/plan/messages";
 import {
-  adjacentMonth, buildGroups, cellText, clampYear, compactNet, firstWeekday, inRange, lineShape, manualCount, monthHref, monthState,
+  flowText, passiveFor, adjacentMonth, buildGroups, cellText, clampYear, compactNet, firstWeekday, inRange, lineShape, manualCount, monthHref, monthState,
   negativeMonths, parseCell, patchCell, planHref, sharePct, toCellState, toPlanCells, type LineLite,
 } from "../src/app/(app)/plan/lib";
 
@@ -250,5 +251,26 @@ describe("plan: unir a metas, deudas e inversiones", () => {
     expect(currentLink({ id: "l2" }, "asset", opts)).toBe("");
     expect(sideOf("income")).toBe("income");
     expect(sideOf("saving")).toBe("expense");
+  });
+});
+
+describe("plan: ingreso pasivo y flujo de caja", () => {
+  it("passive solo se guarda en ingresos", () => {
+    expect(passiveFor("income", true)).toBe(true);
+    expect(passiveFor("income", false)).toBe(false);
+    expect(passiveFor("income", undefined)).toBe(false);
+    expect(passiveFor("expense", true)).toBe(false);
+  });
+  it("el flujo de caja lleva signo", () => {
+    const fmt = (c: number) => "$" + (c / 100).toLocaleString("en-US");
+    expect(flowText(970900, fmt)).toBe("+$9,709");
+    expect(flowText(-8600, fmt)).toBe("−$86");
+    expect(flowText(0, fmt)).toBe("$0");
+  });
+  it("los textos de flujo ya no dicen te sobra / te falta", () => {
+    expect(JSON.stringify(M)).not.toMatch(/Te sobra|Te falta|te sobra|Left over|Short this year/);
+    expect(M.es.totals.net).toBe("Flujo de caja del año");
+    expect(M.es.grid.net).toBe("Flujo de caja");
+    expect(M.en.grid.net).toBe("Cash flow");
   });
 });

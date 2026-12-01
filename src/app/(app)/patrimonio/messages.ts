@@ -1,0 +1,53 @@
+import type { Messages } from "@/i18n";
+
+export const M = {
+  es: {
+    title: "Patrimonio", eyebrow: "Lo que tienes y lo que debes", update: "Actualizar saldos en el cierre",
+    today: "Tu patrimonio hoy · lo que tienes menos lo que debes",
+    up: "+{amount} desde {month}", down: "−{amount} desde {month}", flat: "Igual que en {month}", first: "Tu primer mes: desde aquí verás cómo crece",
+    chartAria: "Tu patrimonio mes a mes: {list}", chartEmptyTitle: "Tu gráfico se llena con cada mes",
+    chartEmptyText: "Guardamos tu patrimonio al final de cada mes. Cuando tengas dos meses, aquí verás la línea de cómo crece.",
+    breakdown: "De dónde sale tu patrimonio", have: "Lo que tienes", owe: "Lo que debes", total: "Total",
+    rows: {
+      accounts: ["Cuentas", "Bancos y efectivo, sin tu empresa"], investments: ["Inversiones", "Acciones, ETF y cripto"],
+      retirement: ["Super y jubilación", "Aparte: no lo usas hasta tu retiro"], belongings: ["Bienes", "Casa, carro (valor aproximado)"],
+      cards: ["Tarjetas", "Lo que debes en tarjetas"], debts: ["Deudas", "Lo que falta por pagar"],
+    },
+    goalsNote: "Tus metas no se suman:", goalsNote2: "su plata ya está en tus cuentas. Así no se cuenta dos veces.",
+    parts: "Partes de tu patrimonio",
+    accounts: "Cuentas", accountsLine: "{amount} en {n} cuentas", accountsOne: "{amount} en 1 cuenta",
+    goals: "Metas", goalsLine: "{n} activas · {amount} ahorrado", goalsOne: "1 activa · {amount} ahorrado", goalsNone: "Aún sin metas activas",
+    debts: "Deudas", debtsLine: "Debes {amount} en total", debtsNone: "Sin deudas por pagar",
+    investments: "Inversiones", investmentsLine: "{amount} de valor hoy", investmentsNone: "Aún sin inversiones",
+    libertad: "Libertad financiera", libertadLine: "Tus ingresos pasivos cubren {pct} % de tus gastos", libertadNone: "Mira cuánto te falta para que tu plata trabaje por ti",
+    note: "Se actualiza cuando escribes tus saldos, sobre todo en el cierre de mes. Bienes con valor aproximado: tú lo cambias cuando quieras.",
+    emptyTitle: "Aún no hay nada que sumar", emptyText: "Tu patrimonio es lo que tienes menos lo que debes. Empieza por tus cuentas, o deja que el asistente te guíe paso a paso.",
+    emptyAccounts: "Empieza por tus cuentas", emptyWizard: "Haz el asistente",
+    soonTitle: "Próximamente", soonText: "Esta sección todavía no está disponible. Te avisamos cuando abra.", goHome: "Ir a Inicio",
+  },
+  en: {
+    title: "Net worth", eyebrow: "What you have and what you owe", update: "Update balances at month close",
+    today: "Your net worth today · what you have minus what you owe",
+    up: "+{amount} since {month}", down: "−{amount} since {month}", flat: "Same as {month}", first: "Your first month: from here you'll see how it grows",
+    chartAria: "Your net worth month by month: {list}", chartEmptyTitle: "Your chart fills in with each month",
+    chartEmptyText: "We save your net worth at the end of every month. Once you have two months, you'll see the line of how it grows here.",
+    breakdown: "Where your net worth comes from", have: "What you have", owe: "What you owe", total: "Total",
+    rows: {
+      accounts: ["Accounts", "Banks and cash, without your company"], investments: ["Investments", "Stocks, ETFs and crypto"],
+      retirement: ["Super and retirement", "Kept apart: you don't use it until retirement"], belongings: ["Belongings", "House, car (approximate value)"],
+      cards: ["Cards", "What you owe on cards"], debts: ["Debts", "What's left to pay"],
+    },
+    goalsNote: "Your goals aren't added:", goalsNote2: "their money is already in your accounts. That way nothing is counted twice.",
+    parts: "Parts of your net worth",
+    accounts: "Accounts", accountsLine: "{amount} in {n} accounts", accountsOne: "{amount} in 1 account",
+    goals: "Goals", goalsLine: "{n} active · {amount} saved", goalsOne: "1 active · {amount} saved", goalsNone: "No active goals yet",
+    debts: "Debts", debtsLine: "You owe {amount} in total", debtsNone: "No debts to pay",
+    investments: "Investments", investmentsLine: "{amount} worth today", investmentsNone: "No investments yet",
+    libertad: "Financial freedom", libertadLine: "Your passive income covers {pct}% of your expenses", libertadNone: "See how far you are from your money working for you",
+    note: "It updates when you type your balances, especially at month close. Belongings use an approximate value: you can change it any time.",
+    emptyTitle: "Nothing to add up yet", emptyText: "Your net worth is what you have minus what you owe. Start with your accounts, or let the assistant guide you step by step.",
+    emptyAccounts: "Start with your accounts", emptyWizard: "Do the assistant",
+    soonTitle: "Coming soon", soonText: "This section isn't available yet. We'll let you know when it opens.", goHome: "Go to Home",
+  },
+} satisfies Messages<unknown>;
+export type PatrimonioMessages = (typeof M)["es"];

@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { expectedBalance, goalPlan, monthsUntil, type AccountLite } from "@/lib/engine";
 import { balanceCheck, cardBalance, defaultsFor, initialOf, KINDS, transferBalances, transferError, transferRows } from "@/app/(app)/cuentas/lib";
 import {
-  atFreeLimit, canUse, customKind, endOfMonth, goalStatus, isYm, kindLabel, monthOptions, objectiveSuggestions, planRange, resolveTargetDate, sortGoals, typeOf, whenLabel, ymOf,
+  accountConflict, atFreeLimit, canUse, customKind, endOfMonth, fundTaken, goalStatus, isYm, kindLabel, monthOptions, objectiveSuggestions, pendingMilestones, planRange, resolveAccount, resolveFund, resolveTargetDate, savedFor, sortGoals, typeOf, whenLabel, ymOf,
 } from "@/app/(app)/metas/lib";
+import { wantedEntries, type SyncGoal, type SyncTx } from "@/lib/engine/metas";
 import { readObjectives, withObjectives, withoutObjective } from "@/app/(onboarding)/bienvenida/lib";
 
 describe("cuentas", () => {
@@ -225,5 +226,66 @@ describe("metas: objetivos de la bienvenida, tipo legible y orden (25 nov 2026)"
     const after = withoutObjective(prefs, "invest");
     expect(after).toEqual({ notify: { close: true }, objectives: ["trip"] });
     expect(readObjectives(withoutObjective(after, "trip"))).toEqual([]);
+  });
+});
+
+describe("metas: dónde guardas esta plata", () => {
+  it("cuenta propia: lo ahorrado es el saldo de la cuenta (los aportes no cuentan); compartida o sin cuenta: los aportes", () => {
+    expect(savedFor("own", 250_000, [10_000, 20_000])).toBe(250_000);
+    expect(savedFor("own", -5_000, [10_000])).toBe(0);
+    expect(savedFor("shared", 250_000, [10_000, 20_000, -5_000])).toBe(25_000);
+    expect(savedFor(null, 250_000, [10_000])).toBe(10_000);
+    // el avance de una meta de cuenta propia sale del saldo también en el plan
+    expect(goalPlan(1_000_000, [savedFor("own", 250_000, [])], null, "2026-12-01").progress).toBeCloseTo(0.25);
+  });
+
+  it("cuenta y modo: sin cuenta no hay modo; modo sin cuenta falla; cuenta sin modo (dato viejo) queda compartida", () => {
+    expect(resolveAccount({ accountId: "", accountMode: null })).toEqual({ accountId: null, accountMode: null });
+    expect(resolveAccount({ accountId: "", accountMode: "own" })).toBeNull();
+    expect(resolveAccount({ accountId: "a1", accountMode: "own" })).toEqual({ accountId: "a1", accountMode: "own" });
+    expect(resolveAccount({ accountId: "a1", accountMode: "shared" })).toEqual({ accountId: "a1", accountMode: "shared" });
+    expect(resolveAccount({ accountId: "a1", accountMode: null })).toEqual({ accountId: "a1", accountMode: "shared" });
+  });
+
+  it("un solo fondo de emergencia: otra meta activa lo ocupa; la cumplida o la misma meta no", () => {
+    const fund = { id: "f", isEmergencyFund: true, completed: false };
+    const trip = { id: "t", isEmergencyFund: false, completed: false };
+    expect(fundTaken([trip], null)).toBe(false);
+    expect(fundTaken([fund, trip], null)).toBe(true);
+    expect(fundTaken([fund, trip], "f")).toBe(false); // editando el propio fondo
+    expect(fundTaken([{ ...fund, completed: true }, trip], null)).toBe(false);
+  });
+
+  it("transferencia a la cuenta de una meta propia no crea aporte; a una compartida, sí (como syncGoalLinks)", () => {
+    const tx: SyncTx = { id: "x", accountId: "acc", date: "2026-12-02", amountCents: 50_000, kind: "transfer", pairId: null, deleted: false, isSplit: false, goalId: null, goalRole: null };
+    const goal = (mode: "own" | "shared"): SyncGoal => ({ id: "g", accountId: mode === "own" ? null : "acc", linkedOn: "2026-12-01", archived: false, completed: false }); // syncGoalLinks: own → sin cuenta
+    expect(wantedEntries([tx], [goal("own")], []).size).toBe(0);
+    expect(wantedEntries([tx], [goal("shared")], []).get("x")).toMatchObject({ goalId: "g", amountCents: 50_000, kind: "auto" });
+  });
+});
+
+describe("metas: cuenta propia, fondo y hitos (reglas nuevas)", () => {
+  const g = (id: string, accountId: string | null, accountMode: string | null, completed = false) => ({ id, name: `M${id}`, accountId, accountMode, completed });
+  it("una cuenta propia es de una sola meta activa", () => {
+    expect(accountConflict([g("1", "a", "own")], "a", "own", null)).toEqual({ name: "M1", reason: "own" });
+    expect(accountConflict([g("1", "a", "own")], "a", "shared", null)).toEqual({ name: "M1", reason: "own" });
+    expect(accountConflict([g("1", "a", "shared")], "a", "own", null)).toEqual({ name: "M1", reason: "shared" });
+    expect(accountConflict([g("1", "a", null)], "a", "own", null)?.reason).toBe("shared");      // dato viejo = compartida
+    expect(accountConflict([g("1", "a", "shared"), g("2", "a", "shared")], "a", "shared", null)).toBeNull();
+    expect(accountConflict([g("1", "a", "own")], "a", "own", "1")).toBeNull();                  // editándose a sí misma
+    expect(accountConflict([g("1", "a", "own", true)], "a", "own", null)).toBeNull();           // cumplida: libera la cuenta
+    expect(accountConflict([g("1", "b", "own")], "a", "own", null)).toBeNull();
+  });
+  it("fondo: sin cambio de tipo se conserva; la regla solo al pasar de no-fondo a fondo", () => {
+    expect(resolveFund({ curIsFund: true, curType: "fund", newType: "fund", wantsFund: true })).toEqual({ isFund: true, checkOther: false });
+    expect(resolveFund({ curIsFund: true, curType: "other", newType: "other", wantsFund: false })).toEqual({ isFund: true, checkOther: false }); // fondo viejo con otro tipo
+    expect(resolveFund({ curIsFund: false, curType: "trip", newType: "fund", wantsFund: true })).toEqual({ isFund: true, checkOther: true });
+    expect(resolveFund({ curIsFund: true, curType: "fund", newType: "trip", wantsFund: false })).toEqual({ isFund: false, checkOther: false });
+    expect(resolveFund({ curIsFund: true, curType: "trip", newType: "fund", wantsFund: true })).toEqual({ isFund: true, checkOther: false });
+  });
+  it("solo se piden los hitos cruzados que no estén dados", () => {
+    expect(pendingMilestones("g", [25, 50, 75], new Set(["g:25", "x:50"]))).toEqual([50, 75]);
+    expect(pendingMilestones("g", [25], new Set(["g:25"]))).toEqual([]);
+    expect(pendingMilestones("g", [], new Set())).toEqual([]);
   });
 });

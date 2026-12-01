@@ -7,7 +7,7 @@ import { Icon } from "@/components/ui/Icon";
 import { formatDate, formatMoney, monthName, type LineStatus } from "@/lib/engine";
 import { loadMonthView, type MonthLine } from "@/server/data";
 import { requireUser } from "@/server/session";
-import { adjacentMonth, clampYear, monthHref, planHref, sharePct } from "../../lib";
+import { adjacentMonth, clampYear, flowText, monthHref, planHref, sharePct } from "../../lib";
 import { M } from "../../messages";
 import css from "../../plan.module.css";
 import { Soon } from "../../Soon";
@@ -95,7 +95,7 @@ export default async function MesPage({ params, searchParams }: { params: Promis
             <div className={css.stats}>
               <div><span><span className="only-desktop">{t.income}</span><span className="only-mobile">{t.incomeShort}</span></span><span className="num">{money(view.plan.income)}</span></div>
               <div><span>{t.pending}</span><span className="num">{money(view.missingCents)}</span></div>
-              <div><span>{net < 0 ? t.missing : t.left}</span><span className="num">{money(Math.abs(net))}</span></div>
+              <div><span>{net < 0 ? t.missing : t.left}</span><span className="num">{flowText(net, money)}</span></div>
             </div>
           </div>
           <div className={css.progressBar} role="progressbar" aria-label={t.progress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(paidShare * 100)}><span style={{ width: `${paidShare * 100}%` }} /></div>

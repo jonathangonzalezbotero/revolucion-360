@@ -36,7 +36,7 @@ export type HabitData = {
   weekly: { weekStart: ISODate; movements: number };
   /** Hito de una meta (25/50/75/100%). `eta`: fecha en que llega a este ritmo (o null si no se sabe). */
   goal: { goalId: string; goalName: string; pct: 25 | 50 | 75 | 100; remainingCents: Cents; eta: ISODate | null };
-  /** Pagos fijos de mañana (`date` = mañana en la zona del usuario). */
+  /** Pagos fijos de hoy sin marcar (`date` = hoy en la zona del usuario). */
   due: { date: ISODate; items: { lineId: string; name: string; amountCents: Cents }[] };
   close: { year: number; month: number; points: number | null };
   /** Check-in de un reto que aún no marcó hoy. */
@@ -112,8 +112,8 @@ export function renderHabit<K extends NotifyKind>(kind: K, data: HabitData[K], l
     case "due": {
       const d = data as HabitData["due"];
       const total = d.items.reduce((a, i) => a + i.amountCents, 0);
-      const href = `/plan/mes/${+d.date.slice(5, 7)}`;
-      if (d.items.length === 1) return { title: fill(t.due.title, { name: d.items[0].name }), body: fill(t.due.body, { amount: money(total) }), href };
+      const href = "/inicio"; // "¿Pagado?": en Inicio se marca con un toque
+      if (d.items.length === 1) return { title: fill(t.due.title, { name: d.items[0].name, amount: money(total) }), body: fill(t.due.body, { amount: money(total) }), href };
       return { title: fill(t.due.titleMany, { n: d.items.length }), body: fill(t.due.bodyMany, { name: d.items[0].name, more: d.items.length - 1, amount: money(total) }), href };
     }
     default: {

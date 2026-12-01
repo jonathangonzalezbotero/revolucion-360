@@ -20,7 +20,7 @@ export function YearChart({ months, current, fmt, locale, t }: { months: { incom
         <strong style={{ fontSize: 15, color: "var(--tinta)" }}>{tip}</strong>
         <span>{t.in} <strong className="num" style={{ color: "var(--tinta)" }}>{formatMoney(months[sel].income, fmt)}</strong></span>
         <span>{t.out} <strong className="num" style={{ color: "var(--tinta)" }}>{formatMoney(months[sel].expense, fmt)}</strong></span>
-        <span>{net < 0 ? t.missing : t.left} <strong className={`num ${net < 0 ? "neg" : "pos"}`}>{formatMoney(Math.abs(net), fmt)}</strong></span>
+        <span>{t.left} <strong className={`num ${net < 0 ? "neg" : "pos"}`}>{net < 0 ? "−" : "+"}{formatMoney(Math.abs(net), fmt)}</strong></span>
       </div>
       <div style={{ position: "relative", height: 220, margin: "6px 0 0 40px" }}>
         {[0, 1, 2, 3, 4].map((i) => (

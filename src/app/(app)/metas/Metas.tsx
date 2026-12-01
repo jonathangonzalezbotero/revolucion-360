@@ -5,14 +5,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { fill, type Locale } from "@/i18n";
 import { Empty, PageHeader } from "@/components/ui/basics";
-import { ConfirmButton, Switch, useToast } from "@/components/ui/client";
+import { ConfirmButton, useToast } from "@/components/ui/client";
 import { Icon } from "@/components/ui/Icon";
 import { formatDate, formatMoney, goalPlan, parseMoney, type Cents, type GoalPlan, type ISODate, type MoneyFormat } from "@/lib/engine";
 import { MILESTONES, type Milestone } from "@/lib/engine/metas";
 import type { Result } from "@/server/action";
 import { addEntry, addToPlan, archiveGoal, completeGoal, createGoal, dismissObjective, sendLeftover, updateGoal } from "./actions";
 import type { GoalKey } from "@/app/(onboarding)/bienvenida/lib";
-import { CONTRIB_FREQS, GOAL_TYPES, monthOptions, resolveTargetDate, TYPE_COLOR, TYPE_IMG, whenLabel, ymOf, type ContribFreq, type Contribution, type GoalStatus, type GoalType, type MetaOutlook } from "./lib";
+import { accountConflict, CONTRIB_FREQS, fundTaken, GOAL_TYPES, monthOptions, resolveTargetDate, TYPE_COLOR, TYPE_IMG, whenLabel, ymOf, type ContribFreq, type Contribution, type GoalStatus, type GoalType, type MetaOutlook } from "./lib";
 import type { MetasMessages } from "./messages";
 import css from "./metas.module.css";
 import { ILLU } from "@/lib/images";
@@ -20,7 +20,7 @@ import { ILLU } from "@/lib/images";
 export type GoalView = {
   /** `kind` es lo guardado (puede ser una clave vieja como 'invest'); en pantalla siempre va `kindLabel`, y en el formulario `custom`. */
   id: string; name: string; kind: string; kindLabel: string; custom: string; why: string; type: GoalType; targetCents: Cents; targetDate: ISODate | null; isEmergencyFund: boolean;
-  accountId: string | null; accountName: string; accountMode: "auto" | "shared" | "none";
+  accountId: string | null; accountName: string; accountMode: "own" | "shared" | "none";
   completed: boolean; inPlan: boolean; plan: GoalPlan; status: GoalStatus; outlook: MetaOutlook;
   /** El aporte de su línea del plan (año en curso), si tiene. */
   contribution: Contribution | null;
@@ -42,6 +42,7 @@ type Props = {
 };
 type Run = <T>(fn: () => Promise<Result<T>>, after: (r: Extract<Result<T>, { ok: true }>) => void, onError: (e: string) => void) => void;
 const HISTORY = 6;
+const WHERES = [["own", "whereOwn", "whereOwnD"], ["shared", "whereShared", "whereSharedD"], ["none", "whereNone", "whereNoneD"]] as const;
 
 type Saved = { inPlan: boolean; contribution: Contribution | null };
 
@@ -54,7 +55,7 @@ function GoalForm({ p, goal, preset, run, pending, onClose, onSaved }: { p: Prop
     custom: goal?.type === "other" ? goal.custom : "",
     name: goal?.name ?? preset?.name ?? "", why: goal?.why ?? "", target: goal?.targetCents ? formatMoney(goal.targetCents, fmt) : "",
     month: goal ? (goal.targetDate ? ymOf(goal.targetDate) : "") : base[12],
-    fund: goal?.isEmergencyFund ?? preset?.type === "fund", account: goal?.accountId ?? "",
+    where: (goal ? goal.accountMode : p.accounts.length > 0 ? "own" : "none") as "own" | "shared" | "none", account: goal?.accountId ?? "",
     contrib: goal?.contribution ? formatMoney(goal.contribution.amountCents, fmt) : "", freq: (goal?.contribution?.frequency ?? "monthly") as ContribFreq,
   });
   const [error, setError] = useState("");
@@ -63,7 +64,10 @@ function GoalForm({ p, goal, preset, run, pending, onClose, onSaved }: { p: Prop
   const date = resolveTargetDate(f.month, goal?.targetDate ?? null);
   const calc = targetCents > 0 && date ? goalPlan(targetCents, [goal?.plan.savedCents ?? 0], date, today) : null;
   const kind = f.type === "other" ? f.custom.trim() || m.types.other : m.types[f.type];
-  const fields = { name: f.name, kind, target: f.target, month: f.month, isEmergencyFund: f.fund, accountId: f.account, why: f.why, contribution: f.contrib, contribFreq: f.freq };
+  const hasFund = fundTaken(p.goals, goal?.id ?? null);
+  const fields = {
+    name: f.name, kind, target: f.target, month: f.month, isEmergencyFund: f.type === "fund", accountId: f.where === "none" ? "" : f.account, accountMode: f.where === "none" ? null : f.where, why: f.why, contribution: f.contrib, contribFreq: f.freq,
+  };
   const accounts = goal?.accountId && !p.accounts.some((a) => a.id === goal.accountId) ? [{ id: goal.accountId, name: goal.accountName }, ...p.accounts] : p.accounts;
 
   return (
@@ -79,7 +83,10 @@ function GoalForm({ p, goal, preset, run, pending, onClose, onSaved }: { p: Prop
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <span id={`gt-${uid}`} className="label">{m.type}</span>
         <div role="radiogroup" aria-labelledby={`gt-${uid}`} className={css.chips}>
-          {GOAL_TYPES.map((t) => <button key={t} type="button" role="radio" aria-checked={f.type === t} className={css.chip} onClick={() => setF({ ...f, type: t, fund: t === "fund" })}>{m.types[t]}</button>)}
+          {GOAL_TYPES.map((t) => {
+            const taken = t === "fund" && hasFund;
+            return <button key={t} type="button" role="radio" aria-checked={f.type === t} aria-disabled={taken} disabled={taken} className={css.chip} onClick={() => setF({ ...f, type: t })}>{m.types[t]}{taken ? <span className="muted" style={{ fontWeight: 500 }}> · {m.taken}</span> : null}</button>;
+          })}
         </div>
       </div>
       <div className={css.grid2}>
@@ -93,12 +100,28 @@ function GoalForm({ p, goal, preset, run, pending, onClose, onSaved }: { p: Prop
             {months.map((ym) => <option key={ym} value={ym}>{whenLabel(ym, locale)}</option>)}
           </select>
         </div>
-        <div className="field"><label htmlFor={`gc-${uid}`}>{m.account}</label>
-          <select id={`gc-${uid}`} className="select" value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })}>
-            <option value="">{m.noAccount}</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <span id={`gwh-${uid}`} className="label">{m.where}</span>
+        <div role="radiogroup" aria-labelledby={`gwh-${uid}`} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {WHERES.map(([k, t, d]) => (
+            <button key={k} type="button" role="radio" aria-checked={f.where === k} className={css.chip} style={{ borderRadius: 12, textAlign: "left", flexDirection: "column", alignItems: "flex-start", height: "auto", padding: "10px 14px", gap: 2 }}
+              onClick={() => setF({ ...f, where: k, account: k === "none" ? "" : f.account })}>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{m[t]}</span><span className="xs muted" style={{ fontWeight: 400, lineHeight: 1.45 }}>{m[d]}</span>
+            </button>
+          ))}
         </div>
+        {f.where !== "none" ? (
+          <div className="field"><label htmlFor={`gc-${uid}`}>{f.where === "own" ? m.acctOwnLabel : m.acctSharedLabel}</label>
+            <select id={`gc-${uid}`} className="select" value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })} required>
+              <option value="">{m.pickAccount}</option>
+              {accounts.map((a) => {
+                const c = f.where === "none" ? null : accountConflict(p.goals, a.id, f.where, goal?.id ?? null);
+                return <option key={a.id} value={a.id} disabled={!!c}>{c ? `${a.name} · ${fill(c.reason === "own" ? m.acctOf : m.acctUsedBy, { goal: c.name })}` : a.name}</option>;
+              })}
+            </select>
+          </div>
+        ) : null}
       </div>
       {calc?.monthlyCents && calc.weeklyCents ? (
         <div className={css.calc} aria-live="polite">
@@ -126,10 +149,6 @@ function GoalForm({ p, goal, preset, run, pending, onClose, onSaved }: { p: Prop
           ) : null}
         </fieldset>
       )}
-      <div className={css.option}>
-        <span><span style={{ fontSize: 14, fontWeight: 600 }}>{m.fund}</span><span className="xs muted">{m.fundSub}</span></span>
-        <Switch checked={f.fund} onChange={(fund) => setF({ ...f, fund })} label={m.fund} />
-      </div>
       {error ? <p role="alert" className="error">{error}</p> : null}
       <div className="row wrap" style={{ justifyContent: "flex-end" }}>
         <button type="button" className="btn btn-secondary" onClick={onClose}>{m.cancel}</button>
@@ -212,7 +231,7 @@ export function Metas(p: Props) {
     }
   };
   const statusColor = (o: MetaOutlook) => (o.kind === "reached" || o.kind === "pace" ? "var(--verde-fuerte)" : o.kind === "date" || o.kind === "plan" ? "var(--tinta-2)" : "var(--gris)");
-  const acctText = (g: GoalView) => (g.accountMode === "auto" ? fill(m.acctNote, { account: g.accountName }) : g.accountMode === "shared" ? fill(m.acctShared, { account: g.accountName }) : m.acctNone);
+  const acctText = (g: GoalView) => (g.accountMode === "own" ? fill(m.acctNote, { account: g.accountName }) : g.accountMode === "shared" ? fill(m.acctShared, { account: g.accountName }) : m.acctNone);
 
   const pickLeftover = (goalId: string | null) => {
     if (!p.leftover) return;
@@ -251,7 +270,7 @@ export function Metas(p: Props) {
             <span className={css.lfText}>{m.lfText}</span>
           </div>
           <div className={css.lfPicks}>
-            {active.map((g) => <button key={g.id} type="button" className={css.lfGoal} disabled={pending} onClick={() => pickLeftover(g.id)}>{g.name}</button>)}
+            {active.filter((g) => g.accountMode !== "own").map((g) => <button key={g.id} type="button" className={css.lfGoal} disabled={pending} onClick={() => pickLeftover(g.id)}>{g.name}</button>)}
             <button type="button" className={css.lfNo} disabled={pending} onClick={() => pickLeftover(null)}>{m.notNow}</button>
           </div>
           {leftError ? <p role="alert" className="error">{leftError}</p> : null}
@@ -306,7 +325,7 @@ export function Metas(p: Props) {
                   <Image src={TYPE_IMG[g.type]} alt="" aria-hidden="true" width={64} height={64} sizes="64px" className={css.typeImg} />
                   <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
                     <h3 id={`g-${g.id}`} style={{ fontSize: 16 }}>{g.name}</h3>
-                    <span className="xs muted">{g.kindLabel}{g.isEmergencyFund && g.type !== "fund" ? ` · ${m.in}` : ""}{g.accountName ? ` · ${fill(m.inAccount, { account: g.accountName })}` : ""}</span>
+                    <span className="xs muted">{g.kindLabel}{g.isEmergencyFund && g.type !== "fund" ? ` · ${m.in}` : ""}{` · ${g.accountMode === "own" ? fill(m.livesIn, { account: g.accountName }) : g.accountMode === "shared" ? fill(m.setAsideIn, { account: g.accountName }) : m.noAcctYet}`}</span>
                   </div>
                   {g.targetCents > 0 ? <span className="num" style={{ fontSize: 14, fontWeight: 600 }}>{Math.round(g.plan.progress * 100)}%</span> : null}
                 </div>
@@ -349,8 +368,8 @@ export function Metas(p: Props) {
                           {g.status === "reached" ? (
                             <button type="button" className="btn btn-yellow" disabled={pending} onClick={() => { setError(""); if (g.inPlan) setAsk({ id: g.id, what: "complete" }); else finish(g, "complete", false, setError); }}>{m.complete}</button>
                           ) : null}
-                          <button type="button" className="btn btn-dashed" aria-pressed={act?.mode === "in"} onClick={() => { setError(""); setAct({ mode: "in", amount: "" }); }}>{m.contribute}</button>
-                          <button type="button" className="btn btn-secondary" aria-pressed={act?.mode === "out"} onClick={() => { setError(""); setAct({ mode: "out", amount: "" }); }}>{m.use}</button>
+                          {g.accountMode === "own" ? null : <button type="button" className="btn btn-dashed" aria-pressed={act?.mode === "in"} onClick={() => { setError(""); setAct({ mode: "in", amount: "" }); }}>{m.contribute}</button>}
+                          {g.accountMode === "own" ? null : <button type="button" className="btn btn-secondary" aria-pressed={act?.mode === "out"} onClick={() => { setError(""); setAct({ mode: "out", amount: "" }); }}>{m.use}</button>}
                           {g.inPlan ? (p.planHref ? <Link href={p.planHref} className={css.planLink}>{m.seePlan}</Link> : null)
                             : g.status === "saving" || g.status === "late" ? (
                               <button type="button" className={css.planLink} disabled={pending} onClick={() => { setError(""); run(() => addToPlan({ id: g.id }), (r) => toast(fill(m.tPlan, { amount: money(r.data.monthlyCents) })), setError); }}>{m.addPlan}</button>

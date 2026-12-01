@@ -1,0 +1,15 @@
+/* Sub-menú de Flujo de caja (mockup Plan-movil): píldoras de 44px, la actual en tinta. */
+.sub { display: flex; gap: 8px; overflow-x: auto; padding: 14px 48px 0; margin: 0; scrollbar-width: none; }
+.sub::-webkit-scrollbar { display: none; }
+.pill { text-decoration: none; flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 999px; font-size: 14px; white-space: nowrap; background: var(--blanco); color: #3A3D36; font-weight: 500; border: 1px solid var(--linea); }
+.pill[data-on] { background: var(--tinta); color: #fff; font-weight: 600; border-color: var(--tinta); }
+.pill:hover:not([data-on]) { background: var(--papel-3); }
+.pillSoon { color: var(--gris-4); background: transparent; }
+.pillSoon small { font-size: 11px; }
+@media (max-width: 899px) { .sub { padding: 14px 16px 0; } }
+
+/* Barra inferior (mockup Inicio-movil): botón central redondo amarillo. */
+.plusSlot { display: flex; justify-content: center; align-items: center; }
+.plus { text-decoration: none; width: 52px; height: 52px; border-radius: 50%; background: var(--amarillo); display: flex; align-items: center; justify-content: center; margin-top: -18px; box-shadow: 0 0 0 4px var(--papel-2), 0 6px 14px rgba(20, 22, 18, .18); }
+.register { text-decoration: none; margin: 4px 0 10px; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 12px; background: var(--amarillo); color: var(--tinta); font-size: 14px; font-weight: 600; }
+.register:hover { background: var(--amarillo-oscuro); }

@@ -140,3 +140,7 @@
   .linkBtn { min-height: 44px; }
   .list :global(.btn) { min-height: 44px; }
 }
+
+.networth { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin: 0 0 16px; font-size: 14px; color: var(--gris); }
+.networth strong { color: var(--tinta); }
+.networth a { color: var(--tinta); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

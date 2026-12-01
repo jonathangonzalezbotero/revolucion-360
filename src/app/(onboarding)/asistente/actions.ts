@@ -10,9 +10,10 @@ import { crmEvent } from "@/server/crm";
 import type { Session } from "@/server/session";
 import { wizardContext } from "./context";
 import {
-  AnswersSchema, buildDrafts, draftMonths, draftPatch, goalChanged, isEmptyPatch, pickCategory, roleOf,
+  AnswersSchema, buildDrafts, draftMonths, draftPatch, goalChanged, isEmptyPatch, newGoalsAccountConflict, pickCategory, roleOf,
   type CatLite, type ExistingLine, type GoalLite, type Role,
 } from "./lib";
+import { M as MetasM } from "@/app/(app)/metas/messages";
 import { M } from "./messages";
 
 /** Guarda el avance en cada paso: si cierra y vuelve, sigue donde iba. */
@@ -56,7 +57,7 @@ const Commit = z.object({ answers: AnswersSchema, to: z.enum(["diagnostico", "pl
  * una fila que quitaste o dejaste en blanco deja su línea tal cual.
  */
 export async function commitPlan(input: unknown) {
-  return run({ allowInactive: true, revalidate: ["/inicio", "/plan", "/metas", "/deudas", "/diagnostico", "/proyeccion"] }, async (s) => {
+  return run({ allowInactive: true, revalidate: ["/inicio", "/plan", "/metas", "/deudas", "/diagnostico", "/proyeccion", "/cuentas", "/inversiones", "/patrimonio"] }, async (s) => {
     const m = M[s.locale];
     const p = Commit.safeParse(input);
     if (!p.success) return fail(s.t.errors.generic);
@@ -93,17 +94,45 @@ export async function commitPlan(input: unknown) {
 
     // No hay transacción: si algo falla a mitad de camino, se deshace SOLO lo creado en este intento (nunca lo que ya tenías).
     const first = s.profile.onboardingStep !== "done";
-    const made = { debts: [] as string[], goals: [] as string[], lines: [] as string[] };
+    const made = { accounts: [] as string[], assets: [] as string[], debts: [] as string[], goals: [] as string[], lines: [] as string[] };
+    // Cuenta de cada `key` (nueva, creada ahora) o id (ya existía y es tuya, por RLS). Una meta con una cuenta que no se resuelve queda sin cuenta.
+    const accountOf = new Map<string, string>();
+    const wanted = [...new Set(drafts.goals.map((g) => g.accountKey).filter((x): x is string => !!x && !drafts.accounts.some((a) => a.key === x)))].filter((x) => z.string().uuid().safeParse(x).success);
+    if (wanted.length) for (const r of must(await s.supabase.from("accounts").select("id, kind").in("id", wanted).is("archived_at", null))) if (r.kind !== "card" && r.kind !== "business") accountOf.set(r.id, r.id);
+    // Reglas de Metas (cuenta propia = una sola meta) ANTES de escribir nada: las metas nuevas contra las que ya viven ahí y entre sí.
+    const freshGoals = drafts.goals.filter((g) => !lineOf(g.lineId))
+      .map((g) => ({ name: g.name, accountKey: g.accountKey && (accountOf.has(g.accountKey) || drafts.accounts.some((a) => a.key === g.accountKey && a.kind !== "card" && a.kind !== "business")) ? g.accountKey : undefined, accountMode: g.accountMode }));
+    const inExisting = [...accountOf.keys()].filter((k) => wanted.includes(k));
+    const onThem = inExisting.length
+      ? must(await s.supabase.from("goals").select("id, name, account_id, account_mode").in("account_id", inExisting).is("archived_at", null).is("completed_at", null))
+      : [];
+    const clash = newGoalsAccountConflict(onThem.map((g) => ({ id: g.id, name: g.name, accountId: g.account_id, accountMode: g.account_mode })), freshGoals);
+    if (clash) return fail((clash.reason === "own" ? MetasM[s.locale].errOwnTaken : MetasM[s.locale].errSharedHasOwn).replace("{goal}", clash.name));
     // Id de la deuda / meta de cada posición de `drafts.debts` / `drafts.goals` (existente o creada ahora)
     const debtId: string[] = [], goalId: string[] = [], goalMoved: boolean[] = [];
     let updated = 0;
     try {
+      // Parte 1: lo nuevo de cuentas e inversiones. Lo que ya existe no se toca (el asistente solo agrega).
+      for (const a of drafts.accounts) {
+        const id = must(await s.supabase.from("accounts").insert({
+          user_id: s.userId, name: a.name.slice(0, 80), kind: a.kind, balance_cents: a.balanceCents, balance_date: ctx.today,
+          in_networth: a.inNetworth, in_forecast: a.inForecast,
+        }).select("id").single()).id;
+        made.accounts.push(id);
+        if (a.kind !== "card" && a.kind !== "business") accountOf.set(a.key, id);
+      }
+      for (const x of drafts.assets) {
+        made.assets.push(must(await s.supabase.from("assets").insert({
+          user_id: s.userId, name: x.name.slice(0, 80), kind: x.kind, by_units: false, balance_cents: x.valueCents, price_date: ctx.today, belonging: x.belonging,
+        }).select("id").single()).id);
+      }
       for (const [i, d] of drafts.debts.entries()) {
         // Una línea que ya tenías conserva su deuda (o su falta de deuda): el asistente no crea deudas por líneas existentes.
         const cur = lineOf(d.lineId);
         if (cur) { if (cur.debtId && debtExists.has(cur.debtId)) debtId[i] = cur.debtId; continue; }
         const id = must(await s.supabase.from("debts").insert({
           user_id: s.userId, name: d.name.slice(0, 80), kind: d.kind, payment_cents: d.paymentCents, payment_frequency: d.paymentFrequency,
+          balance_cents: d.balanceCents ?? 0, start_balance_cents: d.balanceCents ?? 0, rate_bps: d.rateBps ?? 0,
         }).select("id").single()).id;
         made.debts.push(id);
         debtId[i] = id;
@@ -117,8 +146,10 @@ export async function commitPlan(input: unknown) {
           if (goalMoved[i]) must(await s.supabase.from("goals").update({ name: g.name.slice(0, 80), target_cents: g.targetCents, target_date: g.targetDate }).eq("id", cur.id).select("id"));
           continue;
         }
+        const accountId = g.accountKey ? accountOf.get(g.accountKey) : undefined;
         const id = must(await s.supabase.from("goals").insert({
           user_id: s.userId, name: g.name.slice(0, 80), target_cents: g.targetCents, target_date: g.targetDate,
+          ...(accountId && g.accountMode ? { account_id: accountId, account_mode: g.accountMode, account_linked_on: ctx.today } : {}),
         }).select("id").single()).id;
         made.goals.push(id);
         goalId[i] = id;
@@ -159,6 +190,8 @@ export async function commitPlan(input: unknown) {
       if (made.lines.length) await s.supabase.from("plan_lines").delete().in("id", made.lines);
       if (made.debts.length) await s.supabase.from("debts").delete().in("id", made.debts);
       if (made.goals.length) await s.supabase.from("goals").delete().in("id", made.goals);
+      if (made.assets.length) await s.supabase.from("assets").delete().in("id", made.assets);
+      if (made.accounts.length) await s.supabase.from("accounts").delete().in("id", made.accounts);
       throw e;
     }
 
@@ -175,6 +208,6 @@ export async function commitPlan(input: unknown) {
     await touchWeek(s);
     // Sin activar (se registró y no pagó): al terminar el asistente va a "Activa tu cuenta" (su diagnóstico sí lo puede ver).
     const next = p.data.to === "diagnostico" ? "/diagnostico" : s.plan === "free" ? "/activar" : "/plan";
-    return ok({ next, lines: made.lines.length, updated }, { points });
+    return ok({ next, lines: made.lines.length, updated, accounts: made.accounts.length, assets: made.assets.length }, { points });
   });
 }

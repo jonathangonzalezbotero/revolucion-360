@@ -6,6 +6,7 @@ import { loadAccounts, loadCategories, loadTx, must } from "@/server/data";
 import { requireUser } from "@/server/session";
 import { term } from "@/server/terms";
 import { Cuentas, type AccountView } from "./Cuentas";
+import { accountLine, type AccountGoal } from "./lib";
 import { M } from "./messages";
 import { movMode } from "@/lib/engine/registro";
 
@@ -23,7 +24,19 @@ export default async function CuentasPage() {
     );
   }
 
-  const [accounts, categories] = await Promise.all([loadAccounts(s), loadCategories(s)]);
+  const [accounts, categories, goalRows] = await Promise.all([
+    loadAccounts(s), loadCategories(s),
+    // Una sola consulta: metas activas con cuenta y sus aportes.
+    s.supabase.from("goals").select("id, name, target_cents, account_id, account_mode, goal_entries(amount_cents)")
+      .not("account_id", "is", null).is("completed_at", null).is("archived_at", null).then((r) => must(r)),
+  ]);
+  const byAccount = new Map<string, AccountGoal[]>();
+  const entries: Record<string, number> = {};
+  for (const g of goalRows) {
+    if (!g.account_id) continue;
+    entries[g.id] = (g.goal_entries ?? []).reduce((n, e) => n + e.amount_cents, 0);
+    byAccount.set(g.account_id, [...(byAccount.get(g.account_id) ?? []), { id: g.id, name: g.name, targetCents: g.target_cents, mode: g.account_mode === "own" ? "own" : "shared" }]);
+  }
   const since = accounts.reduce((min, a) => (a.balanceDate < min ? a.balanceDate : min), s.today);
   const [txs, lasts] = await Promise.all([
     accounts.length ? loadTx(s, since, s.today) : Promise.resolve([]),
@@ -36,7 +49,7 @@ export default async function CuentasPage() {
 
   const views: AccountView[] = accounts.map((a, i) => ({
     id: a.id, name: a.name, institution: a.institution, kind: a.kind, balanceCents: a.balanceCents, balanceDate: a.balanceDate,
-    inNetworth: a.inNetworth, inForecast: a.inForecast, isEmergencyFund: a.isEmergencyFund,
+    inNetworth: a.inNetworth, inForecast: a.inForecast, line: accountLine(a.balanceCents, byAccount.get(a.id) ?? [], entries),
     expectedCents: expectedBalance(a, moving),
     // Sin movimientos por cuenta no hay con qué comparar: el aviso solo sale si el usuario los registra.
     reconcile: movMode(s.profile.movLevel) === "diario" || lasts[i].length > 0,

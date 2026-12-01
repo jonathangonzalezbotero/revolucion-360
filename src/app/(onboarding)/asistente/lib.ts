@@ -2,11 +2,24 @@
 // La pantalla y la acción del servidor usan EL MISMO resultado de `buildDrafts`, así el resumen del último
 // paso es, por construcción, lo que después muestra Inicio.
 import { z } from "zod";
-import { addDays, daysInMonth, diffDays, goalPlan, iso, monthAmounts, parseMoney, parts, type Cents, type ISODate } from "@/lib/engine";
+import { accountConflict } from "@/app/(app)/metas/lib";
+import { addDays, daysInMonth, diffDays, goalPlan, iso, monthAmounts, parseMoney, parts, patrimonio, type AccountKind, type Cents, type ISODate, type Patrimonio } from "@/lib/engine";
 
 export type Freq = "weekly" | "fortnightly" | "monthly";
-export const STEP_KEYS = ["income", "home", "basics", "debts", "family", "goals", "plan"] as const;
+// Parte 1 · Tu patrimonio (lo que tienes y lo que debes) y Parte 2 · Tu flujo de caja (lo que entra y sale cada mes).
+export const PART1_STEPS = ["accounts", "debts", "investments", "goals"] as const;
+export const PART2_STEPS = ["income", "home", "basics", "family", "plan"] as const;
+export const STEP_KEYS = [...PART1_STEPS, ...PART2_STEPS] as const;
 export type StepKey = (typeof STEP_KEYS)[number];
+/** Cada paso de la parte 1 se puede saltar. */
+export const canSkip = (k: StepKey): boolean => (PART1_STEPS as readonly string[]).includes(k);
+export const partOf = (k: StepKey): 1 | 2 => (canSkip(k) ? 1 : 2);
+export const ACCOUNT_KINDS = ["bank", "savings", "card", "cash", "business"] as const;
+export type AccountKindKey = (typeof ACCOUNT_KINDS)[number];
+export const ASSET_KINDS = ["etf", "stocks", "crypto", "fund", "retirement", "property", "other"] as const;
+export type AssetKindKey = (typeof ASSET_KINDS)[number];
+export const GOAL_PLACES = ["none", "own", "shared"] as const;
+export type GoalPlace = (typeof GOAL_PLACES)[number];
 export const HOME_TYPES = ["rent", "mortgage", "family"] as const;
 export type HomeType = (typeof HOME_TYPES)[number];
 export const BASIC_KEYS = ["groceries", "utilities", "phone", "transport"] as const;
@@ -28,16 +41,28 @@ const name = z.string().max(80);
  */
 const lineId = z.string().uuid().optional();
 const amountFreq = z.object({ amount: money, freq, lineId });
-const preset = z.object({ on: z.boolean(), amount: money, lineId });
+// `balance` y `rate` (tasa anual en %) son opcionales: un borrador viejo no los trae.
+const preset = z.object({ on: z.boolean(), amount: money, balance: money.optional(), rate: money.optional(), lineId });
 export const AnswersSchema = z.object({
-  step: z.enum(STEP_KEYS),
+  // un paso que ya no existe en un borrador viejo: se empieza en Cuentas
+  step: z.enum(STEP_KEYS).catch("accounts"),
   incomes: z.array(z.object({ name, amount: money, freq, payDate: z.string().max(10), freelance: z.boolean(), lineId })).min(1).max(MAX_ROWS),
   home: z.object({ type: z.enum(HOME_TYPES), amount: money, freq, lineId }),
   basics: z.object({ groceries: amountFreq, utilities: amountFreq, phone: amountFreq, transport: amountFreq }),
   debts: z.object({ card: preset, bnpl: preset, car: preset, personal: preset }),
-  extraDebts: z.array(z.object({ name, type: z.enum(DEBT_TYPES), amount: money, lineId })).max(MAX_ROWS),
+  extraDebts: z.array(z.object({ name, type: z.enum(DEBT_TYPES), amount: money, balance: money.optional(), rate: money.optional(), lineId })).max(MAX_ROWS),
   family: z.object({ on: z.boolean().nullable(), amount: money, freq, lineId }),
-  goals: z.array(z.object({ name, amount: money, date: z.string().max(7), lineId })).max(MAX_ROWS),
+  goals: z.array(z.object({
+    name, amount: money, date: z.string().max(7), lineId,
+    /** ¿Dónde guardas esta plata? Sin elegir = ninguna cuenta. */
+    place: z.enum(GOAL_PLACES).optional(),
+    /** La cuenta elegida: la `key` de una cuenta nueva de este asistente o el id de una que ya tenías. */
+    account: z.string().max(60).optional(),
+  })).max(MAX_ROWS),
+  /** Cuentas NUEVAS (las que ya existen se muestran aparte y no se tocan). Un borrador viejo no las trae. */
+  accounts: z.array(z.object({ key: z.string().min(1).max(60), name, kind: z.enum(ACCOUNT_KINDS), amount: money })).max(MAX_ROWS).default([]),
+  /** Inversiones y bienes NUEVOS. `belonging` = bien (casa, carro). */
+  investments: z.array(z.object({ name, kind: z.enum(ASSET_KINDS), amount: money, belonging: z.boolean() })).max(MAX_ROWS).default([]),
 });
 export type Answers = z.infer<typeof AnswersSchema>;
 
@@ -45,7 +70,9 @@ export type Answers = z.infer<typeof AnswersSchema>;
 export function defaultAnswers(o: { payFrequency: Freq; incomeName: string; goalNames: string[] }): Answers {
   const f = o.payFrequency;
   return {
-    step: "income",
+    step: "accounts",
+    accounts: [],
+    investments: [],
     incomes: [{ name: o.incomeName, amount: "", freq: f, payDate: "", freelance: false }],
     home: { type: "rent", amount: "", freq: f },
     basics: { groceries: { amount: "", freq: f }, utilities: { amount: "", freq: "monthly" }, phone: { amount: "", freq: "monthly" }, transport: { amount: "", freq: f } },
@@ -64,6 +91,11 @@ export function readAnswers(raw: unknown, fallback: Answers): Answers {
 
 /** Pasos visibles: "Tu familia" solo existe si las remesas están activas. */
 export const visibleSteps = (remesas: boolean): StepKey[] => STEP_KEYS.filter((k) => remesas || k !== "family");
+
+/** Una cuenta nueva de la tarjeta: en negativo (lo que debes). */
+export const signedBalance = (kind: AccountKindKey, amountText: string): Cents => (kind === "card" ? -cents(amountText) : cents(amountText));
+/** Tasa anual escrita en % ("18.5") → puntos básicos (1850). */
+export const rateBps = (text: string | undefined): number => Math.min(100_000, cents(text ?? ""));
 
 // ───────── Montos y fechas ─────────
 const MAX_CENTS = 99_999_999_999;
@@ -107,10 +139,17 @@ export type LineDraft = {
   lineId?: string;
 };
 /** `lineId`: la línea existente que ya apunta a esta deuda o meta (se reutiliza, no se crea otra). */
-export type DebtDraft = { name: string; kind: DebtKind; paymentCents: Cents; paymentFrequency: Freq; lineId?: string };
+export type DebtDraft = { name: string; kind: DebtKind; paymentCents: Cents; paymentFrequency: Freq; balanceCents?: Cents; rateBps?: number; lineId?: string };
+/** La cuenta de empresa nace fuera del patrimonio y del pronóstico (esa plata no es tuya). Tarjeta en negativo. */
+export type AccountDraft = { key: string; name: string; kind: AccountKindKey; balanceCents: Cents; inNetworth: boolean; inForecast: boolean };
+export type AssetDraft = { name: string; kind: AssetKindKey; valueCents: Cents; belonging: boolean };
 /** `month`: el mes que escribió ("2027-06" o vacío), para saber si la cambió aunque la fecha ya haya pasado. */
-export type GoalDraft = { name: string; targetCents: Cents; targetDate: ISODate | null; month: string; lineId?: string };
-export type Drafts = { lines: LineDraft[]; debts: DebtDraft[]; goals: GoalDraft[]; freelance: boolean; mainFrequency: Freq | null };
+export type GoalDraft = {
+  name: string; targetCents: Cents; targetDate: ISODate | null; month: string; lineId?: string;
+  /** Cuenta donde vive la plata de la meta (`key` de una cuenta nueva o id de una existente) y su modo; null = ninguna */
+  accountKey?: string; accountMode?: "own" | "shared";
+};
+export type Drafts = { accounts: AccountDraft[]; assets: AssetDraft[]; lines: LineDraft[]; debts: DebtDraft[]; goals: GoalDraft[]; freelance: boolean; mainFrequency: Freq | null };
 
 export type Labels = {
   income: string;
@@ -120,9 +159,15 @@ export type Labels = {
   debtTypes: Record<DebtType, string>;
   family: string;
   goal: string;
+  accountKinds?: Record<AccountKindKey, string>;
+  assetKinds?: Record<AssetKindKey, string>;
 };
 export type Ctx = { year: number; month: number; today: ISODate; remesas: boolean; labels: Labels };
 
+/** Saldo y tasa de una deuda nueva: solo van si la persona los escribió. */
+const money2 = (balance: string | undefined, rate: string | undefined): { balanceCents?: Cents; rateBps?: number } => ({
+  ...(cents(balance ?? "") > 0 ? { balanceCents: cents(balance ?? "") } : {}), ...(rateBps(rate) > 0 ? { rateBps: rateBps(rate) } : {}),
+});
 const ref = (lineId: string | undefined): { lineId?: string } => (lineId ? { lineId } : {});
 const PRESET_KIND: Record<DebtKey, DebtKind> = { card: "card", bnpl: "bnpl", car: "loan", personal: "personal" };
 const TYPE_KIND: Record<DebtType, DebtKind> = { mortgage: "loan", student: "loan", family: "personal", tax: "other", other: "other" };
@@ -146,12 +191,25 @@ export function goalDate(month: string, today: ISODate): ISODate | null {
  */
 export function buildDrafts(a: Answers, ctx: Ctx): Drafts {
   const { year, labels } = ctx;
-  const lines: LineDraft[] = [], debts: DebtDraft[] = [], goals: GoalDraft[] = [];
+  const lines: LineDraft[] = [], debts: DebtDraft[] = [], goals: GoalDraft[] = [], accounts: AccountDraft[] = [], assets: AssetDraft[] = [];
   const payDay = a.incomes.map((r) => (cents(r.amount) > 0 ? validDate(r.payDate) : null)).find(Boolean) ?? null;
   const expense = (group: Group, lineName: string, amountCents: Cents, f: Freq, extra: Partial<LineDraft> = {}) => {
     if (amountCents <= 0) return;
     lines.push({ group, name: lineName, kind: "expense", frequency: f, amountCents, firstPayDate: f === "monthly" ? null : anchorPayDate(payDay, f, year), ...extra });
   };
+
+  for (const r of a.accounts ?? []) {
+    const name = r.name.trim();
+    const balanceCents = signedBalance(r.kind, r.amount);
+    if (!name && balanceCents === 0) continue;
+    const business = r.kind === "business";
+    accounts.push({ key: r.key, name: name || labels.accountKinds?.[r.kind] || r.kind, kind: r.kind, balanceCents, inNetworth: !business, inForecast: !business });
+  }
+  for (const r of a.investments ?? []) {
+    const name = r.name.trim(), valueCents = cents(r.amount);
+    if (!name && valueCents <= 0) continue;
+    assets.push({ name: name || labels.assetKinds?.[r.kind] || r.kind, kind: r.kind, valueCents, belonging: r.belonging });
+  }
 
   let mainFrequency: Freq | null = null, freelance = false;
   for (const r of a.incomes) {
@@ -177,13 +235,13 @@ export function buildDrafts(a: Answers, ctx: Ctx): Drafts {
   for (const k of DEBT_KEYS) {
     if (!a.debts[k].on) continue;
     const paymentCents = cents(a.debts[k].amount);
-    debts.push({ name: labels.debts[k], kind: PRESET_KIND[k], paymentCents, paymentFrequency: "monthly", ...ref(a.debts[k].lineId) });
+    debts.push({ name: labels.debts[k], kind: PRESET_KIND[k], paymentCents, paymentFrequency: "monthly", ...money2(a.debts[k].balance, a.debts[k].rate), ...ref(a.debts[k].lineId) });
     expense("debts", labels.debts[k], paymentCents, "monthly", { debtRef: debts.length - 1, ...ref(a.debts[k].lineId) });
   }
   for (const x of a.extraDebts) {
     const paymentCents = cents(x.amount), debtName = x.name.trim();
-    if (!debtName && paymentCents <= 0) continue;
-    debts.push({ name: debtName || labels.debtTypes[x.type], kind: TYPE_KIND[x.type], paymentCents, paymentFrequency: "monthly", ...ref(x.lineId) });
+    if (!debtName && paymentCents <= 0 && cents(x.balance ?? "") <= 0) continue;
+    debts.push({ name: debtName || labels.debtTypes[x.type], kind: TYPE_KIND[x.type], paymentCents, paymentFrequency: "monthly", ...money2(x.balance, x.rate), ...ref(x.lineId) });
     expense("debts", debtName || labels.debtTypes[x.type], paymentCents, "monthly", { debtRef: debts.length - 1, ...ref(x.lineId) });
   }
 
@@ -193,13 +251,14 @@ export function buildDrafts(a: Answers, ctx: Ctx): Drafts {
     const targetCents = cents(g.amount), goalName = g.name.trim();
     if (!goalName && targetCents <= 0) continue;
     const targetDate = goalDate(g.date, ctx.today);
-    goals.push({ name: goalName || labels.goal, targetCents, targetDate, month: g.date, ...ref(g.lineId) });
+    const placed = g.place === "own" || g.place === "shared" ? g.place : null;
+    goals.push({ name: goalName || labels.goal, targetCents, targetDate, month: g.date, ...(placed && g.account ? { accountKey: g.account, accountMode: placed } : {}), ...ref(g.lineId) });
     const gp = goalPlan(targetCents, [], targetDate, ctx.today);
     if (gp.monthlyCents && gp.monthsLeft) {
       expense("goals", goalName || labels.goal, gp.monthlyCents, "monthly", { goalRef: goals.length - 1, fromMonth: ctx.month, toMonth: Math.min(12, ctx.month + gp.monthsLeft - 1), ...ref(g.lineId) });
     }
   }
-  return { lines, debts, goals, freelance, mainFrequency };
+  return { accounts, assets, lines, debts, goals, freelance, mainFrequency };
 }
 
 /** Los 12 montos de una línea, tal como los guardará `createLine` (motor + rango de meses). */
@@ -371,4 +430,51 @@ export const isEmptyPatch = (p: LinePatchDraft | null): boolean => !p || Object.
 /** ¿Cambió la meta? Solo entonces se recalcula su aporte (si no, abrir y guardar movería el aporte con el paso del tiempo). */
 export function goalChanged(g: GoalDraft, cur: GoalLite): boolean {
   return g.name.trim() !== cur.name || g.targetCents !== cur.targetCents || g.month !== (cur.targetDate?.slice(0, 7) ?? "");
+}
+
+// ───────── Parte 1: "Tu patrimonio hasta ahora" ─────────
+/** Lo que ya existe en la cuenta de la persona (se muestra y cuenta en el patrimonio, pero el asistente no lo toca). */
+export type ExistingWealth = {
+  accounts: { id: string; name: string; kind: AccountKind; balanceCents: Cents; inNetworth: boolean }[];
+  debts: { id: string; name: string; balanceCents: Cents }[];
+  assets: { id: string; name: string; valueCents: Cents; belonging: boolean; retirement: boolean }[];
+  goals: { id: string; name: string; targetCents: Cents; accountName: string | null; accountId?: string | null; accountMode?: string | null }[];
+  /** Ids de deudas / metas que el asistente ya muestra como respuestas ligadas a una línea del plan (no se listan dos veces) */
+  coveredDebts: string[]; coveredGoals: string[];
+};
+
+/** Patrimonio = lo que ya existe + lo nuevo de este asistente (misma función del motor que usa /patrimonio). */
+export function wealthSummary(existing: ExistingWealth, d: Drafts, today: ISODate): Patrimonio {
+  return patrimonio({
+    accounts: [
+      ...existing.accounts.map((x) => ({ id: x.id, kind: x.kind, balanceCents: x.balanceCents, balanceDate: today, inNetworth: x.inNetworth, inForecast: x.inNetworth })),
+      ...d.accounts.map((x) => ({ id: x.key, kind: x.kind, balanceCents: x.balanceCents, balanceDate: today, inNetworth: x.inNetworth, inForecast: x.inForecast })),
+    ],
+    investments: [
+      ...existing.assets.filter((x) => !x.belonging).map((x) => ({ valueCents: x.valueCents, retirement: x.retirement })),
+      ...d.assets.filter((x) => !x.belonging).map((x) => ({ valueCents: x.valueCents, retirement: x.kind === "retirement" })),
+    ],
+    assets: [...existing.assets.filter((x) => x.belonging), ...d.assets.filter((x) => x.belonging)].map((x) => ({ valueCents: "valueCents" in x ? x.valueCents : 0 })),
+    // Las deudas ligadas a una línea del plan ya existen: su saldo ya está en `existing.debts`.
+    debts: [...existing.debts, ...d.debts.filter((x) => !x.lineId).map((x) => ({ balanceCents: x.balanceCents ?? 0 }))],
+  });
+}
+
+/**
+ * Reglas de Metas para las metas NUEVAS del asistente (una cuenta propia es de una sola meta; una compartida no convive con una propia).
+ * `existing` son las metas activas que ya viven en las cuentas elegidas; cada meta nueva se acumula para chocar con las siguientes.
+ * Devuelve el primer choque (nombre de la meta que estorba y de qué lado) o null.
+ */
+export function newGoalsAccountConflict(
+  existing: { id: string; name: string; accountId: string | null; accountMode: string | null }[],
+  fresh: { name: string; accountKey?: string; accountMode?: "own" | "shared" }[],
+): { name: string; reason: "own" | "shared" } | null {
+  const rows = existing.map((g) => ({ ...g, completed: false }));
+  for (const [i, g] of fresh.entries()) {
+    if (!g.accountKey || !g.accountMode) continue;
+    const c = accountConflict(rows, g.accountKey, g.accountMode, null);
+    if (c) return c;
+    rows.push({ id: `new${i}`, name: g.name, accountId: g.accountKey, accountMode: g.accountMode, completed: false });
+  }
+  return null;
 }

@@ -40,6 +40,26 @@ export function Retos({ data, m, canEdit, focus = "" }: { data: RetosData; m: Re
         <Link href="/mas" className={`only-mobile-flex ${css.back}`}>{m.backShort}</Link>
       </header>
 
+      {data.community.length ? (
+        <section aria-labelledby="rt-comm" className={css.comm}>
+          <div className={css.commHead}><h2 id="rt-comm" className={css.commTitle}>{m.commTitle}</h2><span className={css.commLive}>{m.commLive}</span></div>
+          {data.community.map((c) => (
+            <div key={c.challengeId} className={css.commCard}>
+              <div className={css.commText}>
+                <strong className={css.commName}>{c.title}</strong>
+                <span className={css.commSub}>{c.dates}{c.by ? ` · ${c.by}` : ""}</span>
+                {c.people ? <span className={`${css.commSub} num`}>{c.people}</span> : null}
+              </div>
+              {c.joined ? <span className={css.commIn}>{m.commIn}</span> : canEdit ? (
+                <button type="button" className={css.commJoin} disabled={pending}
+                  onClick={() => go(async () => joinChallenge({ challengeId: c.challengeId }), () => setTab("act"))}>{m.commJoin}</button>
+              ) : null}
+            </div>
+          ))}
+          <span className={css.commNote}>{m.commPrivacy}</span>
+        </section>
+      ) : null}
+
       <div role="radiogroup" aria-label={m.tabsLabel} className={css.tabs}>
         {TABS.map((t) => (
           <button key={t} type="button" role="radio" aria-checked={tab === t} className={css.tab} onClick={() => setTab(t)}>{m.tabs[t]}</button>

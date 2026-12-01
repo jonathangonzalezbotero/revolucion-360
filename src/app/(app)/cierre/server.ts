@@ -78,3 +78,10 @@ export async function closeAssets(s: Session): Promise<{ assets: AssetRow[]; ops
 export const assetName = (a: Pick<AssetRow, "name" | "platform">) => [a.name, a.platform].filter(Boolean).join(" · ");
 /** Lo que vale hoy (cantidad × precio, o saldo + aportes posteriores), con la misma cuenta que Inversiones. */
 export const assetValue = (a: AssetRow, ops: OpRow[]) => computeHolding(toState(a, ops.filter((o) => o.asset_id === a.id))).valueCents;
+
+/** Deudas abiertas (saldo pendiente en positivo). Si no se pueden leer, cuentan 0 (vista previa); con `strict` lanza, para no guardar un patrimonio inflado. */
+export async function closeDebts(s: Session, strict = false): Promise<Cents> {
+  const res = await s.supabase.from("debts").select("balance_cents").is("closed_at", null);
+  if (res.error && strict) must(res);
+  return res.error ? 0 : (res.data ?? []).reduce((a, d) => a + Math.max(0, d.balance_cents), 0);
+}

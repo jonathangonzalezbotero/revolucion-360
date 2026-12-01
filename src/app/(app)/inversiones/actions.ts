@@ -24,10 +24,10 @@ async function loadAsset(s: Session, id: string): Promise<AssetRow | null> {
 
 export async function createAsset(input: unknown) {
   return run<string>({ revalidate: PATHS }, async (s) => {
-    const p = z.object({ name: Text(80).min(1), kind: z.enum(ASSET_KINDS), platform: Text(80).default("") }).safeParse(input);
+    const p = z.object({ name: Text(80).min(1), kind: z.enum(ASSET_KINDS), platform: Text(80).default(""), belonging: z.boolean().default(false) }).safeParse(input);
     if (!p.success) return fail(M[s.locale].errName);
     const row = must(await db(s).from("assets").insert({
-      user_id: s.userId, name: p.data.name, kind: p.data.kind, platform: p.data.platform || null, by_units: tracksUnits(p.data.kind),
+      user_id: s.userId, name: p.data.name, kind: p.data.kind, platform: p.data.platform || null, belonging: p.data.belonging, by_units: tracksUnits(p.data.kind),
     }).select("id").single()) as { id: string };
     await tryBadge(s, "sprout");
     await touchWeek(s);
@@ -43,7 +43,7 @@ export async function updateAsset(input: unknown) {
   return run({ revalidate: [...PATHS, "/plan"] }, async (s) => {
     const m = M[s.locale];
     const p = z.object({
-      id: Id, name: Text(80).min(1), kind: z.enum(ASSET_KINDS), platform: Text(80).default(""),
+      id: Id, name: Text(80).min(1), kind: z.enum(ASSET_KINDS), platform: Text(80).default(""), belonging: z.boolean().optional(),
       link: z.union([Id, z.literal(""), z.literal("new")]).default(""), monthly: z.string().max(40).default(""),
     }).safeParse(input);
     if (!p.success) return fail(m.errName);
@@ -72,7 +72,7 @@ export async function updateAsset(input: unknown) {
     } else lineId = null;
     const changed = lineId !== asset.plan_line_id;
     const rows = must(await db(s).from("assets").update({
-      name: p.data.name, kind: p.data.kind, platform: p.data.platform || null, plan_line_id: lineId,
+      name: p.data.name, kind: p.data.kind, platform: p.data.platform || null, ...(p.data.belonging === undefined ? {} : { belonging: p.data.belonging }), plan_line_id: lineId,
       // Se suma sola desde hoy: lo de antes ya lo registraste tú (nunca dos veces).
       ...(changed ? { recurring_from: lineId ? s.today : null } : {}),
     }).eq("id", asset.id).select("id")) as unknown[];

@@ -7,6 +7,7 @@ import { pickOneThing, readHabitPrefs, repasoWeek, upcomingPayments, wantsHabit,
 import { readPrefs } from "@/lib/email/lib";
 import { closureTarget } from "@/server/closure";
 import { loadAccounts, must } from "@/server/data";
+import { loadPatrimonio } from "@/server/patrimonio";
 import { requireUser } from "@/server/session";
 import { loadCatalog } from "../academia/server";
 import { loadHabit } from "./data";
@@ -25,8 +26,8 @@ export default async function RepasoPage() {
   const week = repasoWeek(s.today);
   const month = monthName(s.month, s.locale).toLowerCase();
 
-  const [habit, accounts, target, weekTxRes, reviewRes, goalsRes, weeksRes, catalog] = await Promise.all([
-    loadHabit(s), loadAccounts(s), closureTarget(s),
+  const [habit, accounts, target, patri, weekTxRes, reviewRes, goalsRes, weeksRes, catalog] = await Promise.all([
+    loadHabit(s), loadAccounts(s), closureTarget(s), loadPatrimonio(s),
     s.supabase.from("transactions").select("id", { count: "exact", head: true }).is("deleted_at", null).is("parent_id", null).gte("date", week.from).lte("date", week.to),
     s.supabase.from("transactions").select("id", { count: "exact", head: true }).eq("status", "review").is("deleted_at", null),
     s.supabase.from("goals").select("id, name, target_cents, target_date, goal_entries(amount_cents, date)").is("archived_at", null).order("created_at"),
@@ -121,6 +122,13 @@ export default async function RepasoPage() {
           <span className={`num big ${css.statNum}`}>{money(setAside)}</span>
           <strong style={{ fontSize: 14 }}>{m.goals}</strong>
           <span className="xs muted">{best ? fill(m.goalPct, { goal: best.name, pct: best.pct }) : m.goalsNone}</span>
+        </div>
+        <div className={css.stat}>
+          <span className={`num big ${css.statNum}`}>{money(patri.totalCents)}</span>
+          <strong style={{ fontSize: 14 }}>{m.netWorth}</strong>
+          {patri.changeCents !== null && patri.changeFrom ? (
+            <span className="xs muted">{fill(patri.changeCents > 0 ? m.netWorthUp : patri.changeCents < 0 ? m.netWorthDown : m.netWorthFlat, { amount: money(Math.abs(patri.changeCents)), month: monthName(patri.changeFrom.month, s.locale) })}</span>
+          ) : null}
         </div>
         {game ? (
           <div className={css.stat}>

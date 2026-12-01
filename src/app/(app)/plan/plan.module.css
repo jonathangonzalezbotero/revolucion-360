@@ -46,6 +46,7 @@
 .lineBtn > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .lineBtn svg { opacity: 0; flex: none; }
 .lineBtn:hover svg, .lineBtn:focus-visible svg { opacity: .6; }
+.passiveTag { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: var(--r-pill); background: var(--amarillo-suave); color: var(--tinta); border: 1px solid var(--linea); margin-left: 6px; }
 .newTag { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: var(--r-pill); background: var(--tinta); color: var(--blanco); margin-left: 6px; }
 
 .cell { font-size: 13px; width: 100%; text-align: right; border: 0; border-radius: 6px; padding: 7px 6px; background: transparent; color: inherit; display: block; }

@@ -10,14 +10,15 @@ import { crmEvent } from "@/server/crm";
 import { isMonthClosed } from "@/server/closure";
 import type { Session } from "@/server/session";
 import type { Json } from "@/lib/supabase/database.types";
-import { buildSnapshot, cardSigned, closureStreak, nextPeriod, parsePeriod, pendingWrites, periodOfDate, reminderDate, ymRef, type Period } from "./lib";
-import { assetName, assetValue, closeAssets, closeData } from "./server";
-import { pricePatch, untyped, type AssetRow } from "../inversiones/lib";
+import { buildSnapshot, cardSigned, closureStreak, livePatrimonio, networthRow, nextPeriod, parsePeriod, pendingWrites, periodOfDate, reminderDate, ymRef, type Period } from "./lib";
+import { assetName, assetValue, closeAssets, closeData, closeDebts } from "./server";
+import { untyped } from "../inversiones/lib";
+import { pricePatch, type AssetRow } from "../inversiones/lib";
 import { leftoverFor } from "../metas/server";
 import { countChallenge } from "../retos/server";
 import { M } from "./messages";
 
-const PATHS = ["/cierre", "/inicio", "/plan", "/movimientos", "/diagnostico"];
+const PATHS = ["/cierre", "/inicio", "/plan", "/movimientos", "/diagnostico", "/patrimonio", "/libertad"];
 const Id = z.string().uuid();
 const Year = z.number().int().min(2000).max(2100);
 const Month = z.number().int().min(1).max(12);
@@ -120,11 +121,15 @@ export async function saveNext(input: unknown): Promise<Result> {
 }
 
 /** leftoverCents: lo que sobró de verdad en el mes (para "¿a qué meta va?"); 0 si faltó o si el mes ya estaba cerrado. */
-export type CloseResult = { year: number; month: number; points: number; streak: number; reminder: string | null; already: boolean; leftoverCents: number };
+export type CloseResult = { year: number; month: number; points: number; streak: number; reminder: string | null; already: boolean; leftoverCents: number;
+  /** Patrimonio guardado del mes cerrado y su cambio frente al mes anterior guardado (null = primer cierre). */
+  networthCents: number | null; networthDeltaCents: number | null;
+  /** Cuántas personas cerraron este mes; null si no se pudo saber. */
+  community: number | null };
 
 /** Paso 4 y cierre: escribe los saldos de hoy, guarda el resumen del mes y suma los puntos (una sola vez por mes). */
 export async function closeMonth(input: unknown): Promise<Result<CloseResult>> {
-  return run<CloseResult>({ feature: "cierre", revalidate: [...PATHS, "/cuentas", "/proyeccion", "/inversiones"] }, async (s) => {
+  return run<CloseResult>({ feature: "cierre", revalidate: [...PATHS, "/cuentas", "/proyeccion", "/inversiones", "/patrimonio", "/libertad"] }, async (s) => {
     const m = M[s.locale];
     const p = z.object({ year: Year, month: Month, balances: z.array(z.object({ id: Id, amount: z.string().max(40) })).max(100), investments: z.array(z.object({ id: Id, amount: z.string().max(40) })).max(100).default([]) }).safeParse(input);
     if (!p.success) return fail(s.t.errors.generic);
@@ -134,10 +139,10 @@ export async function closeMonth(input: unknown): Promise<Result<CloseResult>> {
     const existing = must(await s.supabase.from("month_closures").select("year, month, reopened_at"));
     const row = existing.find((r) => r.year === period.year && r.month === period.month);
     const streakOf = (rows: typeof existing) => closureStreak(rows.map((r) => ({ year: r.year, month: r.month, reopened: !!r.reopened_at })), period);
-    if (row && !row.reopened_at) return ok({ ...period, points: 0, streak: streakOf(existing), reminder: reminderDate(period, s.today), already: true, leftoverCents: 0 });
+    if (row && !row.reopened_at) return ok({ ...period, points: 0, streak: streakOf(existing), reminder: reminderDate(period, s.today), already: true, leftoverCents: 0, networthCents: null, networthDeltaCents: null, community: null });
 
     // 1. Saldos de hoy (un campo vacío deja la cuenta como está)
-    const accounts = must(await s.supabase.from("accounts").select("id, name, kind, balance_cents").is("archived_at", null).order("sort").order("created_at"));
+    const accounts = must(await s.supabase.from("accounts").select("id, name, kind, balance_cents, in_networth").is("archived_at", null).order("sort").order("created_at"));
     const byId = new Map(accounts.map((a) => [a.id, a]));
     const updates: { id: string; cents: number }[] = [];
     for (const b of p.data.balances) {
@@ -181,6 +186,25 @@ export async function closeMonth(input: unknown): Promise<Result<CloseResult>> {
       { onConflict: "user_id,year,month" },
     ).select("year"));
 
+    // 2b. Patrimonio final del mes que se cierra (aunque el mes calendario ya sea otro). Si falla, el cierre sigue.
+    let networthCents: number | null = null, networthDeltaCents: number | null = null;
+    try {
+      const nw = livePatrimonio({
+        accounts: accounts.map((a) => ({ kind: a.kind, balanceCents: a.balance_cents, inNetworth: a.in_networth, typedCents: null })),
+        investmentsCents: assets.map((a) => assetValue(a, ops)), debtsCents: await closeDebts(s, true),
+      });
+      const hist = must(await s.supabase.from("networth_months").select("year, month, total_cents").order("year", { ascending: false }).order("month", { ascending: false }));
+      const prev = hist.find((r) => r.year < period.year || (r.year === period.year && r.month < period.month));
+      // Solo el mes pasado y el actual toman los saldos de hoy; un mes más viejo que ya tiene fila conserva la suya.
+      const prevYm = s.month === 1 ? (s.year - 1) * 12 + 12 : s.year * 12 + s.month - 1;
+      const stored = hist.find((r) => r.year === period.year && r.month === period.month);
+      const keepStored = !!stored && period.year * 12 + period.month < prevYm;
+      must(await s.supabase.from("networth_months").upsert({ ...networthRow(s.userId, period, nw), updated_at: new Date().toISOString() }, keepStored ? { onConflict: "user_id,year,month", ignoreDuplicates: true } : { onConflict: "user_id,year,month" }).select("year"));
+      const saved = keepStored && stored ? stored.total_cents : nw.totalCents;
+      networthCents = saved;
+      networthDeltaCents = prev ? saved - prev.total_cents : null;
+    } catch (e) { console.error("[cierre] patrimonio del mes", e instanceof Error ? e.message : "error"); }
+
     // 3. Logros (la base nunca da los puntos del mismo mes dos veces)
     const points = await award(s, "closure", ymRef(period));
     await touchWeek(s);
@@ -191,8 +215,15 @@ export async function closeMonth(input: unknown): Promise<Result<CloseResult>> {
     if (existing.length === 0) await track(s, "first_closure");
     if (existing.length === 0) await crmEvent({ userId: s.userId }, "first_closure", ""); // CRM: nunca lanza
 
+    // Comunidad: solo un conteo. Si la función no existe o falla, no se muestra nada.
+    let community: number | null = null;
+    try {
+      const r = await untyped(s.supabase).rpc("community_closed_count", { p_year: period.year, p_month: period.month });
+      if (!r.error && typeof r.data === "number") community = r.data;
+    } catch { community = null; }
+
     const after = [...existing.filter((r) => !(r.year === period.year && r.month === period.month)), { year: period.year, month: period.month, reopened_at: null }];
-    return ok({ ...period, points, streak: streakOf(after), reminder: reminderDate(period, s.today), already: false, leftoverCents: await leftoverFor(s, period, snapshot) }, { points });
+    return ok({ ...period, points, streak: streakOf(after), reminder: reminderDate(period, s.today), already: false, leftoverCents: await leftoverFor(s, period, snapshot), networthCents, networthDeltaCents, community }, { points });
   });
 }
 

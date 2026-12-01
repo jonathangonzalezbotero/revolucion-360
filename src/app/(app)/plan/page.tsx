@@ -41,9 +41,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const { overrides, ...rule } = await loadFixedInput(s, plan);
   const reasons = fixedReasons(rule);
   const auto: Record<string, FixedReason | null> = Object.fromEntries(plan.lines.filter((l) => l.kind === "expense").map((l) => [l.id, reasons.get(l.id) ?? null]));
+  const passiveIds = new Set(must(await s.supabase.from("plan_lines").select("id").eq("year", year).eq("passive", true).is("archived_at", null)).map((r) => r.id));
   const lines: LineLite[] = plan.lines.map((l) => ({
     id: l.id, name: l.name, kind: l.kind, categoryId: l.categoryId, year: l.year, frequency: l.frequency, amountCents: l.amountCents, firstPayDate: l.firstPayDate,
-    debtId: l.debtId ?? null, goalId: l.goalId ?? null, fixed: overrides?.get(l.id) ?? null,
+    debtId: l.debtId ?? null, goalId: l.goalId ?? null, fixed: overrides?.get(l.id) ?? null, passive: l.kind === "income" && passiveIds.has(l.id),
   }));
   // "Pagado" en la rejilla: movimientos unidos del año (ya los trae la regla de fijos) y marcas a mano.
   const linked = linkedByMonth(rule.linked, year);

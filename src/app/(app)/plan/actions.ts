@@ -8,7 +8,7 @@ import { loadCategories, must, type Category, type CategoryKind } from "@/server
 import { archiveLine, createLine, setCell, setLineFixed, setMark, updateLine, type LinePatch } from "@/server/plan-write";
 import { firstStep, touchWeek } from "@/server/rewards";
 import type { Session } from "@/server/session";
-import { lineShape, linkTarget, parseCell, sideOf, type LinkTarget, type SavedLine } from "./lib";
+import { lineShape, linkTarget, passiveFor, parseCell, sideOf, type LinkTarget, type SavedLine } from "./lib";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { inMonthOf } from "@/lib/engine/registro";
 import { insertManualTx, lineOfYear } from "../movimientos/server";
@@ -18,7 +18,7 @@ import { M } from "./messages";
 // /repaso también: "Disponible del mes" y el día a día salen del plan.
 const PLAN = ["/plan", "/inicio", "/repaso"];
 // "Unir a" cambia también Metas, Deudas e Inversiones.
-const LINKED = [...PLAN, "/metas", "/deudas", "/inversiones"];
+const LINKED = [...PLAN, "/metas", "/deudas", "/inversiones", "/libertad"];
 const MONTH = ["/plan", "/inicio", "/movimientos", "/cierre"];
 const Id = z.string().uuid();
 const Month = z.number().int().min(1).max(12);
@@ -35,9 +35,14 @@ async function readLine(s: Session, lineId: string): Promise<SavedLine | null> {
   for (const c of cells) { a[c.month - 1] = c.amount_cents; m[c.month - 1] = c.manual; }
   return {
     line: { id: l.id, name: l.name, kind: l.kind as "income" | "expense", categoryId: l.category_id, year: l.year, frequency: l.frequency as Frequency, amountCents: l.amount_cents, firstPayDate: l.first_pay_date,
-      debtId: l.debt_id, goalId: l.goal_id, fixed: (l as { fixed?: boolean | null }).fixed ?? null },
+      debtId: l.debt_id, goalId: l.goal_id, fixed: (l as { fixed?: boolean | null }).fixed ?? null, passive: l.passive === true },
     row: { a, m },
   };
+}
+/** `plan_lines.passive`: solo lo escribe esta pantalla (RLS por usuario). */
+async function setPassive(s: Session, lineId: string, passive: boolean): Promise<void> {
+  const { error } = await s.supabase.from("plan_lines").update({ passive }).eq("id", lineId);
+  if (error) throw new Error(`db: ${error.message}`);
 }
 async function ownsLine(s: Session, lineId: string): Promise<boolean> {
   const { data, error } = await s.supabase.from("plan_lines").select("id").eq("id", lineId).is("archived_at", null).maybeSingle();
@@ -113,7 +118,7 @@ export async function saveCell(input: { lineId: string; month: number; amount: s
 const NewLine = z.object({
   year: z.number().int(), categoryId: Id, name: z.string().trim().max(80),
   mode: z.enum(["once", "range", "all"]), from: Month, to: Month,
-  frequency: z.enum(["monthly", "fortnightly", "weekly"]), amount: z.string().max(30), firstPayDate: DateText, link: Link,
+  frequency: z.enum(["monthly", "fortnightly", "weekly"]), amount: z.string().max(30), firstPayDate: DateText, link: Link, passive: z.boolean().optional(),
 });
 export async function addLine(input: z.input<typeof NewLine>): Promise<Result<SavedLine>> {
   return run({ revalidate: LINKED }, async (s) => {
@@ -142,6 +147,7 @@ export async function addLine(input: z.input<typeof NewLine>): Promise<Result<Sa
       frequency: shape.frequency, amountCents, firstPayDate: shape.firstPayDate, months: shape.custom ? shape.months : undefined, goalId, debtId,
     });
     if (d.link && target === "asset" && !(await linkAsset(s, id, d.link, d.name))) return fail(m.errors.link);
+    if (passiveFor(sideOf(category.kind), d.passive)) await setPassive(s, id, true);
     const points = await firstStep(s, "plan");
     const saved = await readLine(s, id);
     if (!saved) return fail(s.t.errors.generic);
@@ -152,7 +158,7 @@ export async function addLine(input: z.input<typeof NewLine>): Promise<Result<Sa
 const EditLine = z.object({
   lineId: Id, name: z.string().trim().max(80), categoryId: Id,
   frequency: z.enum(["monthly", "fortnightly", "weekly", "yearly", "once", "custom"]), amount: z.string().max(30), firstPayDate: DateText,
-  overwriteManual: z.boolean(), fromMonth: Month, link: Link,
+  overwriteManual: z.boolean(), fromMonth: Month, link: Link, passive: z.boolean().optional(),
 });
 /**
  * Cambia la línea en UNA sola llamada: `updateLine` solo recalcula cuando cambia frecuencia, monto o fecha,
@@ -212,6 +218,8 @@ export async function editLine(input: z.input<typeof EditLine>): Promise<Result<
       if (d.firstPayDate !== cur.line.firstPayDate) patch.firstPayDate = d.firstPayDate;
     }
     const { keptManual } = await updateLine(s, d.lineId, patch, { overwriteManual: d.overwriteManual, fromMonth: d.fromMonth });
+    const passive = passiveFor(side, d.passive ?? cur.line.passive);
+    if (passive !== (cur.line.passive === true)) await setPassive(s, d.lineId, passive);
     const saved = await readLine(s, d.lineId);
     if (!saved) return fail(s.t.errors.generic);
     return ok({ ...saved, keptManual });
