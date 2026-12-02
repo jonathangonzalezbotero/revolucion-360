@@ -120,7 +120,9 @@ span.cell { min-height: 32px; }
 .check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; font-weight: 600; color: var(--tinta); min-height: 44px; }
 .check input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--tinta); flex: none; }
 .check small { display: block; font-weight: 400; color: var(--gris); font-size: 12px; }
-.sheet .chips, .sheet .presets { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+.sheet .chips, .sheet .presets { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.sheet .chips::-webkit-scrollbar, .sheet .presets::-webkit-scrollbar { display: none; }
+.sheet .chip, .sheet .preset { scroll-snap-align: start; }
 .sheet .chip { font-size: 12px; min-height: 44px; padding: 0 12px; }
 .sheet .chip i { width: 8px; height: 8px; border-radius: 3px; }
 .sheet .preset { min-height: 44px; background: transparent; }
@@ -152,7 +154,10 @@ span.cell { min-height: 32px; }
 .mRow label { flex: 1; font-size: 14px; min-width: 0; }
 .mRow.paidCell, .mRow.partialCell { margin: 0 -10px; padding: 0 10px; border-radius: var(--r-md); }
 .mName { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px 0; }
-.mName label { flex: none; }
+.mName label { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.mRow.mOpen { flex-wrap: wrap; padding-bottom: 8px; }
+.mRow.mOpen .mName { flex: 1 0 100%; padding-bottom: 0; }
+.mRow.mOpen .mName label { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
 .mSub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .mGroupEnd { display: inline-flex; align-items: center; gap: 6px; }
 .mGroup .addIn { width: 44px; height: 44px; margin: -8px -8px -8px 0; }
@@ -236,7 +241,7 @@ span.mInput { display: flex; align-items: center; justify-content: flex-end; }
 .abonoList { display: flex; flex-direction: column; gap: 6px; }
 .abonoList h3, .abonoForm h3 { font-size: 14px; }
 .abonoList ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.abonoList li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--linea-2); }
+.abonoList li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--linea-2); }
 .abonoX { min-height: 36px; padding: 0 8px; border: 1px solid var(--linea); border-radius: var(--r-md); background: var(--blanco); color: var(--gris-2); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; width: auto; min-width: 36px; }
 .abonoClose { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .abonoReopen { align-self: flex-start; }
@@ -245,7 +250,7 @@ span.mInput { display: flex; align-items: center; justify-content: flex-end; }
 
 @media (max-width: 899px) {
   .abonoX { min-width: 44px; min-height: 44px; }
-  .abonoGrid { grid-template-columns: 1fr; }
+  .abonoGrid { grid-template-columns: minmax(0, 1fr); }
   .abonoForm > .btn, .abonoClose > .btn { width: 100%; min-height: 46px; }
   button.plus { display: inline-flex !important; }
   .yearNav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; }
@@ -265,3 +270,11 @@ span.mInput { display: flex; align-items: center; justify-content: flex-end; }
   .mesGroupHead > span { font-weight: 600; }
   .navBtn { border: 0; }
 }
+
+/* Meses anteriores al inicio del plan: en gris, no suman a los totales. */
+.before { background: var(--papel-3); color: var(--gris); }
+.beforeTag { display: block; font-size: 9px; font-weight: 500; line-height: 1.15; white-space: normal; color: var(--gris); }
+.beforeMonth { opacity: 0.6; }
+.beforeNote { margin: 4px 0 8px; }
+.extraNote { margin: 0; padding: 10px 14px; border-radius: var(--r-md, 12px); background: var(--papel-3); }
+.tapReceived { color: var(--verde-fuerte); border-color: var(--verde-fuerte); }

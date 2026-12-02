@@ -2,14 +2,14 @@ import type { Messages } from "@/i18n";
 
 export const M = {
   es: {
-    title: "Movimientos", eyebrow: "{accounts} y lo que agregues a mano", eyebrowNone: "Lo que agregues a mano",
+    title: "Control de gastos", eyebrow: "Lo que entra y sale cada mes · {accounts} y lo que agregues a mano", eyebrowNone: "Lo que entra y sale cada mes",
     actions: {
       expense: "+ Gasto", csv: "Importar CSV", transfer: "Transferencia", more: "Más opciones", hide: "Ocultar",
       rules: "{n} reglas", ruleOne: "1 regla", recs: "{n} recurrentes", recOne: "1 recurrente",
       merchants: "Análisis por comercio", merchantsSub: "En qué comercios se te va la plata",
     },
-    soon: { title: "Movimientos llega pronto", text: "Estamos terminando esta sección. Mientras tanto, tu plan sigue en Inicio.", cta: "Ir a Inicio" },
-    months: { label: "Mes", allYear: "Todo {year}", any: "Todas las fechas", year: "Año" },
+    soon: { title: "Control de gastos llega pronto", text: "Estamos terminando esta sección. Mientras tanto, tu plan sigue en Inicio.", cta: "Ir a Inicio" },
+    months: { label: "Mes", prev: "Mes anterior", next: "Mes siguiente", wholeYear: "Todo el año", allYear: "Todo {year}", any: "Todas las fechas", year: "Año" },
     filters: {
       account: "Cuenta", allAccounts: "Todas", state: "Estado", allStates: "Todos", toReview: "Por revisar", inPlan: "Coinciden con tu plan", transfers: "Transferencias", manual: "Manuales",
       search: "Buscar", searchPh: "Descripción o comercio", category: "Categoría", allCats: "Todas las categorías", more: "Más filtros", moreN: "Más filtros ({n})",
@@ -17,6 +17,7 @@ export const M = {
     },
     list: {
       count: "{n} movimientos · toca uno para editarlo", countOne: "1 movimiento · toca uno para editarlo", countRO: "{n} movimientos", in: "Entra", out: "Sale",
+      notYet: "{month} todavía no llega", scheduled: "Pagos programados", noScheduled: "Aquí verás tus movimientos cuando lleguen.",
       emptyTitle: "Sin movimientos para este filtro", emptyText: "Importa un CSV o agrega uno a mano.", emptyTextNoCsv: "Agrega uno a mano con \"+ Gasto\".",
       editAria: "Editar {name}", more: "Ver {n} más", noCat: "Sin categoría", noAccount: "Sin cuenta", between: "Entre mis cuentas",
       st: { plan: "Coincide con tu plan", manual: "Manual", split: "Dividido", csv: "CSV", recurring: "Recurrente" },
@@ -83,14 +84,14 @@ export const M = {
     },
   },
   en: {
-    title: "Transactions", eyebrow: "{accounts} and what you add by hand", eyebrowNone: "What you add by hand",
+    title: "Spending tracker", eyebrow: "What comes in and goes out each month · {accounts} and what you add by hand", eyebrowNone: "What comes in and goes out each month",
     actions: {
       expense: "+ Expense", csv: "Import CSV", transfer: "Transfer", more: "More options", hide: "Hide",
       rules: "{n} rules", ruleOne: "1 rule", recs: "{n} recurring", recOne: "1 recurring",
       merchants: "Spending by merchant", merchantsSub: "Which merchants your money goes to",
     },
     soon: { title: "Transactions is coming soon", text: "We're finishing this section. Meanwhile, your plan is on Home.", cta: "Go to Home" },
-    months: { label: "Month", allYear: "All of {year}", any: "All dates", year: "Year" },
+    months: { label: "Month", prev: "Previous month", next: "Next month", wholeYear: "Whole year", allYear: "All of {year}", any: "All dates", year: "Year" },
     filters: {
       account: "Account", allAccounts: "All", state: "Status", allStates: "All", toReview: "To review", inPlan: "Match your plan", transfers: "Transfers", manual: "By hand",
       search: "Search", searchPh: "Description or merchant", category: "Category", allCats: "All categories", more: "More filters", moreN: "More filters ({n})",
@@ -98,6 +99,7 @@ export const M = {
     },
     list: {
       count: "{n} transactions · tap one to edit it", countOne: "1 transaction · tap it to edit", countRO: "{n} transactions", in: "In", out: "Out",
+      notYet: "{month} hasn't arrived yet", scheduled: "Scheduled payments", noScheduled: "You'll see your transactions here when they arrive.",
       emptyTitle: "No transactions for this filter", emptyText: "Import a CSV or add one by hand.", emptyTextNoCsv: "Add one by hand with \"+ Expense\".",
       editAria: "Edit {name}", more: "Show {n} more", noCat: "No category", noAccount: "No account", between: "Between my accounts",
       st: { plan: "Matches your plan", manual: "By hand", split: "Split", csv: "CSV", recurring: "Recurring" },

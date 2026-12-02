@@ -1,6 +1,5 @@
 "use client";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { fill } from "@/i18n";
@@ -36,8 +35,6 @@ export function Retos({ data, m, canEdit, focus = "" }: { data: RetosData; m: Re
           <span className={css.eyebrow}><span className="only-desktop">{m.eyebrow}</span><span className="only-mobile">{m.eyebrowShort}</span></span>
           <h1 className={css.title}>{m.title}</h1>
         </div>
-        {/* Retos ya no vive dentro de Metas: en escritorio está en el menú; en el celular se vuelve a "Más". */}
-        <Link href="/mas" className={`only-mobile-flex ${css.back}`}>{m.backShort}</Link>
       </header>
 
       {data.community.length ? (

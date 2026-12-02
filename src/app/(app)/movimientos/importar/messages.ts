@@ -2,7 +2,7 @@ import type { Messages } from "@/i18n";
 
 export const M = {
   es: {
-    title: "Importar CSV", untitled: "Movimiento sin descripción", eyebrow: "Movimientos · traer el archivo de tu banco", back: "‹ Volver a Movimientos",
+    title: "Importar CSV", untitled: "Movimiento sin descripción", eyebrow: "Control de gastos · traer el archivo de tu banco",
     stepsAria: "Pasos", steps: ["Sube el archivo", "Columnas", "Revisa", "Reglas", "Listo"],
     footer: "El archivo se procesa y se borra. Solo guardamos los movimientos que tú confirmas.",
     upload: {
@@ -75,7 +75,7 @@ export const M = {
       off: "La importación de CSV no está disponible por ahora.", newerBalance: "Tu saldo escrito es más reciente que el archivo: lo dejamos como está.",
     },
     gate: {
-      offTitle: "La importación de CSV no está disponible", offText: "Por ahora registra tus movimientos a mano desde Movimientos.", offCta: "Ir a Movimientos",
+      offTitle: "La importación de CSV no está disponible", offText: "Por ahora registra tus movimientos a mano desde Control de gastos.", offCta: "Ir a Control de gastos",
       roText: "Para importar movimientos, reactiva tu suscripción. Tus datos siguen aquí.", roCta: "Ver mi suscripción",
       noAccTitle: "Primero crea una cuenta", noAccText: "Los movimientos del archivo van a una de tus cuentas. Crea la cuenta de tu banco y vuelve.", noAccCta: "Crear una cuenta",
       proTitle: "Trae el archivo de tu banco y listo", proText: "Sube el CSV de tu banco y la app registra todos los movimientos del mes por ti.",
@@ -83,7 +83,7 @@ export const M = {
     },
   },
   en: {
-    title: "Import CSV", untitled: "Transaction with no description", eyebrow: "Transactions · bring in your bank's file", back: "‹ Back to Transactions",
+    title: "Import CSV", untitled: "Transaction with no description", eyebrow: "Transactions · bring in your bank's file",
     stepsAria: "Steps", steps: ["Upload the file", "Columns", "Review", "Rules", "Done"],
     footer: "The file is processed and discarded. We only keep the transactions you confirm.",
     upload: {

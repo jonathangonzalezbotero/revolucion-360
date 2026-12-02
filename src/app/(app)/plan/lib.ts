@@ -79,18 +79,69 @@ export type GridGroup = { category: Category; rows: GridRow[]; totals: Cents[]; 
 const ZERO = (): Cents[] => Array<Cents>(12).fill(0);
 const add = (xs: Cents[]): Cents => xs.reduce((a, b) => a + b, 0);
 
-export function buildGroups(categories: Category[], lines: LineLite[], state: CellState): GridGroup[] {
+/** Suma solo los meses que cuentan (`counted[i]`); sin `counted`, los 12. */
+const sumCounted = (xs: Cents[], counted?: boolean[]): Cents => (counted ? xs.reduce((a, v, i) => (counted[i] ? a + v : a), 0) : add(xs));
+
+/** `counted`: qué meses suman al total de la fila y del grupo (los meses "Antes de empezar" no suman). Las celdas se muestran igual. */
+export function buildGroups(categories: Category[], lines: LineLite[], state: CellState, counted?: boolean[]): GridGroup[] {
   return categories.map((category) => {
     const rows = lines.filter((l) => l.categoryId === category.id).map((line): GridRow => {
       const r = state[line.id] ?? { a: ZERO(), m: Array<boolean>(12).fill(false) };
-      return { line, amounts: r.a, manual: r.m, total: add(r.a) };
+      return { line, amounts: r.a, manual: r.m, total: sumCounted(r.a, counted) };
     });
     const totals = ZERO();
     for (const r of rows) r.amounts.forEach((v, i) => { totals[i] += v; });
-    return { category, rows, totals, total: add(totals) };
+    return { category, rows, totals, total: sumCounted(totals, counted) };
   });
 }
-export const negativeMonths = (months: { net: Cents }[]): number => months.filter((x) => x.net < 0).length;
+export const negativeMonths = (months: { net: Cents; counted?: boolean }[]): number => months.filter((x) => x.counted !== false && x.net < 0).length;
+
+// ───────── Meses antes de empezar ─────────
+/**
+ * Mes (1–12) en que la persona empezó su plan: el mes de `plan_years.created_at` en SU zona horaria, si el año del plan es ese año;
+ * si no (otro año, sin dato o fecha rota), enero. Una zona horaria inválida cae en UTC.
+ */
+export function planStartMonth(createdAtIso: string | null | undefined, year: number, tz: string): number {
+  if (!createdAtIso) return 1;
+  const d = new Date(createdAtIso);
+  if (Number.isNaN(d.getTime())) return 1;
+  const parts = (zone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "numeric" }).formatToParts(d);
+  let ps: Intl.DateTimeFormatPart[];
+  try { ps = parts(tz || "UTC"); } catch { ps = parts("UTC"); }
+  const num = (t: string) => Number(ps.find((p) => p.type === t)?.value);
+  return num("year") === year ? Math.min(12, Math.max(1, num("month"))) : 1;
+}
+
+export type FlowTotals = { income: Cents; expense: Cents; net: Cents };
+export type FlowMonth = FlowTotals & { counted: boolean };
+/**
+ * Flujo de caja del año desde el mes de inicio. Un mes cuenta si es el de inicio o posterior, o si tiene al menos una celda
+ * escrita a mano (`manual`). Los demás se calculan igual (para mostrarlos en gris) pero NO suman a `total`.
+ * `startMonth` = 1 → el año completo. /flujo usa esta misma función.
+ */
+export function flowFrom(lines: Pick<PlanLine, "id" | "kind">[], cells: PlanCell[], startMonth: number): { months: FlowMonth[]; total: FlowTotals; counted: boolean[]; startMonth: number } {
+  const ids = new Set(lines.map((l) => l.id));
+  const manualMonths = new Set(cells.filter((c) => c.manual && ids.has(c.lineId)).map((c) => c.month));
+  const map = cellMap(cells);
+  const months: FlowMonth[] = Array.from({ length: 12 }, (_, i) => {
+    let income = 0, expense = 0;
+    for (const l of lines) {
+      const v = cellOf(map, l.id, i + 1);
+      if (l.kind === "income") income += v; else expense += v;
+    }
+    return { income, expense, net: income - expense, counted: i + 1 >= startMonth || manualMonths.has(i + 1) };
+  });
+  const total = months.reduce<FlowTotals>((a, x) => (x.counted ? { income: a.income + x.income, expense: a.expense + x.expense, net: a.net + x.net } : a), { income: 0, expense: 0, net: 0 });
+  return { months, total, counted: months.map((x) => x.counted), startMonth };
+}
+/** ¿El mes se muestra "Antes de empezar"? Es anterior al inicio y no tiene nada escrito a mano. */
+export const isBeforeStart = (month: number, startMonth: number, counted: boolean[]): boolean => month < startMonth && !counted[month - 1];
+
+/**
+ * ¿Se puede marcar a mano una celda? Gastos ("Pagado") e ingresos ("Recibido") por igual: hay algo planeado, nadie lo cubrió con un
+ * movimiento y la persona puede editar. Es el mismo mecanismo (`plan_marks`) para los dos lados.
+ */
+export const canMarkCell = (_kind: "income" | "expense", canEdit: boolean, plannedCents: Cents, status: LineStatus): boolean => canEdit && canToggle(plannedCents, status);
 
 /** `passive` solo se guarda en líneas de ingreso: en un gasto siempre es false, pidan lo que pidan. */
 export const passiveFor = (side: "income" | "expense", wanted: boolean | undefined): boolean => side === "income" && wanted === true;
@@ -236,3 +287,8 @@ export function currentLink(line: Pick<LineLite, "id" | "debtId" | "goalId">, ta
 }
 /** Ingreso o gasto según la categoría: solo las categorías de ingreso son ingreso. */
 export const sideOf = (kind: CategoryKind): "income" | "expense" => (kind === "income" ? "income" : "expense");
+
+/** ¿Un toque en `hitZone` (data-azone del elemento tocado, o null si cayó fuera de toda fila) debe cerrar la fila activa `active`? */
+export function shouldCloseActive(active: string | null, hitZone: string | null): boolean {
+  return active !== null && hitZone !== active;
+}

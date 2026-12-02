@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ToastProvider } from "@/components/ui/client";
 import { requireAdmin } from "@/server/session";
 import { ROLE_SECTIONS } from "./actividad/roles";
-import { AdminNav, SectionGate } from "./_shared/AdminNav";
+import { AdminNav, AdminTopBar, SectionGate } from "./_shared/AdminNav";
 import css from "./_shared/admin.module.css";
 import { A } from "./_shared/messages";
 
@@ -17,7 +17,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <ToastProvider ptsLabel={s.t.nav.pts}>
       <div className={css.shell}>
         <AdminNav t={t.nav} allowed={allowed} />
-        <div className={css.main}><SectionGate t={t.nav} allowed={allowed}>{children}</SectionGate></div>
+        <div className={css.main}>
+          <AdminTopBar t={t.nav} allowed={allowed} />
+          <SectionGate t={t.nav} allowed={allowed}>{children}</SectionGate>
+        </div>
       </div>
     </ToastProvider>
   );

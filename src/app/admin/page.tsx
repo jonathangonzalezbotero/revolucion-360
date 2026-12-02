@@ -79,9 +79,9 @@ export default async function AdminResumen({ searchParams }: { searchParams: Pro
       <div className={css.stats}>
         {stats.map((x) => (
           <div key={x.k} className={css.stat}>
-            <span style={{ fontSize: 13, color: "var(--gris)" }}>{x.k}</span>
-            <span className="num big" style={{ fontSize: 26, fontWeight: 600 }}>{x.v}</span>
-            <span style={{ fontSize: 12, color: "var(--gris)" }}>{x.sub}</span>
+            <span className={css.statK}>{x.k}</span>
+            <span className={`num big ${css.statV}`}>{x.v}</span>
+            <span className={css.statSub}>{x.sub}</span>
           </div>
         ))}
       </div>

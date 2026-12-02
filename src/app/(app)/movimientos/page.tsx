@@ -3,14 +3,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { fill } from "@/i18n";
 import { Empty, PageHeader } from "@/components/ui/basics";
-import { monthName, monthShort, parts } from "@/lib/engine";
+import { monthName, parts } from "@/lib/engine";
 import { counts, loadAccounts, loadCategories, loadPlan, loadTx, monthRange, must } from "@/server/data";
 import { inheritTags, watchTotals } from "@/lib/engine/registro";
 import { MAX_WATCHED } from "../analisis/lib";
 import { Watches, type WatchItem } from "./Watches";
 import { requireUser } from "@/server/session";
 import { Detail, type Period } from "./Detail";
-import { buildRows, goalTakesTxs, movHref, STATES, type Filter, type Query, type RecFrequency, type StateFilter } from "./lib";
+import { buildRows, canGoNext, goalTakesTxs, isFutureMonth, monthTitle, movHref, scheduledInMonth, shiftMonth, STATES, type Filter, type Query, type RecFrequency, type StateFilter } from "./lib";
 import { M } from "./messages";
 import css from "./mov.module.css";
 import { Recurring, type RecItem } from "./Recurring";
@@ -21,7 +21,7 @@ import { fetchAll } from "@/server/data";
 import { raw, syncGoalLinks } from "../metas/server";
 import type { Ctx, LineOpt } from "./types";
 
-export const metadata: Metadata = { title: "Movimientos" };
+export const metadata: Metadata = { title: "Control de gastos" };
 
 type SP = Promise<{ [key: string]: string | string[] | undefined }>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -65,13 +65,17 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
   const eyebrow = accounts.length ? fill(m.eyebrow, { accounts: accounts.slice(0, 3).map((a) => a.name).join(", ") }) : m.eyebrowNone;
   const linesOf = async (y: number): Promise<LineOpt[]> => (await loadPlan(s, y)).lines.map((l) => ({ id: l.id, name: l.name, categoryId: l.categoryId, kind: l.kind }));
 
+  const shown = kind === "month" ? { year, month: month! } : { year: year === s.year || kind === "any" ? s.year : year, month: year === s.year || kind === "any" ? s.month : 12 };
+  const prev = shiftMonth(shown.year, shown.month, -1), next = shiftMonth(shown.year, shown.month, 1);
+  const hrefOf = (t: { year: number; month: number }) => movHref({ ...query, anio: t.year === s.year ? "" : String(t.year), mes: String(t.month) });
+  const hasNext = canGoNext(shown.year, shown.month, s.year);
   const months = (
     <div className="only-mobile">
-      <div role="group" aria-label={m.months.label} className={css.months}>
-        <Link href={movHref({ ...query, mes: "all" })} className={css.month} aria-current={kind === "year" ? "true" : undefined}>{fill(m.months.allYear, { year })}</Link>
-        {Array.from({ length: 12 }, (_, i) => (
-          <Link key={i} href={movHref({ ...query, mes: String(i + 1) })} className={css.month} aria-current={month === i + 1 ? "true" : undefined}>{monthShort(i + 1, s.locale)}</Link>
-        ))}
+      <div role="group" aria-label={m.months.label} className={css.monthNav}>
+        <Link href={hrefOf(prev)} className={css.arrow} aria-label={m.months.prev}>‹</Link>
+        <span className={css.monthTitle} aria-live="polite">{kind === "month" ? monthTitle(shown.year, shown.month, s.locale) : kind === "year" ? String(year) : m.months.any}</span>
+        {hasNext ? <Link href={hrefOf(next)} className={css.arrow} aria-label={m.months.next}>›</Link> : <span className={css.arrow} aria-disabled="true" data-off="true">›</span>}
+        <Link href={movHref({ ...query, mes: "all" })} className={css.allYear} aria-current={kind === "year" ? "true" : undefined}>{m.months.wholeYear}</Link>
       </div>
     </div>
   );
@@ -149,9 +153,12 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
     return { id: w.id, name: w.name, pattern: w.pattern, tag: watch.tag, monthCents: st.monthCents, yearCents: st.yearCents, yearCount: st.yearCount };
   });
 
+  const future = kind === "month" && isFutureMonth(year, month!, s.year, s.month)
+    ? { month: monthName(month!, s.locale), items: scheduledInMonth(items, year, month!) } : null;
+
   return (
     <main className="page">
-      <Detail header={{ title: m.title, eyebrow }} months={months} rows={rows} categories={cats} accounts={accs} linesByYear={linesByYear} period={period} years={years}
+      <Detail future={future} header={{ title: m.title, eyebrow }} months={months} rows={rows} categories={cats} accounts={accs} linesByYear={linesByYear} period={period} years={years}
         initial={initial} lineName={lineName} query={query} flags={{ csv, recurring: true }} ctx={ctx} goals={goals} goalChoice={goalChoice}
         tools={{
           rules: <Rules items={rules} ctx={ctx} />, ruleCount: rules.length,

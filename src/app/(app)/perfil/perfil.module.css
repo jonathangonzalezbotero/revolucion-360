@@ -60,14 +60,16 @@ select.input { padding: 0 10px; }
 .levelRow { display: flex; justify-content: space-between; font-size: 14px; padding: 10px 12px; border-radius: var(--r-md); }
 
 @media (max-width: 899px) {
-  .tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; margin: 0 -16px; padding-left: 16px; padding-right: 28px; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { scroll-snap-align: start; }
   .tab { min-height: 44px; }
   .section { padding: 18px; }
-  .grid2 { grid-template-columns: 1fr; }
-  .logrosGrid { grid-template-columns: 1fr; }
+  .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .logrosGrid { grid-template-columns: minmax(0, 1fr); }
   .logrosGrid :global(.card) { padding: 18px; }
   .badges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .codes { grid-template-columns: 1fr 1fr; }
+  .codes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .textBtn { min-height: 44px; }
 }
 
@@ -79,5 +81,5 @@ select.input { padding: 0 10px; }
 .mode input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--tinta); flex: none; }
 .mode > span { display: flex; flex-direction: column; gap: 4px; }
 @media (max-width: 899px) {
-  .modes { grid-template-columns: 1fr; }
+  .modes { grid-template-columns: minmax(0, 1fr); }
 }

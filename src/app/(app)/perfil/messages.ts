@@ -9,8 +9,8 @@ export const M = {
     mode: {
       title: "Cómo llevas tu plata", text: "Elige la manera que te acomode. Puedes cambiarla cuando quieras y no se pierde nada.",
       mensual: { t: "Mensual", d: "Marcas tus pagos fijos y el cierre supone que el gasto del día a día salió como lo planeaste, salvo lo que registres." },
-      diario: { t: "Día a día", d: "Registras cada gasto en Movimientos (a mano o con CSV) y el cierre compara con lo que de verdad registraste." },
-      note: "Movimientos sigue en tu menú en los dos modos.", saved: "Listo, ahora llevas tu plata {mode}.", savedMensual: "mes a mes", savedDiario: "día a día",
+      diario: { t: "Día a día", d: "Registras cada gasto en Control de gastos (a mano o con CSV) y el cierre compara con lo que de verdad registraste." },
+      note: "Control de gastos sigue en tu menú en los dos modos.", saved: "Listo, ahora llevas tu plata {mode}.", savedMensual: "mes a mes", savedDiario: "día a día",
     },
     // Logros
     level: { label: "Tu nivel", of: "DE {n}", aria: "Nivel {n} de {total}, {pct}% hacia el nivel {next}", ariaMax: "Nivel {n} de {total}, el más alto", points: "puntos", toNextA: "Te faltan", toNextB: "para", max: "Llegaste al nivel más alto." },

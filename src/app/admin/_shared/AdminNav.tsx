@@ -2,104 +2,107 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Empty } from "@/components/ui/basics";
+import { Icon } from "@/components/ui/Icon";
 import { sectionOf, type AdminSection } from "../actividad/roles";
 import css from "./admin.module.css";
 import type { AdminText } from "./messages";
+import { bottomTabs, currentLabel, isActive, tabActive, topLinks, visibleGroups, type NavItem } from "./nav-lib";
+
+const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Enlaces del panel en grupos plegables, en el orden del mockup (`Admin*.dc.html`). `section` decide quién lo ve (cada
- * subrol solo ve las suyas: `allowed`); `label` es la clave del texto. Un grupo sin enlaces visibles no se pinta.
- * - Grupos no está en el mockup, pero es la única entrada a /admin/grupos (Soporte lo usa): va con Usuarios y accesos.
- * - Retos y Conexiones web aún no tienen sección propia en `roles.ts`: Retos usa "menu" y Conexiones "crm" (las dos solo
- *   del Dueño) hasta que existan `retos` / `conexiones` ahí.
+ * Menú del panel, con el mismo sistema que la app: lateral agrupado en escritorio; barra fija arriba (título de la sección,
+ * Resumen, Actividad y Volver a la app) y, en móvil, barra inferior con las categorías. Una categoría con varios ítems abre
+ * una hoja desde abajo; con uno solo, va directo. Cada subrol solo ve lo suyo (`allowed`).
  */
-export const ADMIN_HOME = { section: "resumen", label: "resumen", href: "/admin" } as const;
-export const ADMIN_GROUPS = [
-  { id: "pagos", label: "gUsuarios", links: [
-    { section: "usuarios", label: "usuarios", href: "/admin/usuarios" },
-    { section: "grupos", label: "grupos", href: "/admin/grupos" },
-    { section: "planes", label: "planes", href: "/admin/planes" },
-    { section: "soporte", label: "soporte", href: "/admin/soporte" },
-  ] },
-  { id: "app", label: "gApp", links: [
-    { section: "menu", label: "menu", href: "/admin/menu" },
-    { section: "academia", label: "academia", href: "/admin/academia" },
-    { section: "retos", label: "retos", href: "/admin/retos" },
-    { section: "paises", label: "paises", href: "/admin/paises" },
-  ] },
-  { id: "crm", label: "gCrm", links: [
-    { section: "crm", label: "contactos", href: "/admin/crm" },
-    { section: "crm", label: "campanas", href: "/admin/campanas" },
-    { section: "crm", label: "automatizaciones", href: "/admin/automatizaciones" },
-    { section: "crm", label: "conexiones", href: "/admin/conexiones" },
-  ] },
-  { id: "control", label: "gControl", links: [
-    { section: "actividad", label: "actividad", href: "/admin/actividad" },
-  ] },
-] as const satisfies readonly { id: string; label: keyof AdminText["nav"]; links: readonly { section: AdminSection; label: keyof AdminText["nav"]; href: string }[] }[];
-
-/** Todos los enlaces en orden (Resumen primero), como antes de los grupos. */
-export const ADMIN_LINKS: readonly { section: AdminSection; label: keyof AdminText["nav"]; href: string }[] = [ADMIN_HOME, ...ADMIN_GROUPS.flatMap((g): readonly { section: AdminSection; label: keyof AdminText["nav"]; href: string }[] => g.links)];
-
-// ───────── Grupos cerrados: se recuerdan en este navegador (localStorage); sin él, todo abierto ─────────
-const STORE_KEY = "r360.admin.nav.closed";
-const listeners = new Set<() => void>();
-let memory: string | null = null;
-function readClosed(): string {
-  try { return window.localStorage.getItem(STORE_KEY) ?? ""; } catch { return ""; }
-}
-function writeClosed(ids: string[]) {
-  try { window.localStorage.setItem(STORE_KEY, ids.join(",")); } catch { /* sin almacenamiento: solo dura esta vista */ }
-  memory = ids.join(",");
-  listeners.forEach((l) => l());
-}
-function subscribe(l: () => void) {
-  listeners.add(l);
-  const onStorage = (e: StorageEvent) => { if (e.key === STORE_KEY) { memory = null; l(); } };
-  window.addEventListener("storage", onStorage);
-  return () => { listeners.delete(l); window.removeEventListener("storage", onStorage); };
-}
-/** Devuelve el texto tal cual (no un arreglo nuevo) para que React compare sin bucles. */
-const getSnapshot = () => (memory ??= readClosed());
-const getServerSnapshot = () => "";
-
 export function AdminNav({ t, allowed }: { t: AdminText["nav"]; allowed: readonly AdminSection[] }) {
   const path = usePathname() ?? "/admin";
-  const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const closed = raw ? raw.split(",") : [];
-  const active = (href: string) => (href === "/admin" ? path === "/admin" : path === href || path.startsWith(`${href}/`));
-  const toggle = (id: string, open: boolean) => {
-    const isClosed = closed.includes(id);
-    if (open === !isClosed) return; // el evento también llega cuando React pone `open`: solo guardamos cambios reales
-    writeClosed(open ? closed.filter((c) => c !== id) : [...closed, id]);
+  const groups = visibleGroups(allowed);
+  const tabs = bottomTabs(allowed);
+  // La hoja está abierta solo para la ruta en la que se abrió: al navegar se cierra sola.
+  const [openFor, setOpenFor] = useState<{ path: string; tab: string } | null>(null);
+  const openTab = openFor && openFor.path === path ? tabs.find((x) => x.id === openFor.tab) ?? null : null;
+  const close = () => setOpenFor(null);
+  const trigger = useRef<HTMLElement | null>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openTab) return;
+    const opener = trigger.current;
+    sheet.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setOpenFor(null); return; }
+      if (e.key !== "Tab" || !sheet.current) return;
+      const els = Array.from(sheet.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null);
+      if (els.length === 0) return;
+      const first = els[0], last = els[els.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      else if (!sheet.current.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); opener?.focus(); };
+  }, [openTab]);
+
+  const item = (i: NavItem, cls: string) => {
+    const on = isActive(path, i.href);
+    return (
+      <Link key={i.href} href={i.href} className={cls} aria-current={on ? "page" : undefined}>
+        {on && cls === css.link ? <span aria-hidden="true" className={css.mark} /> : null}
+        <Icon name={i.icon} color={on ? "var(--tinta)" : "var(--gris-3)"} />{t[i.label]}
+      </Link>
+    );
   };
-  const link = (l: { label: keyof AdminText["nav"]; href: string }) => (
-    <Link key={l.href} href={l.href} className={css.link} aria-current={active(l.href) ? "page" : undefined}>{t[l.label]}</Link>
-  );
+
   return (
-    <nav aria-label={t.label} className={css.nav}>
-      <div className={css.brand}>
-        <Image src="/brand/sello.png" alt="" width={38} height={38} style={{ width: 38, height: 38 }} />
-        <span style={{ display: "flex", flexDirection: "column" }}><strong>{t.brand}</strong><span className={css.brandSub}>{t.admin}</span></span>
-      </div>
-      <Link href="/inicio" className={css.back}>{t.back}</Link>
-      <div className={css.links}>
-        {allowed.includes(ADMIN_HOME.section) ? link(ADMIN_HOME) : null}
-        {ADMIN_GROUPS.map((g) => {
-          const links = g.links.filter((l) => allowed.includes(l.section));
-          if (links.length === 0) return null;
-          return (
-            <details key={g.id} className={css.group} open={!closed.includes(g.id)} onToggle={(e) => toggle(g.id, e.currentTarget.open)}>
-              <summary className={css.groupTitle}>{t[g.label]}<span aria-hidden="true" className={css.chev}>▾</span></summary>
-              <div className={css.groupLinks}>{links.map(link)}</div>
-            </details>
+    <>
+      <nav aria-label={t.label} className={css.nav}>
+        <div className={css.brand}>
+          <Image src="/brand/sello.png" alt="" width={38} height={38} style={{ width: 38, height: 38 }} />
+          <span className={css.brandText}><strong>{t.brand}</strong><span className={css.brandSub}>{t.admin}</span></span>
+        </div>
+        <div className={css.links}>
+          {groups.map((g) => (
+            <div key={g.id} className={css.group}>
+              {g.label ? <span className={css.groupTitle}>{t[g.label]}</span> : null}
+              {g.items.map((i) => item(i, css.link))}
+            </div>
+          ))}
+        </div>
+        <div className={css.foot}><p className={css.note}>{t.privacy}</p></div>
+      </nav>
+
+      <nav aria-label={t.menuTitle} className={css.tabbar}>
+        {tabs.map((x) => {
+          const on = tabActive(x, path);
+          const inner = (
+            <>
+              {on ? <span aria-hidden="true" className={css.tabMark} /> : null}
+              <Icon name={x.icon} size={22} stroke={on ? 1.9 : 1.6} />{t[x.label]}
+            </>
+          );
+          return x.href ? (
+            <Link key={x.id} href={x.href} className={css.tab} aria-current={on ? "page" : undefined}>{inner}</Link>
+          ) : (
+            <button key={x.id} type="button" className={css.tab} aria-current={on ? "page" : undefined} aria-haspopup="dialog" aria-expanded={openTab?.id === x.id}
+              onClick={(e) => { trigger.current = e.currentTarget; setOpenFor({ path, tab: x.id }); }}>{inner}</button>
           );
         })}
-      </div>
-      <p className={css.note}>{t.privacy}</p>
-    </nav>
+      </nav>
+      {openTab ? (
+        <div className={css.overlay} onClick={close}>
+          <div ref={sheet} role="dialog" aria-modal="true" aria-label={t[openTab.label]} className={css.sheet} onClick={(e) => e.stopPropagation()}>
+            <div className={css.sheetHead}>
+              <strong>{t[openTab.label]}</strong>
+              <button type="button" className={css.burger} aria-label={t.menuClose} onClick={close}><Icon name="x" size={20} stroke={2} /></button>
+            </div>
+            <div className={css.links}>{openTab.items.map((i) => item(i, css.sheetLink))}</div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -117,4 +120,20 @@ export function SectionGate({ t, allowed, children }: { t: AdminText["nav"]; all
     );
   }
   return <>{children}</>;
+}
+
+/** Barra superior fija (móvil y escritorio): título de la sección y, a la derecha, lo que no cabe en las categorías. */
+export function AdminTopBar({ t, allowed }: { t: AdminText["nav"]; allowed: readonly AdminSection[] }) {
+  const path = usePathname() ?? "/admin";
+  return (
+    <header className={css.topbar}>
+      <p className={css.ttitle}>{t[currentLabel(path)]}</p>
+      <nav aria-label={t.label} className={css.tright}>
+        {topLinks(allowed).map((i) => (
+          <Link key={i.href} href={i.href} className={css.tlink} aria-current={isActive(path, i.href) ? "page" : undefined}>{t[i.label]}</Link>
+        ))}
+        <Link href="/inicio" className={`${css.tlink} ${css.tback}`}><Icon name="back" size={16} />{t.back}</Link>
+      </nav>
+    </header>
+  );
 }

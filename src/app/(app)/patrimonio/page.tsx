@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Empty, Money, PageHeader } from "@/components/ui/basics";
-import { Icon, type IconName } from "@/components/ui/Icon";
+import { type IconName } from "@/components/ui/Icon";
 import { fill } from "@/i18n";
 import { formatMoney, libertad, monthName } from "@/lib/engine";
 import { loadMonthView } from "@/server/data";
 import { loadPatrimonio } from "@/server/patrimonio";
 import { requireUser } from "@/server/session";
 import { Chart } from "./Chart";
+import { Tiles, type Tile } from "./Tiles";
 import { breakdown, buildChart, changeTone, chartPoints, savedInGoals } from "./lib";
 import { M } from "./messages";
 import s from "./patrimonio.module.css";
 
 export const metadata: Metadata = { title: "Patrimonio" };
-
-type Part = { key: string; href: string; icon: IconName; title: string; text: string; state: "on" | "soon" };
 
 export default async function PatrimonioPage() {
   const u = await requireUser();
@@ -81,7 +80,7 @@ export default async function PatrimonioPage() {
   }
 
   const cardless = p.accounts.filter((a) => a.inNetworth && a.kind !== "card").length;
-  const parts: Part[] = [];
+  const parts: Tile[] = [];
   const add = (key: string, state: string, icon: IconName, title: string, href: string, text: string) => { if (state !== "off") parts.push({ key, href, icon, title, text, state: state === "soon" ? "soon" : "on" }); };
   add("cuentas", menu.cuentas, "wallet", m.accounts, "/cuentas", fill(cardless === 1 ? m.accountsOne : m.accountsLine, { amount: formatMoney(p.accountsCents, fmt), n: cardless }));
   add("metas", menu.metas, "target", m.goals, "/metas", goalsLine);
@@ -106,10 +105,9 @@ export default async function PatrimonioPage() {
             </span>
           )}
         </div>
-        {chart ? <Chart chart={chart} fmt={fmt} locale={locale} aria={m.chartAria} /> : (
-          <Empty icon="trend" title={m.chartEmptyTitle} text={m.chartEmptyText} />
-        )}
       </section>
+
+      <Tiles tiles={parts} label={m.parts} soon={m.soonTitle} />
 
       <div className={s.cols}>
         <section className={s.panel} aria-labelledby="bkd">
@@ -133,18 +131,11 @@ export default async function PatrimonioPage() {
           <p className={s.goalsNote}><strong>{m.goalsNote}</strong> {m.goalsNote2}</p>
         </section>
 
-        <nav className={s.parts} aria-label={m.parts}>
-          {parts.map((x) => {
-            const body = (
-              <>
-                <span className="icon-box"><Icon name={x.icon} size={19} /></span>
-                <span className={s.partText}><strong>{x.title}</strong><span>{x.state === "soon" ? m.soonTitle : x.text}</span></span>
-                {x.state === "on" ? <span aria-hidden="true" className="muted" style={{ fontSize: 18 }}>›</span> : null}
-              </>
-            );
-            return x.state === "on" ? <Link key={x.key} href={x.href}>{body}</Link> : <div key={x.key} className={s.soon}>{body}</div>;
-          })}
-        </nav>
+        <section className={s.panel} aria-label={m.chartAria}>
+          {chart ? <Chart chart={chart} fmt={fmt} locale={locale} aria={m.chartAria} /> : (
+            <Empty icon="trend" title={m.chartEmptyTitle} text={m.chartEmptyText} />
+          )}
+        </section>
       </div>
 
       <p className="xs muted">{m.note}</p>

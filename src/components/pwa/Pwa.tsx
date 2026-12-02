@@ -24,6 +24,15 @@ const noop = () => () => {};
 function canAskPush(): boolean {
   return PROD && !!VAPID && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && Notification.permission === "default";
 }
+/** iPhone/iPad en el navegador (no instalada): Safari no tiene "Instalar"; se agrega desde Compartir. */
+export function iosNotInstalled(): boolean {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
+  return ios && !isStandalone();
+}
+export function isStandalone(): boolean {
+  return window.matchMedia?.("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
 function laterActive(): boolean {
   try {
     const at = Number(localStorage.getItem(DISMISS_KEY) ?? 0);
@@ -52,6 +61,7 @@ export function PwaPrompts({ locale }: { locale: Locale }) {
   const [busy, setBusy] = useState(false);
   const pushAskable = useSyncExternalStore(noop, canAskPush, () => false);
   const later = useSyncExternalStore(noop, laterActive, () => true);
+  const ios = useSyncExternalStore(noop, iosNotInstalled, () => false);
 
   useEffect(() => {
     const onPrompt = (e: Event) => { e.preventDefault(); setInstallEvt(e as InstallEvent); };
@@ -99,8 +109,18 @@ export function PwaPrompts({ locale }: { locale: Locale }) {
     );
   }
   if (later) return null;
-  const mode = installEvt ? "install" : pushAskable ? "notify" : null;
+  const mode = installEvt ? "install" : ios ? "ios" : pushAskable ? "notify" : null;
   if (!mode) return null;
+  if (mode === "ios") {
+    return (
+      <aside className={css.card} aria-label={m.label}>
+        <span className={css.label}>{m.label}</span>
+        <p className={css.title}>{m.installTitle}</p>
+        <p className={css.text}>{m.iosText}</p>
+        <div className={css.actions}><button type="button" className="btn btn-ghost btn-sm" onClick={dismiss}>{m.later}</button></div>
+      </aside>
+    );
+  }
   return (
     <aside className={css.card} aria-label={m.label}>
       <span className={css.label}>{m.label}</span>
@@ -113,5 +133,24 @@ export function PwaPrompts({ locale }: { locale: Locale }) {
         <button type="button" className="btn btn-ghost btn-sm" onClick={dismiss}>{m.later}</button>
       </div>
     </aside>
+  );
+}
+
+/** "Instalar la app" en Tu cuenta: siempre a mano, con los pasos de cada teléfono. */
+export function InstallHelp({ locale }: { locale: Locale }) {
+  const m = M[locale];
+  const standalone = useSyncExternalStore(noop, isStandalone, () => false);
+  const ios = useSyncExternalStore(noop, iosNotInstalled, () => false);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <strong style={{ fontSize: 14 }}>{m.helpTitle}</strong>
+      {standalone ? <span className="xs muted">{m.helpInstalled}</span> : ios ? <span className="xs muted">{m.helpIos}</span> : (
+        <>
+          <span className="xs muted">{m.helpAndroid}</span>
+          <span className="xs muted">{m.helpIos}</span>
+          <span className="xs muted">{m.helpDesktop}</span>
+        </>
+      )}
+    </div>
   );
 }

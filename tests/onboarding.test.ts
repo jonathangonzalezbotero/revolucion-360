@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isoWeekday, monthAmounts } from "@/lib/engine";
 import {
-  anchorPayDate, averageSummary, buildDrafts, cents, defaultAnswers, draftMonths, goalDate, monthlyAverage, pickCategory, readAnswers,
+  anchorPayDate, averageSummary, buildDrafts, cents, defaultAnswers, draftMonths, goalDate, initialOperation, monthlyAverage, pickCategory, readAnswers,
   summarize, visibleSteps, type Answers, type CatLite, type Ctx,
 } from "@/app/(onboarding)/asistente/lib";
 import { localeForNewUser, safeTimezone } from "@/app/(onboarding)/bienvenida/lib";
@@ -384,14 +384,14 @@ describe("asistente: dos partes (patrimonio y flujo de caja)", async () => {
   it("inversiones y bienes: el bien suma al patrimonio como bien, no como inversión", () => {
     const a = base();
     a.investments = [
-      { name: "Stake", kind: "etf", amount: "3000", belonging: false },
-      { name: "Mi carro", kind: "property", amount: "8000", belonging: true },
-      { name: "", kind: "other", amount: "", belonging: false },
+      { name: "Stake", kind: "etf", amount: "3000", put: "2500", platform: "Stake", belonging: false },
+      { name: "Mi carro", kind: "property", amount: "8000", put: "", platform: "Binance", belonging: true },
+      { name: "", kind: "other", amount: "", put: "", platform: "", belonging: false },
     ];
     const d = buildDrafts(a, ctx);
     expect(d.assets).toEqual([
-      { name: "Stake", kind: "etf", valueCents: 300000, belonging: false },
-      { name: "Mi carro", kind: "property", valueCents: 800000, belonging: true },
+      { name: "Stake", kind: "etf", valueCents: 300000, putCents: 250000, platform: "Stake", belonging: false },
+      { name: "Mi carro", kind: "property", valueCents: 800000, putCents: 800000, platform: null, belonging: true },
     ]);
     const p = pat(d);
     expect(p.investmentsCents).toBe(300000);
@@ -447,6 +447,20 @@ describe("asistente: dos partes (patrimonio y flujo de caja)", async () => {
     expect(pat(buildDrafts(linked, ctx), existing).totalCents).toBe(p.totalCents);
   });
 
+  it("inversión: vale hoy vacío = lo puesto; plataforma escrita a mano; operación inicial por saldo", () => {
+    const a = base();
+    a.investments = [
+      { name: "VOO", kind: "etf", amount: "", put: "1000", platform: "  Otra app ", belonging: false },
+      { name: "Vieja", kind: "crypto", amount: "500", put: "", platform: "", belonging: false },
+    ];
+    const d = buildDrafts(a, ctx);
+    expect(d.assets[0]).toMatchObject({ valueCents: 100000, putCents: 100000, platform: "Otra app" });
+    expect(d.assets[1]).toMatchObject({ valueCents: 50000, putCents: 50000, platform: null });
+    expect(initialOperation(d.assets[0], "u1", "a1", ctx.today)).toEqual({
+      user_id: "u1", asset_id: "a1", date: ctx.today, kind: "buy", amount_cents: 100000, source: "manual", quantity: null, unit_price_cents: null,
+    });
+    expect(initialOperation({ putCents: 0 }, "u1", "a1", ctx.today)).toBeNull();
+  });
   it("AC5: un borrador viejo (sin cuentas ni inversiones) con step income sigue funcionando; un paso desconocido empieza en Cuentas", () => {
     const old = JSON.parse(JSON.stringify(base())) as Record<string, unknown>;
     delete old.accounts;

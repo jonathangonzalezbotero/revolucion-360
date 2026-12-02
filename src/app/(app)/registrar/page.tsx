@@ -9,7 +9,7 @@ import { Quick } from "./Quick";
 import { countByCategory, defaultAccount } from "./lib";
 import { M } from "./messages";
 
-export const metadata: Metadata = { title: "Registrar" };
+export const metadata: Metadata = { title: "Registro rápido" };
 
 export default async function RegistrarPage() {
   const s = await requireUser();

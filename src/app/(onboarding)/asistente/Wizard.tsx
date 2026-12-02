@@ -9,7 +9,7 @@ import { formatMoney, type MoneyFormat } from "@/lib/engine";
 import css from "../onboarding.module.css";
 import { commitPlan, saveProgress } from "./actions";
 import {
-  ACCOUNT_KINDS, ASSET_KINDS, averageSummary, BASIC_KEYS, buildDrafts, canSkip, cents, DEBT_KEYS, DEBT_TYPES, GOAL_PLACES, HOME_TYPES, MAX_ROWS, monthlyAverage, partOf,
+  ACCOUNT_KINDS, ASSET_KINDS, averageSummary, BASIC_KEYS, buildDrafts, canSkip, cents, DEBT_KEYS, DEBT_TYPES, GOAL_PLACES, HOME_TYPES, MAX_ROWS, monthlyAverage, partOf, PLATFORMS,
   restOfPlan, summarize, visibleSteps, wealthSummary, withRest,
   type Answers, type Ctx, type DebtType, type ExistingWealth, type Freq, type StepKey,
 } from "./lib";
@@ -87,6 +87,9 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
       </select>
     </>
   );
+  // Filas donde se abrió "Otra" plataforma (escribir a mano)
+  const [other, setOther] = useState<number[]>([]);
+  const otherOpen = (i: number, platform: string) => other.includes(i) || (platform !== "" && !(PLATFORMS as readonly string[]).includes(platform));
   const moneyInput = (id: string, value: string, onChange: (v: string) => void, placeholder: string, style?: React.CSSProperties) => (
     <input id={id} className={`${css.inp} num`} type="text" inputMode="decimal" maxLength={20} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} style={style} />
   );
@@ -204,15 +207,35 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
                     <select id={`gn-t${i}`} className={css.sel} style={{ flex: 1 }} value={r.kind} onChange={(e) => upInvest(i, { kind: e.target.value as Answers["investments"][number]["kind"] })}>
                       {ASSET_KINDS.map((k) => <option key={k} value={k}>{m.investments.kinds[k]}</option>)}
                     </select>
-                    <label htmlFor={`gn-a${i}`} className="sr-only">{m.investments.value}</label>
-                    {moneyInput(`gn-a${i}`, r.amount, (v) => upInvest(i, { amount: v }), m.investments.value, { width: 140, flex: "none" })}
                   </div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
+                      <label htmlFor={`gn-p${i}`} style={{ fontSize: 13, fontWeight: 600 }}>{m.investments.put}</label>
+                      {moneyInput(`gn-p${i}`, r.put, (v) => upInvest(i, { put: v }), "0")}
+                    </div>
+                    <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
+                      <label htmlFor={`gn-a${i}`} style={{ fontSize: 13, fontWeight: 600 }}>{m.investments.value}</label>
+                      {moneyInput(`gn-a${i}`, r.amount, (v) => upInvest(i, { amount: v }), r.put || "0")}
+                    </div>
+                  </div>
+                  <span className="hint">{m.investments.valueHint}</span>
+                  {!r.belonging ? (
+                    <div role="group" aria-label={m.investments.platform} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      <span style={{ fontSize: 13, fontWeight: 600 }}>{m.investments.platform}</span>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {PLATFORMS.map((p) => <button key={p} type="button" aria-pressed={r.platform === p} className={`${css.chip} ${css.chipSm}`} onClick={() => { setOther((o) => o.filter((k) => k !== i)); upInvest(i, { platform: r.platform === p ? "" : p }); }}>{p}</button>)}
+                        <button type="button" aria-pressed={otherOpen(i, r.platform)} className={`${css.chip} ${css.chipSm}`}
+                          onClick={() => { if (otherOpen(i, r.platform)) { setOther((o) => o.filter((k) => k !== i)); upInvest(i, { platform: "" }); } else { setOther((o) => [...o, i]); upInvest(i, { platform: "" }); } }}>{m.investments.platformOther}</button>
+                      </div>
+                      {otherOpen(i, r.platform) ? <input className={css.inp} type="text" maxLength={40} aria-label={m.investments.platformOtherPh} value={r.platform} onChange={(e) => upInvest(i, { platform: e.target.value })} placeholder={m.investments.platformOtherPh} /> : null}
+                    </div>
+                  ) : null}
                   <button type="button" role="switch" aria-checked={r.belonging} className={`${css.chip} ${css.chipSm}`} style={{ alignSelf: "flex-start" }}
-                    onClick={() => upInvest(i, { belonging: !r.belonging, ...(!r.belonging && r.kind !== "property" && r.kind !== "other" ? { kind: "property" as const } : {}) })}>{m.investments.belonging}</button>
+                    onClick={() => upInvest(i, { belonging: !r.belonging, platform: "", ...(!r.belonging && r.kind !== "property" && r.kind !== "other" ? { kind: "property" as const } : {}) })}>{m.investments.belonging}</button>
                   {r.belonging ? <span className="hint">{m.investments.belongingNote}</span> : null}
                 </div>
               ))}
-              {a.investments.length < MAX_ROWS ? <button type="button" className={css.dashed} onClick={() => set({ investments: [...a.investments, { name: "", kind: "etf", amount: "", belonging: false }] })}>{m.investments.add}</button> : null}
+              {a.investments.length < MAX_ROWS ? <button type="button" className={css.dashed} onClick={() => set({ investments: [...a.investments, { name: "", kind: "etf", amount: "", put: "", platform: "", belonging: false }] })}>{m.investments.add}</button> : null}
             </div>
           ) : null}
 
@@ -296,11 +319,11 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
                         <label htmlFor={`gd-${k}`} className="sr-only">{fill(m.debts.payment, { name: debtName(k) })}</label>
                         {moneyInput(`gd-${k}`, d.amount, (v) => set({ debts: { ...a.debts, [k]: { ...d, amount: v } } }), m.debts.paymentPh, { width: 120, flex: "none" })}
                         {d.lineId ? null : (
-                          <div style={{ display: "flex", gap: 8, flexBasis: "100%" }}>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, flexBasis: "100%" }}>
                             <label htmlFor={`gd-b-${k}`} className="sr-only">{m.debts.balance}</label>
-                            {moneyInput(`gd-b-${k}`, d.balance ?? "", (v) => set({ debts: { ...a.debts, [k]: { ...d, balance: v } } }), m.debts.balancePh, { flex: 1 })}
+                            {moneyInput(`gd-b-${k}`, d.balance ?? "", (v) => set({ debts: { ...a.debts, [k]: { ...d, balance: v } } }), m.debts.balancePh, { flex: "1 1 110px" })}
                             <label htmlFor={`gd-r-${k}`} className="sr-only">{m.debts.rate}</label>
-                            {moneyInput(`gd-r-${k}`, d.rate ?? "", (v) => set({ debts: { ...a.debts, [k]: { ...d, rate: v } } }), m.debts.ratePh, { width: 110, flex: "none" })}
+                            {moneyInput(`gd-r-${k}`, d.rate ?? "", (v) => set({ debts: { ...a.debts, [k]: { ...d, rate: v } } }), m.debts.ratePh, { width: 110, flex: "1 1 110px" })}
                           </div>
                         )}
                       </>
@@ -324,11 +347,11 @@ export function Wizard({ m, fmt, ctx, monthLabel, redo: redoNow, loaded, existin
                     {moneyInput(`gx-v${i}`, x.amount, (v) => upExtra(i, { amount: v }), m.debts.paymentPh, { width: 120, flex: "none" })}
                   </div>
                   {x.lineId ? null : (
-                    <div style={{ display: "flex", gap: 8 }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                       <label htmlFor={`gx-b${i}`} className="sr-only">{m.debts.balance}</label>
-                      {moneyInput(`gx-b${i}`, x.balance ?? "", (v) => upExtra(i, { balance: v }), m.debts.balancePh, { flex: 1 })}
+                      {moneyInput(`gx-b${i}`, x.balance ?? "", (v) => upExtra(i, { balance: v }), m.debts.balancePh, { flex: "1 1 110px" })}
                       <label htmlFor={`gx-r${i}`} className="sr-only">{m.debts.rate}</label>
-                      {moneyInput(`gx-r${i}`, x.rate ?? "", (v) => upExtra(i, { rate: v }), m.debts.ratePh, { width: 110, flex: "none" })}
+                      {moneyInput(`gx-r${i}`, x.rate ?? "", (v) => upExtra(i, { rate: v }), m.debts.ratePh, { width: 110, flex: "1 1 110px" })}
                     </div>
                   )}
                 </div>

@@ -29,13 +29,15 @@ type Props = {
   /** "Más opciones": reglas y recurrentes (se muestran debajo de la lista al elegirlos) y el enlace a Análisis por comercio. */
   tools: { rules: React.ReactNode; ruleCount: number; recurring: React.ReactNode; recCount: number; merchantsHref: string | null };
   ctx: Ctx;
+  /** Mes futuro: su nombre y los pagos programados que caen en él (recurrentes). */
+  future?: { month: string; items: { id: string; description: string; date: string; amountCents: number }[] } | null;
   /** Metas para "¿Tiene que ver con una meta?" y lo que hoy cuenta cada movimiento ("in:<meta>", "out:<meta>" o ""). */
   goals: GoalOpt[]; goalChoice: Record<string, string>;
 };
 
 const PAGE = 200;
 
-export function Detail({ header, months, children, rows, categories, accounts, linesByYear, period, years, initial, lineName, query, flags, tools, ctx, goals, goalChoice }: Props) {
+export function Detail({ header, months, children, rows, categories, accounts, linesByYear, period, years, initial, lineName, query, flags, tools, ctx, goals, goalChoice, future }: Props) {
   const { t, c, fmt, locale } = ctx;
   const router = useRouter();
   const toast = useToast();
@@ -264,7 +266,24 @@ export function Detail({ header, months, children, rows, categories, accounts, l
               </span>
             ) : null}
           </div>
-          {visible.length === 0 ? (
+          {visible.length === 0 && rows.length === 0 && future ? (
+            <div className={css.emptyList}>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>{fill(t.list.notYet, { month: future.month })}</span>
+              {future.items.length ? (
+                <>
+                  <span className="small muted">{t.list.scheduled}</span>
+                  <ul className={css.list} style={{ width: "100%" }}>
+                    {future.items.map((p) => (
+                      <li key={`${p.id}-${p.date}`} className="row" style={{ justifyContent: "space-between", gap: 12, padding: "8px 0" }}>
+                        <span>{p.description} <span className="small muted">· {formatDate(p.date, locale, "short")}</span></span>
+                        <span className="num">{formatMoney(p.amountCents, fmt)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : <span className="small muted">{t.list.noScheduled}</span>}
+            </div>
+          ) : visible.length === 0 ? (
             <div className={css.emptyList}>
               {rows.length === 0 ? <Image src={ILLU.vacioMovimientos} alt="" aria-hidden="true" width={112} height={112} sizes="112px" className="empty-img" style={{ margin: "-6px 0 -4px" }} /> : null}
               <span style={{ fontSize: 15, fontWeight: 600 }}>{t.list.emptyTitle}</span>

@@ -44,6 +44,19 @@ export function topCategories<T extends CatLite>(cats: T[], counts: Record<strin
     .slice(0, n);
 }
 
+/**
+ * Separa las categorías del tipo elegido en `top` (las más usadas) y `more` (todas las demás del tipo).
+ * Gasto: todo lo que no sea `income`; ingreso: solo `income`. Nunca mezcla tipos.
+ */
+export function splitCategories<T extends CatLite>(cats: T[], counts: Record<string, number>, type: "out" | "in", n = TOP_CATEGORIES): { top: T[]; more: T[] } {
+  const top = topCategories(cats, counts, type, n);
+  const used = new Set(top.map((c) => c.id));
+  const more = cats
+    .filter((c) => (type === "in" ? c.kind === "income" : c.kind !== "income") && !used.has(c.id))
+    .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
+  return { top, more };
+}
+
 /** Cuenta movimientos por categoría (ignora los que no tienen). */
 export function countByCategory(rows: { category_id: string | null }[]): Record<string, number> {
   const out: Record<string, number> = {};

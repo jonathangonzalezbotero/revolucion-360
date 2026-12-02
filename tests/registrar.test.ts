@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanAmount, countByCategory, defaultAccount, pressKey, splitAmount, topCategories, type CatLite } from "../src/app/(app)/registrar/lib";
+import { cleanAmount, countByCategory, defaultAccount, pressKey, splitAmount, splitCategories, topCategories, type CatLite } from "../src/app/(app)/registrar/lib";
 import { readFileSync } from "node:fs";
 
 const type = (keys: string[]) => keys.reduce(pressKey, "");
@@ -61,6 +61,27 @@ describe("categorías más usadas", () => {
     const copy = [...cats];
     topCategories(cats, { f: 9 }, "out");
     expect(cats).toEqual(copy);
+  });
+});
+
+describe("más usadas y resto (Más)", () => {
+  it("AC2: gasto = top 5 + resto sin income; sin repetir", () => {
+    const { top, more } = splitCategories(cats, { f: 3 }, "out");
+    expect(top.map((c) => c.id)).toEqual(["f", "a", "b", "c", "d"]);
+    expect(more.map((c) => c.id)).toEqual(["e", "i"]);
+    expect(more.some((c) => c.kind === "income")).toBe(false);
+  });
+  it("ingreso: solo income; sin resto no hay Más", () => {
+    const { top, more } = splitCategories(cats, {}, "in");
+    expect(top.map((c) => c.id)).toEqual(["g", "h"]);
+    expect(more).toEqual([]);
+  });
+  it("ingreso con más de 5: el resto son solo income", () => {
+    const many: CatLite[] = Array.from({ length: 7 }, (_, i) => ({ id: `i${i}`, name: `I${i}`, kind: "income", sort: i }));
+    const r = splitCategories([...many, ...cats], {}, "in");
+    expect(r.top).toHaveLength(5);
+    expect(r.more).toHaveLength(4);
+    expect(r.more.every((c) => c.kind === "income")).toBe(true);
   });
 });
 

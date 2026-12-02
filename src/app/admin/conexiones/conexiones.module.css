@@ -51,7 +51,7 @@
 .steps ol { margin: 0; padding-left: 18px; font-size: 13px; color: var(--tinta-2); line-height: 1.7; }
 .mapGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
 
-@media (max-width: 900px) {
+@media (max-width: 899px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
   .mapGrid { grid-template-columns: minmax(0, 1fr); }
 }

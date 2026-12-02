@@ -13,7 +13,7 @@ export type MarkText = { pending: string; paidManual: string; mark: string; undo
  * "Pendiente" ↔ "Pagado · a mano". Borde punteado: se toca para cambiar de estado y se puede deshacer.
  * `pill` muestra el estado (escritorio); `action` muestra lo que hace el toque (móvil).
  */
-export function MarkButton({ lineId, month, name, paid, variant, t }: { lineId: string; month: number; name: string; paid: boolean; variant: "pill" | "action"; t: MarkText }) {
+export function MarkButton({ lineId, month, name, paid, income, variant, t }: { lineId: string; month: number; name: string; paid: boolean; income?: boolean; variant: "pill" | "action"; t: MarkText }) {
   const [on, setOn] = useState(paid);
   const [busy, start] = useTransition();
   const router = useRouter();
@@ -35,7 +35,7 @@ export function MarkButton({ lineId, month, name, paid, variant, t }: { lineId: 
     return <button type="button" className={`${css.tap} ${css.tapAct}`} aria-pressed={on} aria-label={fill(t.actAria, { action: act, name })} disabled={busy} onClick={toggle}>{act}</button>;
   }
   return (
-    <button type="button" className={css.tap} aria-pressed={on} title={on ? t.hintUndo : t.hintMark} disabled={busy} onClick={toggle}>
+    <button type="button" className={`${css.tap} ${income && on ? css.tapReceived : ""}`} aria-pressed={on} title={on ? t.hintUndo : t.hintMark} disabled={busy} onClick={toggle}>
       {on ? t.paidManual : t.pending}<Icon name="edit" size={11} />
     </button>
   );

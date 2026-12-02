@@ -46,7 +46,7 @@ main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </helmet>
-<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F5F0; font-family: Geist, system-ui, sans-serif; color: #141612; position: relative; overflow: hidden">
+<div style="width: 390px; height: 870px; box-sizing: border-box; background: #F6F5F0; font-family: Geist, system-ui, sans-serif; color: #141612; position: relative; overflow: hidden">
   <div aria-hidden="true" style="padding: 24px 20px; display: flex; flex-direction: column; gap: 12px; opacity: .5">
     <span style="font-size: 13px; color: #5F6359">Hola, Jonathan</span><span style="font-size: 26px; font-weight: 600">Inicio</span>
     <div style="height: 180px; border-radius: 16px; background: #1C1E19"></div>
@@ -69,7 +69,9 @@ main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),
       <sc-for list="{{ cats }}" as="c" hint-placeholder-count="5">
         <button type="button" role="radio" aria-checked="{{ c.on }}" onClick="{{ c.pick }}" style="font: inherit; font-size: 13px; font-weight: 600; min-height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer; border: 1px solid {{ c.bd }}; background: {{ c.bg }}; color: #141612">{{ c.label }}</button>
       </sc-for>
+      <button type="button" aria-haspopup="dialog" style="font: inherit; font-size: 13px; font-weight: 600; min-height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer; border: 1px dashed #BDB9AD; background: transparent; color: #3A3D36">Más ▾</button>
     </div>
+    <p style="margin: -4px 0 0; font-size: 12px; color: #5F6359; text-align: center">Opcional: si no eliges, queda sin categoría.</p>
     <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
       <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #5F6359">Cuenta<select style="font: inherit; font-size: 14px; color: #141612; min-height: 44px; border: 1px solid #E6E4DC; border-radius: 12px; padding: 0 10px; background: #FFFFFF"><option>Débito ANZ</option><option>Tarjeta Visa</option><option>Efectivo</option></select></label>
       <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #5F6359">Fecha<select style="font: inherit; font-size: 14px; color: #141612; min-height: 44px; border: 1px solid #E6E4DC; border-radius: 12px; padding: 0 10px; background: #FFFFFF"><option>Hoy</option><option>Ayer</option><option>Otra fecha</option></select></label>
@@ -84,7 +86,7 @@ main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),
   </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":870}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = { amt: '12', kind: 'gasto', cat: 'Café' }; }
   renderVals() {

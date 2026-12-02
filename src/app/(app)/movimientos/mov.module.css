@@ -1,9 +1,12 @@
 /* Movimientos: medidas del mockup (escritorio 1440, móvil 390). Corte en 900 px. Solo tokens de globals.css. */
 .card { background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--r-xl); }
 
-.months { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
-.month { flex: none; font-size: 13px; font-weight: 600; min-height: 40px; padding: 0 14px; border-radius: var(--r-pill); background: var(--blanco); color: var(--gris-2); display: inline-flex; align-items: center; text-decoration: none; }
-.month[aria-current=true] { background: var(--tinta); color: var(--blanco); }
+.monthNav { display: flex; align-items: center; gap: 6px; }
+.arrow { flex: none; width: 44px; height: 44px; border-radius: var(--r-pill); background: var(--blanco); border: 1px solid var(--linea); color: var(--tinta); font-size: 24px; line-height: 1; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.arrow[data-off=true] { opacity: 0.35; }
+.monthTitle { flex: 1; min-width: 0; text-align: center; font-size: 16px; font-weight: 600; color: var(--tinta); }
+.allYear { flex: none; font-size: 13px; font-weight: 600; min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); background: var(--blanco); border: 1px solid var(--linea); color: var(--gris-2); display: inline-flex; align-items: center; text-decoration: none; }
+.allYear[aria-current=true] { background: var(--tinta); color: var(--blanco); border-color: transparent; }
 
 
 /* encabezado: título, botones y meses (los meses solo se ven en el teléfono) */
@@ -144,6 +147,6 @@ select.in { padding: 0 8px; }
   .tag { min-height: 44px; padding-left: 12px; }
   .tagX { width: 44px; height: 44px; }
   .watch { padding: 12px 14px; }
-  .watchForm { grid-template-columns: 1fr; }
+  .watchForm { grid-template-columns: minmax(0, 1fr); }
   .watchForm > .watchBtns > button { flex: 1; min-height: 44px; }
 }

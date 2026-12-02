@@ -6,7 +6,7 @@ import { useFormStatus } from "react-dom";
 import { Icon } from "./Icon";
 
 // ───────── Ventana (hoja inferior en móvil) ─────────
-export function Modal({ open, onClose, title, children, labelClose = "Cerrar" }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; labelClose?: string }) {
+export function Modal({ open, onClose, title, children, labelClose = "Cerrar", full = false }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; labelClose?: string; full?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -15,12 +15,12 @@ export function Modal({ open, onClose, title, children, labelClose = "Cerrar" }:
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} className="modal" onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }} aria-label={title}>
+    <dialog ref={ref} className={full ? "modal modal-full" : "modal"} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }} aria-label={title}>
       {open ? (
         <div className="stack" style={{ gap: 16 }}>
           <div className="row-between">
             <h2 style={{ fontSize: 20 }}>{title}</h2>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label={labelClose} style={{ padding: 0, width: 40 }}><Icon name="x" /></button>
+            <button type="button" className="btn btn-ghost btn-sm modal-close" onClick={onClose} aria-label={labelClose} style={{ padding: 0, width: 40 }}><Icon name="x" /></button>
           </div>
           {children}
         </div>

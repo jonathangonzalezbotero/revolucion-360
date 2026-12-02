@@ -3,7 +3,7 @@ import Link from "next/link";
 import { fill } from "@/i18n";
 import { Bar, Empty, ListLink, Money, PageHeader } from "@/components/ui/basics";
 import { Icon } from "@/components/ui/Icon";
-import { addDays, diffDays, formatDate, formatMoney, goalPlan, goalSaved, monthName, streak, weekStart, weekdayName, yearTotals } from "@/lib/engine";
+import { addDays, diffDays, formatDate, formatMoney, goalPlan, goalSaved, monthName, streak, weekStart, weekdayName } from "@/lib/engine";
 import { closureTarget } from "@/server/closure";
 import { loadAccounts, loadMonthView, loadPlan, must } from "@/server/data";
 import { loadPatrimonio } from "@/server/patrimonio";
@@ -12,8 +12,10 @@ import { loadHabit } from "../repaso/data";
 import { M as RM } from "../retos/messages";
 import { loadRetoSignal, loadRetos } from "../retos/server";
 import { sortGoals } from "../metas/lib";
+import { loadPlanStartMonth } from "../plan/start";
 import { RetoToday } from "./RetoToday";
-import { incomeToday, dueToPay, perDay } from "./lib";
+import { incomeToday, dueToPay, firstName, goalProgress, perDay, yearSeries } from "./lib";
+import css from "./cards.module.css";
 import { M } from "./messages";
 import { ToPay } from "./ToPay";
 import { YearChart } from "./YearChart";
@@ -24,16 +26,14 @@ export const metadata: Metadata = { title: "Inicio" };
 export default async function InicioPage() {
   const s = await requireUser();
   const m = M[s.locale];
-  const [plan, view, accounts, target, goalsRes, reviewRes, companyRes, weeksRes, unreadRes] = await Promise.all([
+  const [plan, view, accounts, target, goalsRes, reviewRes, companyRes, weeksRes] = await Promise.all([
     loadPlan(s, s.year), loadMonthView(s, s.year, s.month), loadAccounts(s), closureTarget(s),
     s.supabase.from("goals").select("id, name, target_cents, target_date, account_id, account_mode, goal_entries(amount_cents)").is("archived_at", null).is("completed_at", null).order("created_at"),
     s.supabase.from("transactions").select("id", { count: "exact", head: true }).eq("status", "review").is("deleted_at", null),
     s.supabase.from("company_entries").select("amount_cents").eq("kind", "retiro").eq("class", "sin_clasificar"),
     s.supabase.from("activity_weeks").select("week_start, wildcard").gte("week_start", addDays(s.today, -70)),
-    s.supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
   ]);
   const goals = must(goalsRes), company = must(companyRes), weeks = must(weeksRes);
-  const unread = (unreadRes.count ?? 0) > 0;
   const month = monthName(s.month, s.locale).toLowerCase();
   const net = view.plan.net;
   const review = reviewRes.count ?? 0;
@@ -41,8 +41,9 @@ export default async function InicioPage() {
   const business = accounts.find((a) => a.kind === "business");
   const stale = accounts.length > 0 && accounts.every((a) => diffDays(s.today, a.balanceDate) > 35);
   const st = streak(weeks.map((w) => ({ weekStart: w.week_start, wildcard: w.wildcard })), weekStart(s.today));
-  const year = yearTotals(plan.lines, plan.cells);
   const hasPlan = plan.lines.length > 0;
+  const startMonth = hasPlan ? await loadPlanStartMonth(s, s.year) : 1;
+  const series = yearSeries(plan.lines, plan.cells, startMonth);
   const [habit, retoSignal, worth] = await Promise.all([hasPlan ? loadHabit(s) : null, loadRetoSignal(s), s.config.menu.cuentas === "on" ? loadPatrimonio(s) : null]);
   // Opción B (Jonathan, 25 nov 2026): con un reto activo, "Reto de hoy" va arriba de todo.
   const retos = retoSignal.active > 0 ? await loadRetos(s, { board: false }) : null;
@@ -73,30 +74,32 @@ export default async function InicioPage() {
   if (stale && s.config.menu.cuentas === "on") todo.push(<ListLink key="bal" href="/cuentas" icon="wallet" title={m.balances} text={m.balancesSub} />);
   if (st.missedWeek && st.wildcardAvailable && s.config.gamification) todo.push(<ListLink key="wc" href="/perfil#racha" icon="flame" iconColor="var(--amarillo-oscuro)" title={m.wildcard} text={m.wildcardSub} />);
 
-  const initial = (s.profile.name || s.profile.email || "?").trim().charAt(0).toUpperCase();
-  const goalCard = (x: (typeof goalViews)[number], main: boolean) => (
-    <Link key={x.g.id} href="/metas" className="card card-tight" style={{ display: "flex", flexDirection: "column", gap: 12, textDecoration: "none" }}>
-      {main ? <div className="row-between"><span className="xs muted">{m.mainGoal}</span>{x.account ? <span className="xs muted">{fill(m.liveIn, { account: x.account })}</span> : null}</div> : null}
-      <div className="row-between"><strong style={{ fontSize: 15 }}>{x.g.name}</strong>{main ? <strong className="num">{Math.round(x.gp.progress * 100)} %</strong> : <span className="xs muted">{x.g.target_date ? formatDate(x.g.target_date, s.locale) : m.noDate}</span>}</div>
-      <Bar value={x.gp.progress} tone="var(--amarillo-oscuro)" label={x.g.name} />
-      <div className="row-between small muted"><span>{m.saved} <Money cents={x.savedCents} fmt={s.fmt} style={{ color: "var(--tinta)", fontWeight: 600 }} /></span><span>{fill(m.ofTarget, { target: money(x.g.target_cents) })}{main && x.g.target_date ? ` · ${formatDate(x.g.target_date, s.locale)}` : ""}</span></div>
-    </Link>
-  );
+  const goalCard = (x: (typeof goalViews)[number], main: boolean) => {
+    const gd = goalProgress(x.g.target_cents, x.gp.progress);
+    return (
+      <Link key={x.g.id} href="/metas" className={main ? css.tile : "card card-tight"} style={main ? undefined : { display: "flex", flexDirection: "column", gap: 12, textDecoration: "none" }}>
+        {main ? <><span className={css.arrow} aria-hidden="true">›</span><span className="xs muted">{m.mainGoal}</span></> : null}
+        <div className="row-between">
+          <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+            <strong style={{ fontSize: 15 }}>{x.g.name}</strong>
+            {main && x.account ? <span className="xs muted">{fill(m.liveIn, { account: x.account })}</span> : null}
+          </span>
+          {main ? (gd.hasTarget ? <strong className="num">{gd.percent} %</strong> : null) : <span className="xs muted">{x.g.target_date ? formatDate(x.g.target_date, s.locale) : m.noDate}</span>}
+        </div>
+        {gd.hasTarget ? <Bar value={x.gp.progress} tone="var(--amarillo-oscuro)" label={x.g.name} /> : null}
+        <div className="row-between small muted">
+          <span>{m.saved} <Money cents={x.savedCents} fmt={s.fmt} style={{ color: "var(--tinta)", fontWeight: 600 }} /></span>
+          {gd.hasTarget
+            ? <span>{fill(m.ofTarget, { target: money(x.g.target_cents) })}{main && x.g.target_date ? ` · ${formatDate(x.g.target_date, s.locale)}` : ""}</span>
+            : <span className="link" style={{ color: "var(--tinta)" }}>{m.setAmount}</span>}
+        </div>
+      </Link>
+    );
+  };
 
   return (
     <main className="page">
-      <PageHeader title={m.title} eyebrow={<>{fill(m.hello, { name: s.profile.name || "" })}<span className="only-desktop"> · {weekdayName(s.today, s.locale)} {formatDate(s.today, s.locale, "day")}</span></>}>
-        {target && s.canEdit ? (
-          <Link href="/cierre" className="btn"><span className="only-desktop">{fill(m.closeCta, { month: monthName(target.month, s.locale).toLowerCase() })}</span><span className="only-mobile">{m.closeCtaShort}</span></Link>
-        ) : null}
-        <span className="only-mobile row" style={{ gap: 10 }}>
-          <Link href="/notificaciones" aria-label={unread ? m.bellUnread : m.bell} style={{ position: "relative", display: "inline-flex", minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
-            <Icon name="bell" size={22} />
-            {unread ? <span aria-hidden="true" style={{ position: "absolute", top: 9, right: 10, width: 9, height: 9, borderRadius: "50%", background: "var(--naranja)" }} /> : null}
-          </Link>
-          <Link href="/mas" aria-label={m.account} style={{ width: 44, height: 44, borderRadius: "50%", background: "var(--amarillo-pastel)", color: "var(--tinta)", fontWeight: 600, display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}><span aria-hidden="true">{initial}</span></Link>
-        </span>
-      </PageHeader>
+      <PageHeader title={m.title} eyebrow={<>{fill(m.hello, { name: firstName(s.profile.name) })}<span className="only-desktop"> · {weekdayName(s.today, s.locale)} {formatDate(s.today, s.locale, "day")}</span></>} />
 
       {reto ? <RetoToday r={reto} t={m.reto} rm={RM[s.locale]} canEdit={s.canEdit} /> : null}
 
@@ -107,7 +110,7 @@ export default async function InicioPage() {
             {pd.state === "none" ? (
               <>
                 <span style={{ fontSize: 15, color: "var(--oscuro-texto-2)", maxWidth: 460 }}>{m.habit.none}</span>
-                {s.config.menu.plan === "on" ? <Link href="/plan" className="link">{m.habit.noneCta}</Link> : null}
+                {s.config.menu.plan === "on" ? <Link href="/plan" className="link" style={{ color: "var(--blanco)" }}>{m.habit.noneCta}</Link> : null}
               </>
             ) : (
               <>
@@ -138,15 +141,26 @@ export default async function InicioPage() {
         </section>
       ) : null}
 
+      <section aria-labelledby="hoy" className="stack">
+        <h2 id="hoy">{m.today}</h2>
+        {askItems.length || payday.length || todo.length ? (
+          <div className="list">
+            <ToPay items={askItems} month={s.month} today={s.today} t={m.paidAsk} />
+            {todo}
+          </div>
+        ) : <div className="list"><div style={{ flexWrap: "wrap" }}><span className="icon-box"><Icon name="tick" size={19} color="var(--verde)" /></span><span style={{ flex: "1 1 200px", display: "flex", flexDirection: "column", gap: 2 }}><strong style={{ fontSize: 15 }}>{m.nothing}</strong><span className="xs muted">{m.nothingSub}</span></span><Link href="/registrar" className="link">{m.logExpense}</Link></div></div>}
+      </section>
+
       {worth || s.config.menu.metas === "on" ? (
-        <div className="grid-auto">
+        <div className={css.pair}>
           {worth ? (
-            <Link href="/patrimonio" className="card card-tight" style={{ display: "flex", flexDirection: "column", gap: 8, textDecoration: "none" }}>
+            <Link href="/patrimonio" className={css.tile}>
+              <span className={css.arrow} aria-hidden="true">›</span>
               <span className="xs muted">{m.worth}</span>
-              <Money cents={worth.totalCents} fmt={s.fmt} className="big" />
-              <span className="small">
+              <Money cents={worth.totalCents} fmt={s.fmt} className={`big ${css.worth}`} />
+              <span className={css.change}>
                 {worth.changeCents === null || !worth.changeFrom ? <span className="muted">{m.worthFirst}</span> : (
-                  <strong className={worth.changeCents >= 0 ? "pos" : undefined} style={worth.changeCents < 0 ? { color: "var(--rojo)" } : undefined}>
+                  <strong style={{ color: worth.changeCents >= 0 ? "var(--verde)" : "var(--rojo)" }}>
                     {fill(worth.changeCents >= 0 ? m.worthUp : m.worthDown, { amount: money(Math.abs(worth.changeCents)), month: monthName(worth.changeFrom.month, s.locale).toLowerCase() })}
                   </strong>
                 )}
@@ -159,17 +173,6 @@ export default async function InicioPage() {
         </div>
       ) : null}
 
-      <section aria-labelledby="hoy" className="stack">
-        <h2 id="hoy">{m.today}</h2>
-        {askItems.length || payday.length || todo.length ? (
-          <div className="list">
-            <ToPay items={askItems} month={s.month} today={s.today} t={m.paidAsk} />
-            {todo}
-          </div>
-        ) : <div className="list"><div><span className="icon-box"><Icon name="tick" size={19} color="var(--verde)" /></span><span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}><strong style={{ fontSize: 15 }}>{m.nothing}</strong><span className="xs muted">{m.nothingSub}</span></span></div></div>}
-        {habit ? <Link href="/repaso" className="card card-tight" style={{ textDecoration: "none", display: "flex", justifyContent: "space-between", gap: 12 }}><strong style={{ fontSize: 14 }}>{m.habit.repaso}</strong><span aria-hidden="true">›</span></Link> : null}
-      </section>
-
       {s.config.menu.metas === "on" && otherGoals.length ? (
         <section aria-labelledby="metas" className="stack">
           <div className="row-between"><h2 id="metas">{m.otherGoals}</h2><Link href="/metas?nueva=1" className="link">{m.newGoal}</Link></div>
@@ -179,10 +182,12 @@ export default async function InicioPage() {
 
       {hasPlan ? (
         <section aria-labelledby="anio" className="card" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <div className="row-between wrap"><h2 id="anio">{m.year}</h2><Link href="/plan" className="link">{m.openPlan}</Link></div>
-          <YearChart months={year.map((y) => ({ income: y.income, expense: y.expense }))} current={s.month} fmt={s.fmt} locale={s.locale} t={m} />
+          <div className="row-between wrap"><h2 id="anio">{series.fromStart ? fill(m.yearFrom, { month: monthName(series.startMonth, s.locale).toLowerCase() }) : m.year}</h2><Link href="/plan" className="link">{m.openPlan}</Link></div>
+          <YearChart series={series} current={s.month} fmt={s.fmt} locale={s.locale} t={m} />
         </section>
       ) : null}
+
+      {habit ? <Link href="/repaso" className="card card-tight" style={{ textDecoration: "none", display: "flex", justifyContent: "space-between", gap: 12 }}><strong style={{ fontSize: 14 }}>{m.habit.repaso}</strong><span aria-hidden="true">›</span></Link> : null}
 
       <Link href="/diagnostico" className="card" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 18, padding: "22px 26px" }}>
         <span aria-hidden="true" style={{ width: 48, height: 48, borderRadius: 12, background: "var(--amarillo-pastel)", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}><Icon name="spark" size={24} /></span>

@@ -8,7 +8,7 @@ import {
 } from "@/lib/engine/metas";
 import { fetchAll, must } from "@/server/data";
 import { requireUser } from "@/server/session";
-import { asContribFreq, customKind, goalStatus, kindLabel, objectiveSuggestions, planOutlook, savedFor, sortGoals, typeOf, type AccountMode, type Contribution } from "./lib";
+import { asContribFreq, entryEditable, customKind, goalStatus, kindLabel, objectiveSuggestions, planOutlook, savedFor, sortGoals, typeOf, type AccountMode, type Contribution } from "./lib";
 import { M } from "./messages";
 import { Metas, type GoalView } from "./Metas";
 import { celebrateOwn, leftoverFor, raw, syncGoalLinks } from "./server";
@@ -20,7 +20,7 @@ type GoalRow = {
   id: string; name: string; kind: string; why: string; target_cents: number; target_date: string | null; is_emergency_fund: boolean;
   completed_at: string | null; account_id: string | null; account_mode: AccountMode | null; account_linked_on: string | null;
 };
-type EntryRow = { id: string; goal_id: string; date: string; amount_cents: number; note: string; kind: string };
+type EntryRow = { id: string; goal_id: string; date: string; amount_cents: number; note: string; kind: string; transaction_id: string | null };
 
 export default async function MetasPage({ searchParams }: { searchParams: Search }) {
   const s = await requireUser();
@@ -42,7 +42,7 @@ export default async function MetasPage({ searchParams }: { searchParams: Search
   const [goalsRes, entries, linesRes, accountsRes, closuresRes, decidedRes] = await Promise.all([
     db.from("goals").select("id, name, kind, why, target_cents, target_date, is_emergency_fund, completed_at, account_id, account_mode, account_linked_on").is("archived_at", null).order("created_at"),
     fetchAll<EntryRow>((a, b) =>
-      db.from("goal_entries").select("id, goal_id, date, amount_cents, note, kind").order("date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b)),
+      db.from("goal_entries").select("id, goal_id, date, amount_cents, note, kind, transaction_id").order("date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b)),
     s.supabase.from("plan_lines").select("goal_id, amount_cents, frequency").eq("year", s.year).is("archived_at", null).not("goal_id", "is", null).order("created_at"),
     s.supabase.from("accounts").select("id, name, archived_at, balance_cents").order("sort").order("created_at"),
     s.supabase.from("month_closures").select("year, month, reopened_at, snapshot").is("reopened_at", null).order("year", { ascending: false }).order("month", { ascending: false }).limit(1),
@@ -98,7 +98,7 @@ export default async function MetasPage({ searchParams }: { searchParams: Search
         contributions.get(g.id) ?? null, plan.remainingCents, s.today,
       ),
       reached: milestonesReached(g.target_cents, plan.savedCents), next: nextMilestone(g.target_cents, plan.savedCents),
-      entries: own.filter((e) => e.amount_cents !== 0).map((e) => ({ id: e.id, date: e.date, amountCents: e.amount_cents, label: label(e) })),
+      entries: own.filter((e) => e.amount_cents !== 0).map((e) => ({ id: e.id, date: e.date, amountCents: e.amount_cents, label: label(e), editable: entryEditable({ kind: e.kind, transactionId: e.transaction_id }) })),
       savedCents: plan.savedCents,
     };
   }));

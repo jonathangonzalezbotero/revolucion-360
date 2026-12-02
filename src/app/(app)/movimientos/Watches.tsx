@@ -51,7 +51,7 @@ export function Watches({ items, max, ctx }: { items: WatchItem[]; max: number; 
       <div className={css.watchHead}>
         <h2 id="watch-h">{w.title}</h2>
         {canEdit && items.length < max ? (
-          <button type="button" className={css.dashed} aria-expanded={open} onClick={() => { setOpen(!open); setError(""); }}>{w.add}</button>
+          <button type="button" className="btn btn-secondary btn-sm" aria-expanded={open} onClick={() => { setOpen(!open); setError(""); }}>{w.add}</button>
         ) : null}
       </div>
       {items.length ? (

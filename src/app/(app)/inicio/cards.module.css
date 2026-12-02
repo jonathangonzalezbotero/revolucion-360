@@ -1,0 +1,10 @@
+/* Tarjetas de Patrimonio y Meta principal: enlaces completos, como los mosaicos de /patrimonio. */
+.pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 900px) { .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; } }
+.tile { position: relative; box-shadow: 0 1px 3px rgba(0,0,0,0.08); transition: box-shadow .15s, transform .15s, background .15s; display: flex; flex-direction: column; gap: 10px; min-height: 44px; padding: 18px 20px; background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--r-xl); color: var(--tinta); text-decoration: none; min-width: 0; }
+a.tile:active { transform: translateY(1px); box-shadow: 0 0 1px rgba(0,0,0,0.08); }
+@media (hover: hover) { a.tile:hover { background: var(--papel-3); box-shadow: 0 0 2px rgba(0,0,0,0.1); transform: translateY(1px); } }
+a.tile:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.arrow { position: absolute; top: 8px; right: 14px; font-size: 18px; line-height: 1; color: var(--gris); }
+.worth { font-size: 34px; }
+.change { font-size: 14px; }

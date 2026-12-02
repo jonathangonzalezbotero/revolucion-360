@@ -6,8 +6,8 @@ import { Empty, PageHeader } from "@/components/ui/basics";
 import { ConfirmButton, Modal, Switch, useToast } from "@/components/ui/client";
 import { formatDate, formatMoney, parseMoney, type AccountKind, type Cents, type ISODate, type MoneyFormat } from "@/lib/engine";
 import type { Result } from "@/server/action";
-import { addAccount, archiveAccount, setAccountFlags, setBalance, transfer, updateAccount } from "./actions";
-import { balanceCheck, type AccountLine, cardBalance, initialOf, KIND_COLOR, KINDS } from "./lib";
+import { addAccount, archiveAccount, linkGoal, setAccountFlags, setBalance, transfer, unlinkGoal, updateAccount } from "./actions";
+import { accountAllowsGoals, balanceCheck, type AccountLine, cardBalance, initialOf, KIND_COLOR, KINDS } from "./lib";
 import type { CuentasMessages } from "./messages";
 import css from "./cuentas.module.css";
 import { ILLU } from "@/lib/images";
@@ -17,9 +17,10 @@ export type AccountView = {
   inNetworth: boolean; inForecast: boolean; line: AccountLine | null; expectedCents: Cents; reconcile: boolean;
   last: { id: string; title: string; sub: string; amountCents: Cents }[];
 };
+export type GoalOption = { id: string; name: string; accountId: string | null; mode: "own" | "shared" | null };
 type Actions = { save: string; cancel: string; close: string };
 type Props = {
-  accounts: AccountView[]; fmt: MoneyFormat; locale: Locale; canEdit: boolean; m: CuentasMessages; t: Actions;
+  accounts: AccountView[]; goals: GoalOption[]; fmt: MoneyFormat; locale: Locale; canEdit: boolean; m: CuentasMessages; t: Actions;
   totals: { net: Cents; avail: Cents; cards: Cents; businessOut: boolean };
   company: string; auRule: boolean; companyHref: string | null; movHref: string | null;
 };
@@ -46,6 +47,44 @@ function GoalLine({ line, m, fmt }: { line: AccountLine; m: CuentasMessages; fmt
       <Link href="/metas" className="muted">{m.apart} {line.parts.map((p) => `${p.name} ${formatMoney(p.savedCents, fmt)}`).join(" · ")} · {m.free} {formatMoney(line.freeCents, fmt)}</Link>
       {line.overCents > 0 ? <span style={{ display: "block", color: "var(--rojo)", fontWeight: 600 }}>{fill(m.over, { amount: formatMoney(line.overCents, fmt) })}</span> : null}
     </span>
+  );
+}
+
+/** "¿Para qué es esta cuenta?": cada meta activa con su modo para esta cuenta. */
+function Purpose({ a, p, run, pending }: { a: AccountView; p: Props; run: Run; pending: boolean }) {
+  const { m } = p;
+  const toast = useToast();
+  const [error, setError] = useState("");
+  const [picked, setPicked] = useState<Record<string, "" | "own" | "shared">>({});
+  const modeOf = (g: GoalOption): "" | "own" | "shared" => picked[g.id] ?? (g.accountId === a.id ? g.mode ?? "shared" : "");
+  return (
+    <section aria-labelledby={`pp-${a.id}`} className="stack" style={{ borderTop: "1px solid var(--linea-2)", paddingTop: 14, gap: 10 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <h3 id={`pp-${a.id}`} style={{ fontSize: 14 }}>{m.purpose}</h3>
+        <span className="xs muted">{m.purposeSub}</span>
+      </div>
+      {p.goals.length === 0 ? <span className="small muted">{m.purposeNone} <Link href="/metas">{m.purposeGo}</Link></span> : p.goals.map((g) => {
+        const linked = g.accountId === a.id, cur = modeOf(g);
+        const same = cur === (linked ? g.mode ?? "shared" : "");
+        return (
+          <div key={g.id} className="row wrap" style={{ alignItems: "center", gap: 8 }}>
+            <label htmlFor={`pm-${a.id}-${g.id}`} style={{ fontSize: 14, fontWeight: 600, flex: "1 1 120px" }}>{g.name}</label>
+            <select id={`pm-${a.id}-${g.id}`} className="select" style={{ flex: "1 1 160px" }} value={cur} disabled={pending}
+              onChange={(e) => { setError(""); setPicked({ ...picked, [g.id]: e.target.value as "" | "own" | "shared" }); }}>
+              <option value="" disabled={linked}>{m.modeNone}</option>
+              <option value="own">{m.modeOwn}</option>
+              <option value="shared">{m.modeShared}</option>
+            </select>
+            <button type="button" className="btn btn-sm" disabled={pending || same || cur === ""} onClick={() => {
+              if (cur === "") return;
+              run(() => linkGoal({ accountId: a.id, goalId: g.id, mode: cur }), () => { setPicked((x) => { const n = { ...x }; delete n[g.id]; return n; }); toast(m.purposeSaved); }, setError);
+            }}>{m.purposeSave}</button>
+            {linked ? <button type="button" className={css.textBtn} disabled={pending} onClick={() => run(() => unlinkGoal({ goalId: g.id }), () => { setPicked((x) => { const n = { ...x }; delete n[g.id]; return n; }); toast(m.purposeRemoved); }, setError)}>{m.purposeRemove}</button> : null}
+          </div>
+        );
+      })}
+      {error ? <p role="alert" className="error">{error}</p> : null}
+    </section>
   );
 }
 
@@ -92,6 +131,7 @@ function Detail({ a, p, run, pending, sheet, onArchived }: { a: AccountView; p: 
         </ul>
       )}
       {p.movHref ? <Link href={p.movHref} style={{ fontSize: 14, fontWeight: 600 }}>{m.seeAll}</Link> : null}
+      {canEdit && accountAllowsGoals(a.kind) ? <Purpose a={a} p={p} run={run} pending={pending} /> : null}
       {canEdit ? (
         edit ? (
           <form className="stack" style={{ borderTop: "1px solid var(--linea-2)", paddingTop: 14 }} onSubmit={(e) => {

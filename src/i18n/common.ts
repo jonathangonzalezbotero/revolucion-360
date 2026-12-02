@@ -6,7 +6,7 @@ export const COMMON = {
     brand: "Revolución 360", endorsement1: "Una herramienta de", endorsement2: "Revolución del Dinero",
     nav: {
       groupMoney: "Tu plata", groupNumbers: "Entiende tus números", groupLearn: "Aprende",
-      inicio: "Inicio", plan: "Plan anual", planShort: "Plan", movimientos: "Movimientos", cuentas: "Cuentas", metas: "Metas",
+      inicio: "Inicio", plan: "Plan anual", planShort: "Plan", movimientos: "Control de gastos", cuentas: "Cuentas", metas: "Metas",
       proyeccion: "Proyección", analisis: "Análisis", deudas: "Deudas e impuestos", inversiones: "Inversiones", academia: "Academia",
       cierre: "Cierre de mes", diagnostico: "Diagnóstico", suscripcion: "Suscripción", perfil: "Mi perfil", notificaciones: "Notificaciones",
       ayuda: "Ayuda", mas: "Más", admin: "Administración", soon: "Pronto", pts: "pts", principal: "Principal", salir: "Salir",
@@ -27,7 +27,7 @@ export const COMMON = {
     brand: "Revolución 360", endorsement1: "A tool by", endorsement2: "Revolución del Dinero",
     nav: {
       groupMoney: "Your money", groupNumbers: "Understand your numbers", groupLearn: "Learn",
-      inicio: "Home", plan: "Yearly plan", planShort: "Plan", movimientos: "Transactions", cuentas: "Accounts", metas: "Goals",
+      inicio: "Home", plan: "Yearly plan", planShort: "Plan", movimientos: "Spending tracker", cuentas: "Accounts", metas: "Goals",
       proyeccion: "Forecast", analisis: "Insights", deudas: "Debts & taxes", inversiones: "Investments", academia: "Academy",
       cierre: "Month close", diagnostico: "Check-up", suscripcion: "Subscription", perfil: "My profile", notificaciones: "Notifications",
       ayuda: "Help", mas: "More", admin: "Admin", soon: "Soon", pts: "pts", principal: "Main", salir: "Sign out",

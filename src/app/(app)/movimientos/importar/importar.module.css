@@ -98,7 +98,7 @@
   .revTable td:nth-child(5) { grid-area: cat; }
 
   .rules > li { align-items: flex-start; }
-  .ruleForm { grid-template-columns: 1fr; }
+  .ruleForm { grid-template-columns: minmax(0, 1fr); }
   .done { padding: 24px 0; }
   .doneTitle { font-size: 24px; }
   .doneGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -4,13 +4,14 @@ import type { Messages } from "@/i18n";
 export const A = {
   es: {
     nav: {
-      label: "Administración", brand: "Revolución 360", admin: "Administración", back: "‹ Volver a la app",
+      label: "Administración", brand: "Revolución 360", admin: "Administración", back: "Volver a la app",
       resumen: "Resumen", usuarios: "Usuarios y accesos", grupos: "Grupos", menu: "Menú y funciones", academia: "Academia",
       planes: "Planes y precios", paises: "Contenido por país", soporte: "Soporte y privacidad", actividad: "Registro de actividad",
       privacy: "Este panel no muestra los datos financieros de los usuarios.",
       contactos: "Contactos", campanas: "Campañas de correo", automatizaciones: "Automatizaciones", soon: "Próximamente",
       retos: "Retos", conexiones: "Conexiones web",
-      gUsuarios: "Usuarios y pagos", gApp: "La app", gCrm: "CRM y correos", gControl: "Control",
+      gUsuarios: "Usuarios", gContenido: "Contenido", gComunicacion: "Comunicación", gNegocio: "Negocio", gSistema: "Sistema",
+      menuOpen: "Abrir el menú", menuClose: "Cerrar el menú", menuTitle: "Menú de administración",
       noAccess: "Esta sección no es para tu rol", noAccessSub: "Tu rol de administrador no incluye esta sección. Si la necesitas, pídesela al dueño del panel.", toResumen: "Ir al resumen",
     },
     states: { free: "Sin activar", trial: "Prueba", pro: "Pagando", alumno: "Acceso alumno", fundador: "Acceso fundador", read_only: "Solo lectura", first_month: "Primer mes", monthly: "Mensual", yearly: "Anual" } as Record<string, string>,
@@ -79,13 +80,14 @@ export const A = {
   },
   en: {
     nav: {
-      label: "Administration", brand: "Revolución 360", admin: "Administration", back: "‹ Back to the app",
+      label: "Administration", brand: "Revolución 360", admin: "Administration", back: "Back to the app",
       resumen: "Overview", usuarios: "Users and access", grupos: "Groups", menu: "Menu and features", academia: "Academy",
       planes: "Plans and pricing", paises: "Content by country", soporte: "Support and privacy", actividad: "Activity log",
       privacy: "This panel doesn't show users' financial data.",
       contactos: "Contacts", campanas: "Email campaigns", automatizaciones: "Automations", soon: "Coming soon",
       retos: "Challenges", conexiones: "Web connections",
-      gUsuarios: "Users and payments", gApp: "The app", gCrm: "CRM and email", gControl: "Control",
+      gUsuarios: "Users", gContenido: "Content", gComunicacion: "Communication", gNegocio: "Business", gSistema: "System",
+      menuOpen: "Open the menu", menuClose: "Close the menu", menuTitle: "Administration menu",
       noAccess: "This section isn't part of your role", noAccessSub: "Your administrator role doesn't include this section. If you need it, ask the panel owner.", toResumen: "Go to the overview",
     },
     states: { free: "Not activated", trial: "Trial", pro: "Paying", alumno: "Student access", fundador: "Founder access", read_only: "Read only", first_month: "First month", monthly: "Monthly", yearly: "Yearly" } as Record<string, string>,

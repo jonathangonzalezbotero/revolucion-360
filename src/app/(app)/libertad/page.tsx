@@ -81,7 +81,6 @@ export default async function LibertadPage() {
     <main className="page">
       <header className="page-header">
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <Link href="/patrimonio" style={{ fontSize: 14, fontWeight: 600, alignSelf: "flex-start" }}>{m.back}</Link>
           <h1>{m.title}</h1>
         </div>
       </header>

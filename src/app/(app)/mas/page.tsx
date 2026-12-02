@@ -5,6 +5,7 @@ import { fill } from "@/i18n";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { requireUser } from "@/server/session";
 import { signOut } from "@/app/(auth)/actions";
+import { InstallHelp } from "@/components/pwa/Pwa";
 import { M as PM } from "../perfil/messages";
 import { M } from "./messages";
 import css from "./mas.module.css";
@@ -74,6 +75,7 @@ export default async function MasPage() {
           </form>
         ))}
       </section>
+      <div className="card" style={{ padding: 16 }}><InstallHelp locale={s.locale} /></div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 4px" }}>
         <Image src="/brand/sello.png" alt="Revolución del Dinero" width={36} height={36} />
         <span className="xs muted">{s.t.endorsement1} <strong style={{ color: "var(--tinta)" }}>{s.t.endorsement2}</strong></span>

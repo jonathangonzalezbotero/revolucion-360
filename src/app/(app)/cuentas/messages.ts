@@ -26,6 +26,11 @@ export const M = {
     soonTitle: "Próximamente", soonText: "Esta sección todavía no está disponible. Te avisamos cuando abra.", goHome: "Ir a Inicio",
     forGoal: "Para: {goal} · {pct} %", apart: "Apartado:", free: "Libre", over: "Apartaste {amount} más de lo que hay", toNet: "Ver mi patrimonio",
     errSame: "Elige dos cuentas distintas.", errBalance: "Falta el saldo.",
+    purpose: "¿Para qué es esta cuenta?", purposeSub: "Une esta cuenta a tus metas. Con \"solo para esta meta\", el saldo de la cuenta es lo que llevas ahorrado.",
+    purposeNone: "Aún no tienes metas activas.", purposeGo: "Crear una meta", modeOwn: "Solo para esta meta", modeShared: "La comparto con otras metas", modeNone: "Sin unir",
+    purposeSave: "Guardar", purposeRemove: "Quitar", purposeSaved: "Listo, tu meta quedó unida a esta cuenta.", purposeRemoved: "Quitamos el vínculo.",
+    errLinkKind: "Las tarjetas y las cuentas de empresa no guardan metas.", errLinkOwn: "Esta cuenta ya es solo para \"{goal}\". Quítala de esa meta para unir otra.",
+    errLinkShared: "\"{goal}\" ya usa esta cuenta. Para que sea solo de una meta, las demás tienen que salir primero.",
   },
   en: {
     title: "Accounts", eyebrow: "Your banks, cards and cash", eyebrowShort: "Banks, cards and cash",
@@ -52,6 +57,11 @@ export const M = {
     soonTitle: "Coming soon", soonText: "This section isn't available yet. We'll let you know when it opens.", goHome: "Go to Home",
     forGoal: "For: {goal} · {pct} %", apart: "Set aside:", free: "Free", over: "You set aside {amount} more than there is", toNet: "See my net worth",
     errSame: "Pick two different accounts.", errBalance: "The balance is missing.",
+    purpose: "What is this account for?", purposeSub: "Link this account to your goals. With \"Only for this goal\", the account balance is what you've saved.",
+    purposeNone: "You don't have active goals yet.", purposeGo: "Create a goal", modeOwn: "Only for this goal", modeShared: "I share it with other goals", modeNone: "Not linked",
+    purposeSave: "Save", purposeRemove: "Remove", purposeSaved: "Done, your goal is now linked to this account.", purposeRemoved: "Link removed.",
+    errLinkKind: "Cards and company accounts can't hold goals.", errLinkOwn: "This account is already only for \"{goal}\". Remove it from that goal to link another.",
+    errLinkShared: "\"{goal}\" already uses this account. For it to be only one goal's, the others have to leave first.",
   },
 } satisfies Messages<unknown>;
 export type CuentasMessages = (typeof M)["es"];

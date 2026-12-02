@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueToPay, incomeToday, isHiddenToday, perDay } from "@/app/(app)/inicio/lib";
+import { dueToPay, firstName, goalProgress, incomeToday, isHiddenToday, perDay, yearSeries } from "@/app/(app)/inicio/lib";
 import type { MonthAvailable } from "@/lib/engine/habito";
 
 const ok = (remainingCents: number, daysLeft: number): MonthAvailable => ({ state: "ok", remainingCents, daysLeft, budgetCents: remainingCents, spentCents: 0 });
@@ -56,5 +56,50 @@ describe("Todavía no", () => {
     expect(isHiddenToday("2026-12-01", "2026-12-01")).toBe(true);
     expect(isHiddenToday("2026-12-01", "2026-12-02")).toBe(false);
     expect(isHiddenToday(null, "2026-12-02")).toBe(false);
+  });
+});
+
+describe("goalProgress", () => {
+  it("AC3: meta sin monto no tiene porcentaje", () => {
+    expect(goalProgress(0, 0)).toEqual({ hasTarget: false, percent: null });
+  });
+  it("meta con monto muestra el porcentaje", () => {
+    expect(goalProgress(200_000, 0.7)).toEqual({ hasTarget: true, percent: 70 });
+  });
+});
+
+describe("firstName", () => {
+  it("usa solo el primer nombre", () => {
+    expect(firstName("Jonathan Alexander Gonzalez Botero")).toBe("Jonathan");
+    expect(firstName("  Ana ")).toBe("Ana");
+    expect(firstName("")).toBe("");
+    expect(firstName(null)).toBe("");
+  });
+});
+
+describe("yearSeries (meses antes de empezar)", () => {
+  const lines = [{ id: "s", kind: "income" as const }, { id: "a", kind: "expense" as const }];
+  const cells = Array.from({ length: 12 }, (_, i) => [
+    { lineId: "s", month: i + 1, amountCents: 1_000_00, manual: false },
+    { lineId: "a", month: i + 1, amountCents: 400_00, manual: false },
+  ]).flat();
+  it("AC1: plan creado en diciembre -> ene-nov antes de empezar y el total es solo de diciembre", () => {
+    const r = yearSeries(lines, cells, 12);
+    expect(r.points.slice(0, 11).every((p) => p.before && !p.counted)).toBe(true);
+    expect(r.points[11]).toMatchObject({ before: false, counted: true, net: 600_00 });
+    expect(r.total).toEqual({ income: 1_000_00, expense: 400_00, net: 600_00 });
+    expect(r.fromStart).toBe(true);
+  });
+  it("inicio en enero: todo cuenta", () => {
+    const r = yearSeries(lines, cells, 1);
+    expect(r.points.every((p) => p.counted && !p.before)).toBe(true);
+    expect(r.total.net).toBe(7_200_00);
+    expect(r.fromStart).toBe(false);
+  });
+  it("un mes anterior con celda a mano cuenta", () => {
+    const c = cells.map((x) => (x.lineId === "a" && x.month === 6 ? { ...x, manual: true } : x));
+    const r = yearSeries(lines, c, 12);
+    expect(r.points[5]).toMatchObject({ before: false, counted: true });
+    expect(r.total.net).toBe(1_200_00);
   });
 });

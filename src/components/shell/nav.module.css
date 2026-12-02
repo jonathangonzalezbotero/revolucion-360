@@ -1,12 +1,37 @@
-/* Sub-menú de Flujo de caja (mockup Plan-movil): píldoras de 44px, la actual en tinta. */
-.sub { display: flex; gap: 8px; overflow-x: auto; padding: 14px 48px 0; margin: 0; scrollbar-width: none; }
-.sub::-webkit-scrollbar { display: none; }
-.pill { text-decoration: none; flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 999px; font-size: 14px; white-space: nowrap; background: var(--blanco); color: #3A3D36; font-weight: 500; border: 1px solid var(--linea); }
-.pill[data-on] { background: var(--tinta); color: #fff; font-weight: 600; border-color: var(--tinta); }
-.pill:hover:not([data-on]) { background: var(--papel-3); }
-.pillSoon { color: var(--gris-4); background: transparent; }
-.pillSoon small { font-size: 11px; }
-@media (max-width: 899px) { .sub { padding: 14px 16px 0; } }
+/* Barra superior fija (todas las pantallas): título o "‹ Grupo" a la izquierda; campana y foto a la derecha. */
+.bar { position: sticky; top: 0; z-index: 45; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 60px; padding: env(safe-area-inset-top) 24px 0 48px; background: var(--papel); border-bottom: 1px solid var(--linea); }
+.left { display: flex; align-items: center; min-width: 0; }
+.title { margin: 0; font-size: 17px; font-weight: 600; color: var(--tinta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.back { text-decoration: none; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 10px 0 0; font-size: 16px; font-weight: 600; color: var(--tinta); white-space: nowrap; }
+.back:hover { text-decoration: underline; }
+.logo { display: none; height: 32px; width: auto; }
+.homeTitle { display: block; }
+.right { display: flex; align-items: center; gap: 4px; flex: none; }
+.btn { position: relative; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--gris-2); cursor: pointer; padding: 0; text-decoration: none; }
+.btn:hover { background: var(--papel-3); }
+.btn[aria-expanded="true"] { background: var(--seleccion); }
+.dot { position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--amarillo); box-shadow: 0 0 0 2px var(--papel); }
+.scrim { position: fixed; inset: 0; z-index: 60; background: rgba(20, 22, 18, .32); }
+.panel { position: fixed; z-index: 61; top: 64px; right: 24px; width: 340px; max-height: calc(100dvh - 80px); overflow-y: auto; background: var(--blanco); border: 1px solid var(--linea); border-radius: 16px; box-shadow: 0 16px 40px rgba(20, 22, 18, .18); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.panelHead { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 0; }
+.profile { flex: 1; min-width: 0; text-decoration: none; color: var(--tinta); display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; min-height: 44px; }
+.profile:hover, .item:hover { background: var(--papel-3); }
+.who { display: flex; flex-direction: column; min-width: 0; }
+.who strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who span { font-size: 12px; color: var(--gris-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item { width: 100%; text-align: left; font: inherit; border: 0; background: transparent; cursor: pointer; text-decoration: none; color: var(--tinta); display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 14px; font-weight: 500; }
+.sep { height: 1px; background: var(--linea); margin: 4px 0; }
+.install { border-radius: 10px; }
+.install summary { list-style: none; }
+.install summary::-webkit-details-marker { display: none; }
+.install[open] { background: var(--papel-2); }
+.installBody { padding: 4px 14px 14px; }
+@media (max-width: 899px) {
+  .bar { padding: env(safe-area-inset-top) 12px 0 16px; }
+  .logo { display: block; }
+  .homeTitle { display: none; }
+  .panel { top: 0; left: 0; right: 0; width: auto; max-height: 88dvh; border-radius: 0 0 20px 20px; border-width: 0 0 1px; padding: max(8px, env(safe-area-inset-top)) 12px 14px; }
+}
 
 /* Barra inferior (mockup Inicio-movil): botón central redondo amarillo. */
 .plusSlot { display: flex; justify-content: center; align-items: center; }

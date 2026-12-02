@@ -16,9 +16,7 @@ export default async function ImportarPage() {
   if (s.config.menu.movimientos === "off") redirect("/inicio");
 
   const header = (
-    <PageHeader title={m.title} eyebrow={m.eyebrow}>
-      <Link href="/movimientos" style={{ fontSize: 14, fontWeight: 600 }}>{m.back}</Link>
-    </PageHeader>
+    <PageHeader title={m.title} eyebrow={m.eyebrow} />
   );
   const gate = (body: React.ReactNode) => <main className="page">{header}{body}</main>;
 

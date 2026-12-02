@@ -22,8 +22,9 @@ export const M = {
     },
     investments: {
       title: "Tus inversiones", text: "Lo que tienes invertido hoy: ETF, acciones, cripto, propiedad o tu super. Suma a tu patrimonio.",
-      name: "Nombre", namePh: "Ej. Stake · ETF, mi casa", type: "Tipo", value: "Vale hoy",
-      kinds: { etf: "ETF", stocks: "Acciones", crypto: "Cripto", fund: "Fondo", retirement: "Super o jubilación", property: "Propiedad", other: "Otro" },
+      name: "Nombre", namePh: "Ej. VOO, Bitcoin, mi casa", type: "Tipo", put: "¿Cuánto has puesto?", value: "Vale hoy (opcional)", valueHint: "Si lo dejas vacío, vale lo que pusiste.",
+      platform: "Plataforma", platformOther: "Otra", platformOtherPh: "¿Cuál?",
+      kinds: { etf: "ETF", stocks: "Acciones", crypto: "Cripto", fund: "Fondo de inversión", retirement: "Super o jubilación", property: "Propiedad", other: "Otro" },
       belonging: "Es un bien (casa, carro)", belongingNote: "Un bien suma a tu patrimonio, pero no cuenta como invertido.",
       add: "+ Agregar inversión", remove: "Quitar inversión",
     },
@@ -117,8 +118,9 @@ export const M = {
     },
     investments: {
       title: "Your investments", text: "What you have invested today: ETFs, shares, crypto, property or your super. It adds to your net worth.",
-      name: "Name", namePh: "E.g. Stake · ETF, my house", type: "Type", value: "Worth today",
-      kinds: { etf: "ETF", stocks: "Shares", crypto: "Crypto", fund: "Fund", retirement: "Super or retirement", property: "Property", other: "Other" },
+      name: "Name", namePh: "E.g. VOO, Bitcoin, my house", type: "Type", put: "How much have you put in?", value: "Worth today (optional)", valueHint: "If you leave it empty, it's worth what you put in.",
+      platform: "Platform", platformOther: "Other", platformOtherPh: "Which one?",
+      kinds: { etf: "ETF", stocks: "Shares", crypto: "Crypto", fund: "Investment fund", retirement: "Super or retirement", property: "Property", other: "Other" },
       belonging: "It's an asset I own (house, car)", belongingNote: "An asset adds to your net worth but doesn't count as invested.",
       add: "+ Add investment", remove: "Remove investment",
     },

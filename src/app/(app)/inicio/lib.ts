@@ -1,5 +1,6 @@
 import { cellMap, cellOf, payDatesInMonth, type Cents, type ISODate, type PlanCell, type PlanLine } from "@/lib/engine";
 import { incomePaymentCents } from "../dia-de-pago/lib";
+import { flowFrom, isBeforeStart } from "../plan/lib";
 import type { MonthAvailable } from "@/lib/engine/habito";
 
 export type PerDay =
@@ -60,3 +61,25 @@ export function incomeToday(o: { lines: readonly LineLite[]; cells: PlanCell[]; 
 /** Clave de "Todavía no": se esconde solo hoy; mañana la fecha ya no coincide y vuelve. */
 export const hideKey = (lineId: string) => `inicio-no:${lineId}`;
 export const isHiddenToday = (stored: string | null, today: ISODate) => stored === today;
+
+/** Solo el primer nombre: "Jonathan Alexander Gonzalez Botero" -> "Jonathan". */
+export const firstName = (name: string | null | undefined) => (name ?? "").trim().split(/\s+/)[0] ?? "";
+
+/** Meta con o sin monto: sin monto (0) no hay porcentaje ni barra ni "de $0". */
+export function goalProgress(targetCents: Cents, progress: number): { hasTarget: boolean; percent: number | null } {
+  if (!(targetCents > 0)) return { hasTarget: false, percent: null };
+  return { hasTarget: true, percent: Math.round(progress * 100) };
+}
+
+export type YearPoint = { month: number; income: Cents; expense: Cents; net: Cents; counted: boolean; before: boolean };
+export type YearSeries = { points: YearPoint[]; total: { income: Cents; expense: Cents; net: Cents }; startMonth: number; fromStart: boolean };
+
+/**
+ * Serie del gráfico del año con la regla de "meses antes de empezar" del Plan anual: los meses anteriores al inicio del plan
+ * (y sin nada escrito a mano) salen con `before` y NO suman al total. `fromStart` = el año no arranca en enero.
+ */
+export function yearSeries(lines: Pick<PlanLine, "id" | "kind">[], cells: PlanCell[], startMonth: number): YearSeries {
+  const f = flowFrom(lines, cells, startMonth);
+  const points = f.months.map((x, i) => ({ month: i + 1, income: x.income, expense: x.expense, net: x.net, counted: x.counted, before: isBeforeStart(i + 1, startMonth, f.counted) }));
+  return { points, total: f.total, startMonth, fromStart: startMonth > 1 };
+}

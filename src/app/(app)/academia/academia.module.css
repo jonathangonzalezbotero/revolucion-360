@@ -62,7 +62,8 @@
   .heroBody { flex-basis: 100%; padding: 20px; }
   .heroTitle { font-size: 22px; }
   .gam { padding: 16px; }
-  .cards { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x mandatory; }
+  .cards { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .cards::-webkit-scrollbar { display: none; }
   .cards > .card { flex: none; width: 270px; scroll-snap-align: start; }
   .reco { padding: 16px; }
   .box { padding: 16px; }

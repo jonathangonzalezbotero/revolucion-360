@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { expectedBalance, goalPlan, monthsUntil, type AccountLite } from "@/lib/engine";
 import { balanceCheck, cardBalance, defaultsFor, initialOf, KINDS, transferBalances, transferError, transferRows } from "@/app/(app)/cuentas/lib";
 import {
-  accountConflict, atFreeLimit, canUse, customKind, endOfMonth, fundTaken, goalStatus, isYm, kindLabel, monthOptions, objectiveSuggestions, pendingMilestones, planRange, resolveAccount, resolveFund, resolveTargetDate, savedFor, sortGoals, typeOf, whenLabel, ymOf,
+  accountConflict, atFreeLimit, canUse, customKind, endOfMonth, entryEditable, fundTaken, goalStatus, groupByMonth, HISTORY_RECENT, isYm, kindLabel, monthOptions, objectiveSuggestions, pendingMilestones, planRange, resolveAccount, resolveFund, resolveTargetDate, savedFor, sortGoals, typeOf, visibleEntries, whenLabel, ymOf,
 } from "@/app/(app)/metas/lib";
 import { wantedEntries, type SyncGoal, type SyncTx } from "@/lib/engine/metas";
 import { readObjectives, withObjectives, withoutObjective } from "@/app/(onboarding)/bienvenida/lib";
@@ -287,5 +287,50 @@ describe("metas: cuenta propia, fondo y hitos (reglas nuevas)", () => {
     expect(pendingMilestones("g", [25, 50, 75], new Set(["g:25", "x:50"]))).toEqual([50, 75]);
     expect(pendingMilestones("g", [25], new Set(["g:25"]))).toEqual([]);
     expect(pendingMilestones("g", [], new Set())).toEqual([]);
+  });
+});
+
+describe("historial de metas: qué aportes se editan", () => {
+  it("solo los hechos a mano (manual o used sin movimiento)", () => {
+    expect(entryEditable({ kind: "manual", transactionId: null })).toBe(true);
+    expect(entryEditable({ kind: "used", transactionId: null })).toBe(true);
+  });
+  it("nunca los automáticos, los que vienen de un movimiento ni lo que sobró", () => {
+    expect(entryEditable({ kind: "auto", transactionId: null })).toBe(false);
+    expect(entryEditable({ kind: "tx_in", transactionId: "t1" })).toBe(false);
+    expect(entryEditable({ kind: "leftover", transactionId: null })).toBe(false);
+    expect(entryEditable({ kind: "manual", transactionId: "t1" })).toBe(false);
+    expect(entryEditable({ kind: "used", transactionId: "t1" })).toBe(false);
+  });
+});
+
+describe("historial de metas: cuántos aportes se ven", () => {
+  const list = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+  it("muestra los últimos 5 y dice cuántos quedan ocultos", () => {
+    expect(visibleEntries(list(12), false)).toEqual({ shown: [1, 2, 3, 4, 5], hidden: 7 });
+  });
+  it("con 5 o menos se ven todos", () => {
+    expect(visibleEntries(list(5), false)).toEqual({ shown: list(5), hidden: 0 });
+    expect(visibleEntries([], false)).toEqual({ shown: [], hidden: 0 });
+  });
+  it("Ver todo muestra todos", () => {
+    expect(visibleEntries(list(12), true)).toEqual({ shown: list(12), hidden: 0 });
+  });
+});
+
+describe("historial de una meta por meses", () => {
+  const e = (id: string, date: string, amountCents: number) => ({ id, date, amountCents });
+  it("agrupa por mes, el más reciente primero, con el total con signo", () => {
+    const g = groupByMonth([e("a", "2026-11-20", 20000), e("b", "2026-11-03", 10000), e("c", "2026-10-15", 50000), e("d", "2026-10-01", -20000), e("e", "2025-12-31", 7000)]);
+    expect(g.map((x) => [x.key, x.year, x.month, x.totalCents, x.entries.length])).toEqual([["2026-11", 2026, 11, 30000, 2], ["2026-10", 2026, 10, 30000, 2], ["2025-12", 2025, 12, 7000, 1]]);
+  });
+  it("conserva el orden recibido dentro del mes y ordena meses aunque lleguen mezclados", () => {
+    const g = groupByMonth([e("a", "2026-09-02", 1), e("b", "2026-11-02", 2), e("c", "2026-09-01", 3)]);
+    expect(g.map((x) => x.key)).toEqual(["2026-11", "2026-09"]);
+    expect(g[1].entries.map((x) => x.id)).toEqual(["a", "c"]);
+  });
+  it("sin movimientos no hay grupos; la lista reciente muestra hasta 20", () => {
+    expect(groupByMonth([])).toEqual([]);
+    expect(HISTORY_RECENT).toBe(20);
   });
 });

@@ -9,6 +9,7 @@ import { abonosByLine, clampYear, linkedByMonth, marksByLine, monthState, toCell
 import { M } from "./messages";
 import { loadFixedInput } from "../repaso/data";
 import { PlanGrid } from "./PlanGrid";
+import { loadPlanStartMonth } from "./start";
 import { Soon } from "./Soon";
 
 export const metadata: Metadata = { title: "Plan anual" };
@@ -19,6 +20,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   if (s.config.menu.plan !== "on") return <Soon title={s.t.nav.plan} t={m.soon} />;
   const year = clampYear((await searchParams).anio, s.year);
   const plan = await loadPlan(s, year);
+  const startMonth = await loadPlanStartMonth(s, year);
 
   if (plan.lines.length === 0) {
     return (
@@ -71,7 +73,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 
   return (
     <main className="page" style={{ maxWidth: 1280 }}>
-      <PlanGrid key={year} year={year} curYear={s.year} defaultMonth={year === s.year ? s.month : 1} canEdit={s.canEdit} nextExists={(next?.count ?? 0) > 0}
+      <PlanGrid key={year} year={year} curYear={s.year} defaultMonth={year === s.year ? s.month : 1} canEdit={s.canEdit} startMonth={startMonth} nextExists={(next?.count ?? 0) > 0}
         states={Array.from({ length: 12 }, (_, i) => monthState(year, i + 1, s.year, s.month))}
         categories={plan.categories} lines={lines} auto={auto} cells={toCellState(lines, plan.cells)} fmt={s.fmt} locale={s.locale} m={m}
         linked={linked} marks={marksByLine(lines.map((l) => l.id), plan.marks)} linkedCount={linkedCount} links={links}

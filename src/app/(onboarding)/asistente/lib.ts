@@ -61,8 +61,8 @@ export const AnswersSchema = z.object({
   })).max(MAX_ROWS),
   /** Cuentas NUEVAS (las que ya existen se muestran aparte y no se tocan). Un borrador viejo no las trae. */
   accounts: z.array(z.object({ key: z.string().min(1).max(60), name, kind: z.enum(ACCOUNT_KINDS), amount: money })).max(MAX_ROWS).default([]),
-  /** Inversiones y bienes NUEVOS. `belonging` = bien (casa, carro). */
-  investments: z.array(z.object({ name, kind: z.enum(ASSET_KINDS), amount: money, belonging: z.boolean() })).max(MAX_ROWS).default([]),
+  /** Inversiones y bienes NUEVOS. `put` = lo que has puesto; `amount` = vale hoy (opcional: vacío = lo puesto). `belonging` = bien (casa, carro). */
+  investments: z.array(z.object({ name, kind: z.enum(ASSET_KINDS), amount: money, put: money.default(""), platform: z.string().max(40).default(""), belonging: z.boolean() })).max(MAX_ROWS).default([]),
 });
 export type Answers = z.infer<typeof AnswersSchema>;
 
@@ -142,7 +142,14 @@ export type LineDraft = {
 export type DebtDraft = { name: string; kind: DebtKind; paymentCents: Cents; paymentFrequency: Freq; balanceCents?: Cents; rateBps?: number; lineId?: string };
 /** La cuenta de empresa nace fuera del patrimonio y del pronóstico (esa plata no es tuya). Tarjeta en negativo. */
 export type AccountDraft = { key: string; name: string; kind: AccountKindKey; balanceCents: Cents; inNetworth: boolean; inForecast: boolean };
-export type AssetDraft = { name: string; kind: AssetKindKey; valueCents: Cents; belonging: boolean };
+export type AssetDraft = { name: string; kind: AssetKindKey; valueCents: Cents; putCents: Cents; platform: string | null; belonging: boolean };
+export const PLATFORMS = ["Stake", "CommSec", "Binance", "Raiz", "Spaceship"] as const;
+
+/** Fila de `asset_operations` con la que arranca un activo nuevo: lo que pusiste, por saldo (sin cantidad ni precio por unidad). Sin nada puesto, no hay fila. */
+export function initialOperation(x: Pick<AssetDraft, "putCents">, userId: string, assetId: string, today: ISODate) {
+  if (x.putCents <= 0) return null;
+  return { user_id: userId, asset_id: assetId, date: today, kind: "buy" as const, amount_cents: x.putCents, source: "manual" as const, quantity: null, unit_price_cents: null };
+}
 /** `month`: el mes que escribió ("2027-06" o vacío), para saber si la cambió aunque la fecha ya haya pasado. */
 export type GoalDraft = {
   name: string; targetCents: Cents; targetDate: ISODate | null; month: string; lineId?: string;
@@ -206,9 +213,13 @@ export function buildDrafts(a: Answers, ctx: Ctx): Drafts {
     accounts.push({ key: r.key, name: name || labels.accountKinds?.[r.kind] || r.kind, kind: r.kind, balanceCents, inNetworth: !business, inForecast: !business });
   }
   for (const r of a.investments ?? []) {
-    const name = r.name.trim(), valueCents = cents(r.amount);
+    const name = r.name.trim(), vale = cents(r.amount);
+    // Un borrador viejo solo tenía "vale hoy": sin "puesto", se toma ese valor como lo puesto.
+    const putCents = cents(r.put ?? "") || vale;
+    const valueCents = vale || putCents; // vale hoy vacío = lo que pusiste
     if (!name && valueCents <= 0) continue;
-    assets.push({ name: name || labels.assetKinds?.[r.kind] || r.kind, kind: r.kind, valueCents, belonging: r.belonging });
+    const platform = r.belonging ? "" : (r.platform ?? "").trim().slice(0, 40);
+    assets.push({ name: name || labels.assetKinds?.[r.kind] || r.kind, kind: r.kind, valueCents, putCents, platform: platform || null, belonging: r.belonging });
   }
 
   let mainFrequency: Freq | null = null, freelance = false;

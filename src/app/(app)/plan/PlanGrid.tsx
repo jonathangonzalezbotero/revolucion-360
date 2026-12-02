@@ -2,16 +2,16 @@
 import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fill } from "@/i18n";
-import { annualTotals, formatMoney, monthName, monthShort, parseMoney, yearTotals, type MoneyFormat } from "@/lib/engine";
+import { formatMoney, monthName, monthShort, parseMoney, type MoneyFormat } from "@/lib/engine";
 import { PageHeader } from "@/components/ui/basics";
 import { Icon } from "@/components/ui/Icon";
 import { Modal, useToast } from "@/components/ui/client";
 import type { Category } from "@/server/data";
 import { saveCell, toggleMark } from "./actions";
 import {
-  buildGroups, canToggle, cellStatus, cellText, isClosedCell, type Abono, type AbonoState, compactNet, extraPays, isPaid, monthHref, negativeMonths, NORMAL_PAYS, parseCell, patchCell, patchMark, planHref, toPlanCells,
+  buildGroups, canMarkCell, cellStatus, cellText, isClosedCell, type Abono, type AbonoState, compactNet, extraPays, isPaid, monthHref, negativeMonths, NORMAL_PAYS, parseCell, patchCell, patchMark, planHref, toPlanCells,
   type CellState, type GridGroup, type LineLite, type LinkedState, type LinkOptions, type MarkState, type MonthState, type SavedLine,
-  flowText,
+  flowFrom, flowText, shouldCloseActive,
 } from "./lib";
 import { AddForm, EditForm, type FormText } from "./LineForms";
 import { AbonoPanel, type AbonoTarget } from "./Abonos";
@@ -24,6 +24,8 @@ import css from "./plan.module.css";
 type Locale = "es" | "en";
 type Props = {
   year: number; curYear: number; defaultMonth: number; states: MonthState[]; canEdit: boolean; nextExists: boolean;
+  /** Mes (1–12) en que empezó el plan (`planStartMonth`): los anteriores sin celdas a mano salen "Antes de empezar" y no suman. */
+  startMonth: number;
   categories: Category[]; lines: LineLite[]; cells: CellState;
   /** Cómo clasifica hoy la regla automática cada línea de gasto (null = del día a día). Viene fresca del servidor en cada refresco. */
   auto: Record<string, FixedReason | null>; fmt: MoneyFormat; locale: Locale; m: PlanText; t: FormText & { close: string };
@@ -72,10 +74,16 @@ export function PlanGrid(props: Props) {
   const inlineRef = useRef<HTMLElement>(null);
   const linked = props.linked;
 
-  const groups = useMemo(() => buildGroups(categories, lines, cells), [categories, lines, cells]);
+  const startMonth = props.startMonth;
   const planCells = useMemo(() => toPlanCells(cells), [cells]);
-  const months = useMemo(() => yearTotals(lines, planCells), [lines, planCells]);
-  const annual = useMemo(() => annualTotals(lines, planCells), [lines, planCells]);
+  const flow = useMemo(() => flowFrom(lines, planCells, startMonth), [lines, planCells, startMonth]);
+  const months = flow.months, annual = flow.total;
+  const groups = useMemo(() => buildGroups(categories, lines, cells, flow.counted), [categories, lines, cells, flow.counted]);
+  // Columnas "Antes de empezar": array estable (solo cambia cuando cambia cuáles son) para no repintar todas las filas.
+  const beforeKey = months.map((x, i) => (!x.counted && i + 1 < startMonth ? "1" : "0")).join("");
+  const before = useMemo(() => beforeKey.split("").map((x) => x === "1"), [beforeKey]);
+  const countedN = months.filter((x) => x.counted).length;
+  const fromName = startMonth > 1 ? (locale === "es" ? monthName(startMonth, locale).toLowerCase() : monthName(startMonth, locale)) : "";
   const rowIndex = useMemo(() => new Map(groups.flatMap((g) => g.rows).map((r, i) => [r.line.id, i])), [groups]);
   const neg = negativeMonths(months);
 
@@ -162,7 +170,7 @@ export function PlanGrid(props: Props) {
   const editLine = editing ? lines.find((l) => l.id === editing) : undefined;
   const addProps = { year, defaultMonth, categories, links: props.links, fmt, locale, m, t, onCancel: () => setAdding(null), onAdded, onCategory, initialCat: adding?.cat };
   const showPast = canEdit && (year < curYear || (year === curYear && defaultMonth > 1));
-  const rowProps = { states, fresh, canEdit, fmt, locale, m, onCommit: commit, onEdit: openEdit, onMark: mark, markable, linked, marks, closes, abonos: props.abonos, onAbono: openAbono, onAddIn: addIn, toast };
+  const rowProps = { states, before, fresh, canEdit, fmt, locale, m, onCommit: commit, onEdit: openEdit, onMark: mark, markable, linked, marks, closes, abonos: props.abonos, onAbono: openAbono, onAddIn: addIn, toast };
   const abonoLine = abonoAt ? lines.find((l) => l.id === abonoAt.lineId) : undefined;
   const money = (v: number) => formatMoney(v, fmt);
 
@@ -195,18 +203,20 @@ export function PlanGrid(props: Props) {
       </Modal>
 
       <section aria-label={m.totals.aria} className={`${css.totals} only-desktop`}>
-        <div className={`${css.total} ${css.totalLead}`}><span>{m.totals.income}</span><span className="num big">{money(annual.income)}</span></div>
-        <div className={css.total}><span>{m.totals.expense}</span><span className="num big">{money(annual.expense)}</span></div>
-        <div className={css.total}><span>{annual.net < 0 ? m.totals.netNeg : m.totals.net}</span><span className={`num big ${annual.net < 0 ? css.warn : ""}`}>{flowText(annual.net, money)}</span></div>
-        <div className={css.total}><span>{m.totals.negMonths}</span><span className={`num big ${neg > 0 ? css.warn : ""}`}>{fill(m.totals.ofTwelve, { n: neg })}</span></div>
+        <div className={`${css.total} ${css.totalLead}`}><span>{fromName ? fill(m.totals.incomeFrom, { month: fromName }) : m.totals.income}</span><span className="num big">{money(annual.income)}</span></div>
+        <div className={css.total}><span>{fromName ? fill(m.totals.expenseFrom, { month: fromName }) : m.totals.expense}</span><span className="num big">{money(annual.expense)}</span></div>
+        <div className={css.total}><span>{fromName ? fill(m.totals.netFrom, { month: fromName }) : annual.net < 0 ? m.totals.netNeg : m.totals.net}</span><span className={`num big ${annual.net < 0 ? css.warn : ""}`}>{flowText(annual.net, money)}</span></div>
+        <div className={css.total}><span>{m.totals.negMonths}</span><span className={`num big ${neg > 0 ? css.warn : ""}`}>{fill(m.totals.ofMonths, { n: neg, total: countedN })}</span></div>
       </section>
 
       <div className={`${css.legend} only-desktop`}>
         <span><i aria-hidden="true" className={css.past} />{m.legend.past}</span>
         <span><i aria-hidden="true" className={css.current} style={{ outline: "1.5px solid var(--tinta)" }} />{m.legend.current}</span>
         <span><i aria-hidden="true" className={css.future} />{m.legend.planned}</span>
+        {startMonth > 1 ? <span><i aria-hidden="true" className={css.before} />{m.grid.before}</span> : null}
         <span className={css.hint}>{canEdit ? m.legend.hint : m.legend.readOnly}</span>
       </div>
+      {startMonth > 1 ? <p className={`small muted ${css.pastNote}`}>{fill(m.grid.beforeHint, { month: fromName })}</p> : null}
       {showPast ? <p className={`small muted ${css.pastNote}`}>{m.pastOptional}</p> : null}
 
       <section className={`${css.gridCard} only-desktop`}>
@@ -216,8 +226,9 @@ export function PlanGrid(props: Props) {
               <tr>
                 <th scope="col">{m.grid.concept}</th>
                 {MONTHS.map((x) => (
-                  <th key={x} scope="col" className={css[states[x - 1]]} aria-current={states[x - 1] === "current" ? "date" : undefined}>
+                  <th key={x} scope="col" className={`${css[states[x - 1]]} ${before[x - 1] ? css.before : ""}`} aria-current={states[x - 1] === "current" ? "date" : undefined}>
                     <Link href={monthHref(year, x, curYear)} title={fill(m.grid.seeMonth, { month: monthName(x, locale).toLowerCase() })}>{monthShort(x, locale)}{states[x - 1] === "current" ? " •" : ""}</Link>
+                    {before[x - 1] ? <span className={css.beforeTag}>{m.grid.before}</span> : null}
                   </th>
                 ))}
                 <th scope="col">{m.grid.total}</th>
@@ -229,11 +240,11 @@ export function PlanGrid(props: Props) {
               ))}
             </tbody>
             <tfoot>
-              <tr className={css.in}><th scope="row">{m.grid.in}</th>{months.map((x, i) => <td key={i} className="num">{money(x.income)}</td>)}<td className="num">{money(annual.income)}</td></tr>
-              <tr className={css.out}><th scope="row">{m.grid.out}</th>{months.map((x, i) => <td key={i} className="num">{money(x.expense)}</td>)}<td className="num">{money(annual.expense)}</td></tr>
+              <tr className={css.in}><th scope="row">{m.grid.in}</th>{months.map((x, i) => <td key={i} className={`num ${before[i] ? css.before : ""}`}>{before[i] ? "—" : money(x.income)}</td>)}<td className="num">{money(annual.income)}</td></tr>
+              <tr className={css.out}><th scope="row">{m.grid.out}</th>{months.map((x, i) => <td key={i} className={`num ${before[i] ? css.before : ""}`}>{before[i] ? "—" : money(x.expense)}</td>)}<td className="num">{money(annual.expense)}</td></tr>
               <tr className={css.net}>
                 <th scope="row">{m.grid.net}</th>
-                {months.map((x, i) => <td key={i}><span className={`num ${css.netPill} ${x.net < 0 ? css.short : ""}`}>{flowText(x.net, money)}</span></td>)}
+                {months.map((x, i) => <td key={i} className={before[i] ? css.before : undefined}>{before[i] ? <span className="num">—</span> : <span className={`num ${css.netPill} ${x.net < 0 ? css.short : ""}`}>{flowText(x.net, money)}</span>}</td>)}
                 <td className={`num ${annual.net < 0 ? css.warn : ""}`}>{flowText(annual.net, money)}</td>
               </tr>
             </tfoot>
@@ -242,7 +253,7 @@ export function PlanGrid(props: Props) {
       </section>
 
       <div className="only-mobile">
-        <MobileViews groups={groups} nets={months.map((x) => x.net)} yearNet={annual.net} year={year} curYear={curYear} defaultMonth={defaultMonth} {...rowProps} />
+        <MobileViews groups={groups} nets={months.map((x) => (x.counted ? x.net : null))} yearNet={annual.net} fromName={fromName} beforeMonths={before} year={year} curYear={curYear} defaultMonth={defaultMonth} {...rowProps} />
       </div>
 
       <Modal open={!!abonoLine} onClose={() => setAbonoAt(null)} title={abonoLine && abonoAt ? fill(m.abono.title, { line: abonoLine.name, month: monthName(abonoAt.month, locale) }) : ""} labelClose={t.close}>
@@ -267,7 +278,7 @@ export function PlanGrid(props: Props) {
 }
 
 type RowsProps = {
-  states: MonthState[]; fresh: string[]; canEdit: boolean; fmt: MoneyFormat; locale: Locale; m: PlanText; onCommit: Commit; onEdit: (id: string) => void;
+  states: MonthState[]; before: boolean[]; fresh: string[]; canEdit: boolean; fmt: MoneyFormat; locale: Locale; m: PlanText; onCommit: Commit; onEdit: (id: string) => void;
   onMark: Mark; markable: (l: LineLite) => boolean; linked: LinkedState; marks: MarkState; onAddIn: (cat: string) => void; toast: (text: string) => void;
   closes: MarkState; abonos: AbonoState; onAbono: OpenAbono;
 };
@@ -287,7 +298,7 @@ function GroupRows({ g, rowIndex, ...p }: RowsProps & { g: GridGroup; rowIndex: 
       </tr>
       {g.rows.map((r) => (
         <LineRow key={r.line.id} line={r.line} amounts={r.amounts} manual={r.manual} total={r.total} r={rowIndex.get(r.line.id) ?? 0} isNew={p.fresh.includes(r.line.id)}
-          states={p.states} canEdit={p.canEdit} fmt={p.fmt} locale={p.locale} m={p.m} onCommit={p.onCommit} onEdit={p.onEdit}
+          states={p.states} before={p.before} canEdit={p.canEdit} fmt={p.fmt} locale={p.locale} m={p.m} onCommit={p.onCommit} onEdit={p.onEdit}
           tx={p.linked[r.line.id] ?? NO_TX} marked={p.marks[r.line.id] ?? NO_MARKS} closed={p.closes[r.line.id] ?? NO_MARKS} counts={countsOf(p.abonos[r.line.id])} onAbono={p.onAbono}
           markable={p.markable(r.line)} onMark={p.onMark} toast={p.toast} />
       ))}
@@ -308,11 +319,11 @@ type CellInfo = { status: LineStatus; toggle: boolean; extra: number | null; pay
 const NO_COUNTS: number[] = Array<number>(12).fill(0);
 const countsOf = (rows: Abono[][] | undefined): number[] => (rows ? rows.map((r) => r.length) : NO_COUNTS);
 /** Estado de cada mes de una línea: pagado, parcial (cuánto lleva), cerrado, si se puede marcar a mano y si cae un pago de más. */
-function cellInfo(line: LineLite, amounts: number[], manual: boolean[], tx: (number | null)[], marked: boolean[], markable: boolean, closed: boolean[] = NO_MARKS, counts: number[] = NO_COUNTS): CellInfo[] {
+function cellInfo(line: LineLite, amounts: number[], manual: boolean[], tx: (number | null)[], marked: boolean[], canEdit: boolean, closed: boolean[] = NO_MARKS, counts: number[] = NO_COUNTS): CellInfo[] {
   const extra = extraPays(line, { a: amounts, m: manual });
   return amounts.map((v, i) => {
     const status = cellStatus(v, tx[i], marked[i], closed[i]);
-    return { status, toggle: markable && canToggle(v, status), extra: extra[i], pay: cellPay(v, tx[i]), closed: isClosedCell(v, tx[i], closed[i]), count: counts[i] ?? 0 };
+    return { status, toggle: canMarkCell(line.kind, canEdit, v, status), extra: extra[i], pay: cellPay(v, tx[i]), closed: isClosedCell(v, tx[i], closed[i]), count: counts[i] ?? 0 };
   });
 }
 
@@ -363,27 +374,27 @@ function ExtraTag({ line, n, month, m, locale, toast, big }: { line: LineLite; n
 
 /** Marcar o deshacer "Pagado · a mano"; si lo pagó un movimiento, solo dice "Pagado". */
 function PaidControl({ line, month, info, m, locale, onMark, big, className = "" }: { line: LineLite; month: number; info: CellInfo; m: PlanText; locale: Locale; onMark: Mark; big?: boolean; className?: string }) {
-  const { status } = info, monthLabel = monthName(month, locale);
+  const { status } = info, monthLabel = monthName(month, locale), inc = line.kind === "income";
   if (info.toggle) {
     const on = status === "paid_manual";
-    const label = fill(on ? m.grid.undo : m.grid.mark, { line: line.name, month: monthLabel });
+    const label = fill(on ? (inc ? m.grid.undoIn : m.grid.undo) : inc ? m.grid.markIn : m.grid.mark, { line: line.name, month: monthLabel });
     return (
-      <button type="button" className={`${css.markBtn} ${big ? css.markBig : ""} ${className}`} aria-pressed={on} aria-label={label} title={on ? m.mes.hintUndo : m.mes.hintMark} onClick={() => onMark(line.id, line.name, month, !on)}>
-        <Icon name="tick" size={big ? 14 : 11} />{on ? m.grid.paid : big ? m.grid.markShort : null}
+      <button type="button" className={`${css.markBtn} ${big ? css.markBig : ""} ${className}`} aria-pressed={on} aria-label={label} title={on ? m.mes.hintUndo : inc ? m.mes.hintMarkIn : m.mes.hintMark} onClick={() => onMark(line.id, line.name, month, !on)}>
+        <Icon name="tick" size={big ? 14 : 11} />{on ? (inc ? m.grid.received : m.grid.paid) : big ? (inc ? m.grid.markShortIn : m.grid.markShort) : null}
       </button>
     );
   }
-  if (isPaid(status)) return <span className={css.paidTag} title={m.grid.paidTx}><Icon name="tick" size={big ? 14 : 11} />{status === "over" ? m.grid.over : m.grid.paid}</span>;
+  if (isPaid(status)) return <span className={css.paidTag} title={inc ? m.grid.receivedTx : m.grid.paidTx}><Icon name="tick" size={big ? 14 : 11} />{inc ? m.grid.received : status === "over" ? m.grid.over : m.grid.paid}</span>;
   if (status === "partial") return <span className={css.partialTag}>{m.grid.partial}</span>;
   return null;
 }
 
 /** Una fila de 12 celdas. Solo se repinta la fila que cambió (las demás conservan sus arreglos). */
-const LineRow = memo(function LineRow({ line, amounts, manual, total, r, isNew, states, canEdit, fmt, locale, m, onCommit, onEdit, tx, marked, closed, counts, onAbono, markable, onMark, toast }: Omit<RowsProps, "fresh" | "linked" | "marks" | "markable" | "onAddIn" | "closes" | "abonos"> & {
+const LineRow = memo(function LineRow({ line, amounts, manual, total, r, isNew, states, before, canEdit, fmt, locale, m, onCommit, onEdit, tx, marked, closed, counts, onAbono, markable, onMark, toast }: Omit<RowsProps, "fresh" | "linked" | "marks" | "markable" | "onAddIn" | "closes" | "abonos"> & {
   line: LineLite; amounts: number[]; manual: boolean[]; total: number; r: number; isNew: boolean; tx: (number | null)[]; marked: boolean[]; markable: boolean; closed: boolean[]; counts: number[];
 }) {
   const tag = <>{isNew ? <span className={css.newTag}>{m.grid.newTag}</span> : null}{line.passive ? <span className={css.passiveTag}>{m.grid.passiveTag}</span> : null}</>;
-  const info = cellInfo(line, amounts, manual, tx, marked, markable, closed, counts);
+  const info = cellInfo(line, amounts, manual, tx, marked, canEdit, closed, counts);
   return (
     <tr className={`${css.line} ${isNew ? css.fresh : ""}`}>
       <th scope="row">
@@ -396,7 +407,7 @@ const LineRow = memo(function LineRow({ line, amounts, manual, total, r, isNew, 
         // Pendiente y marcable: el ✓ y "+ Abono" aparecen al pasar el mouse o al enfocar la celda (no llenan la tabla de botones).
         const reveal = c.toggle && c.status !== "paid_manual";
         return (
-          <td key={i} className={`${css[states[i]]} ${cellTone(c.status)} ${reveal ? css.markable : ""}`}>
+          <td key={i} className={`${css[states[i]]} ${before[i] ? css.before : ""} ${cellTone(c.status)} ${reveal ? css.markable : ""}`} title={before[i] ? m.grid.before : undefined}>
             {canEdit ? (
               <input key={v} className={`${css.cell} num`} type="text" inputMode="decimal" autoComplete="off" aria-label={fill(m.grid.cellAria, { line: line.name, month: monthName(i + 1, locale) })}
                 defaultValue={cellText(v)} data-line={line.id} data-month={i + 1} data-r={r} data-v={v} data-m={manual[i] ? 1 : 0} onBlur={onCommit} onFocus={selectAll} />
@@ -404,13 +415,13 @@ const LineRow = memo(function LineRow({ line, amounts, manual, total, r, isNew, 
             {reveal ? (
               <span className={css.reveal}>
                 <PaidControl line={line} month={i + 1} info={c} m={m} locale={locale} onMark={onMark} />
-                <AbonoBtn line={line} month={i + 1} m={m} locale={locale} onAbono={onAbono} />
+                {markable ? <AbonoBtn line={line} month={i + 1} m={m} locale={locale} onAbono={onAbono} /> : null}
               </span>
             ) : null}
             {(c.toggle && !reveal) || paidish || c.extra ? (
               <div className={css.foot}>
                 {reveal ? null : pay ? <PayStatus line={line} month={i + 1} info={c} m={m} fmt={fmt} locale={locale} onAbono={onAbono} /> : <PaidControl line={line} month={i + 1} info={c} m={m} locale={locale} onMark={onMark} />}
-                {c.toggle && !reveal ? <AbonoBtn line={line} month={i + 1} m={m} locale={locale} onAbono={onAbono} /> : null}
+                {markable && c.toggle && !reveal ? <AbonoBtn line={line} month={i + 1} m={m} locale={locale} onAbono={onAbono} /> : null}
                 {c.extra ? <ExtraTag line={line} n={c.extra} month={i + 1} m={m} locale={locale} toast={toast} /> : null}
               </div>
             ) : null}
@@ -423,8 +434,8 @@ const LineRow = memo(function LineRow({ line, amounts, manual, total, r, isNew, 
 });
 
 /** Móvil: "Por mes" (todas las líneas de un mes) y "Por línea" (los 12 meses de una línea). */
-function MobileViews({ groups, nets, yearNet, year, curYear, defaultMonth, states, fresh, canEdit, fmt, locale, m, onCommit, onEdit, onMark, markable, linked, marks, closes, abonos, onAbono, onAddIn, toast }: RowsProps & {
-  groups: GridGroup[]; nets: number[]; yearNet: number; year: number; curYear: number; defaultMonth: number;
+function MobileViews({ groups, nets, yearNet, fromName, beforeMonths, year, curYear, defaultMonth, states, fresh, canEdit, fmt, locale, m, onCommit, onEdit, onMark, markable, linked, marks, closes, abonos, onAbono, onAddIn, toast }: RowsProps & {
+  groups: GridGroup[]; nets: (number | null)[]; yearNet: number; fromName: string; beforeMonths: boolean[]; year: number; curYear: number; defaultMonth: number;
 }) {
   const [mode, setMode] = useState<"month" | "line">("month");
   const [sel, setSel] = useState(defaultMonth);
@@ -433,8 +444,23 @@ function MobileViews({ groups, nets, yearNet, year, curYear, defaultMonth, state
   const [lineId, setLineId] = useState(all[0]?.line.id ?? "");
   /** Fila o celda tocada: solo ahí aparece "Marcar pagado" (se queda hasta tocar otra). */
   const [active, setActive] = useState<string | null>(null);
+  useEffect(() => {
+    if (active === null) return;
+    const onDown = (e: Event) => {
+      const el = e.target instanceof Element ? e.target.closest("[data-azone]") : null;
+      if (shouldCloseActive(active, el ? el.getAttribute("data-azone") : null)) setActive(null);
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      setActive(null);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onEsc);
+    return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onEsc); };
+  }, [active]);
   const row = all.find((r) => r.line.id === lineId) ?? all[0];
-  const infoOf = (r: (typeof all)[number]) => cellInfo(r.line, r.amounts, r.manual, linked[r.line.id] ?? NO_TX, marks[r.line.id] ?? NO_MARKS, markable(r.line), closes[r.line.id] ?? NO_MARKS, countsOf(abonos[r.line.id]));
+  const infoOf = (r: (typeof all)[number]) => cellInfo(r.line, r.amounts, r.manual, linked[r.line.id] ?? NO_TX, marks[r.line.id] ?? NO_MARKS, canEdit, closes[r.line.id] ?? NO_MARKS, countsOf(abonos[r.line.id]));
   const field = (id: string, lineKey: string, month: number, v: number, isManual: boolean, extra = "") => canEdit
     ? <input key={v} id={id} className={`${css.mInput} ${extra} num`} type="text" inputMode="decimal" autoComplete="off" defaultValue={cellText(v)} data-line={lineKey} data-month={month} data-v={v} data-m={isManual ? 1 : 0} onBlur={onCommit} onFocus={selectAll} />
     : <span id={id} className={`${css.mInput} ${extra} num`}>{cellText(v) || "—"}</span>;
@@ -449,13 +475,13 @@ function MobileViews({ groups, nets, yearNet, year, curYear, defaultMonth, state
 
       <section aria-label={m.mobile.months} className={`dark-block ${css.yearBlock}`}>
         <div>
-          <span style={{ fontSize: 13, color: "var(--oscuro-texto)" }}>{yearNet < 0 ? m.mobile.yearNetNeg : m.mobile.yearNet}</span>
+          <span style={{ fontSize: 13, color: "var(--oscuro-texto)" }}>{fromName ? fill(m.mobile.yearNetFrom, { month: fromName }) : yearNet < 0 ? m.mobile.yearNetNeg : m.mobile.yearNet}</span>
           <span className="num" style={{ fontSize: 22, fontWeight: 600 }}>{flowText(yearNet, (c) => formatMoney(c, fmt))}</span>
         </div>
         <div className={css.monthsGrid}>
           {nets.map((n, i) => (
-            <button key={i} type="button" className={css.monthBtn} aria-pressed={sel === i + 1} onClick={() => { setSel(i + 1); setMode("month"); }}>
-              <span>{monthShort(i + 1, locale)}</span><span className={`num ${n < 0 ? css.shortMonth : ""}`}>{compactNet(n)}</span>
+            <button key={i} type="button" className={`${css.monthBtn} ${beforeMonths[i] ? css.beforeMonth : ""}`} aria-pressed={sel === i + 1} onClick={() => { setSel(i + 1); setMode("month"); }}>
+              <span>{monthShort(i + 1, locale)}</span><span className={`num ${n !== null && n < 0 ? css.shortMonth : ""}`}>{n === null ? "—" : compactNet(n)}</span>
             </button>
           ))}
         </div>
@@ -467,6 +493,7 @@ function MobileViews({ groups, nets, yearNet, year, curYear, defaultMonth, state
             <h2>{monthName(sel, locale)} {year}</h2>
             <Link href={monthHref(year, sel, curYear)}>{m.mobile.vsReal}</Link>
           </div>
+          {beforeMonths[sel - 1] ? <p className={`small muted ${css.beforeNote}`}><strong>{m.grid.before}.</strong> {fill(m.grid.beforeHint, { month: fromName })}</p> : null}
           {filled.map((g) => (
             <section key={g.category.id} className={css.mGroup}>
               <h3>
@@ -479,13 +506,13 @@ function MobileViews({ groups, nets, yearNet, year, curYear, defaultMonth, state
               {g.rows.map((r) => {
                 const c = infoOf(r)[sel - 1];
                 return (
-                  <div key={r.line.id} className={`${css.mRow} ${cellTone(c.status)}`} onFocus={() => setActive(`m-${r.line.id}`)} onClick={() => setActive(`m-${r.line.id}`)}>
+                  <div key={r.line.id} data-azone={`m-${r.line.id}`} className={`${css.mRow} ${active === `m-${r.line.id}` ? css.mOpen : ""} ${cellTone(c.status)}`} onFocus={() => setActive(`m-${r.line.id}`)} onClick={() => setActive(`m-${r.line.id}`)}>
                     <div className={css.mName}>
                       <label htmlFor={`m-${r.line.id}`}>{r.line.name}{fresh.includes(r.line.id) ? <> <span className={css.mTag}>{m.mobile.newTag}</span></> : null}{r.line.passive ? <> <span className={css.mTag}>{m.grid.passiveTag}</span></> : null}</label>
                       {isPaid(c.status) || c.status === "partial" || c.extra ? (
                         <span className={css.mSub}>
                           {c.toggle ? null : showsPay(r.line, c) ? <PayStatus line={r.line} month={sel} info={c} m={m} fmt={fmt} locale={locale} onAbono={onAbono} big /> : <PaidControl line={r.line} month={sel} info={c} m={m} locale={locale} onMark={onMark} />}
-                          {c.toggle && c.status === "paid_manual" ? <span className={css.paidTag}><Icon name="tick" size={11} />{m.grid.paid}</span> : null}
+                          {c.toggle && c.status === "paid_manual" ? <span className={css.paidTag}><Icon name="tick" size={11} />{r.line.kind === "income" ? m.grid.received : m.grid.paid}</span> : null}
                           {c.extra ? <ExtraTag line={r.line} n={c.extra} month={sel} m={m} locale={locale} toast={toast} big /> : null}
                         </span>
                       ) : null}
@@ -494,9 +521,9 @@ function MobileViews({ groups, nets, yearNet, year, curYear, defaultMonth, state
                     {markable(r.line) && active === `m-${r.line.id}` && c.status !== "none" ? <AbonoBtn line={r.line} month={sel} m={m} locale={locale} onAbono={onAbono} big /> : null}
                     {c.toggle && (c.status === "paid_manual" || active === `m-${r.line.id}`) ? (
                       <button type="button" className={`${css.tap} ${css.tapAct}`} aria-pressed={c.status === "paid_manual"}
-                        aria-label={fill(c.status === "paid_manual" ? m.grid.undo : m.grid.mark, { line: r.line.name, month: monthName(sel, locale) })}
+                        aria-label={fill(c.status === "paid_manual" ? (r.line.kind === "income" ? m.grid.undoIn : m.grid.undo) : r.line.kind === "income" ? m.grid.markIn : m.grid.mark, { line: r.line.name, month: monthName(sel, locale) })}
                         onClick={() => onMark(r.line.id, r.line.name, sel, c.status !== "paid_manual")}>
-                        {c.status === "paid_manual" ? m.grid.undoShort : m.grid.markShort}
+                        {c.status === "paid_manual" ? m.grid.undoShort : r.line.kind === "income" ? m.grid.markShortIn : m.grid.markShort}
                       </button>
                     ) : null}
                   </div>
@@ -518,7 +545,7 @@ function MobileViews({ groups, nets, yearNet, year, curYear, defaultMonth, state
             {row.amounts.map((v, i) => {
               const c = rowInfo[i];
               return (
-                <div key={i} className={`field ${css.byLineCell} ${cellTone(c.status)}`} style={{ gap: 4 }} onFocus={() => setActive(`l-${i}`)} onClick={() => setActive(`l-${i}`)}>
+                <div key={i} data-azone={`l-${i}`} className={`field ${css.byLineCell} ${beforeMonths[i] ? css.before : ""} ${cellTone(c.status)}`} style={{ gap: 4 }} onFocus={() => setActive(`l-${i}`)} onClick={() => setActive(`l-${i}`)}>
                   <label htmlFor={`l-${i}`}>{monthShort(i + 1, locale)}</label>
                   {field(`l-${i}`, row.line.id, i + 1, v, row.manual[i], states[i] === "past" ? "" : css.future)}
                   {showsPay(row.line, c) ? <PayStatus line={row.line} month={i + 1} info={c} m={m} fmt={fmt} locale={locale} onAbono={onAbono} big />

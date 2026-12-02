@@ -28,7 +28,7 @@ export default async function ClasePage({ params }: { params: Params }) {
   if (s.config.menu.academia !== "on") {
     return (
       <main className="page">
-        <PageHeader title={m.title} eyebrow={<Link href="/academia" className="link">‹ {m.academia}</Link>} />
+        <PageHeader title={m.title} />
         <Empty icon="cap" title={m.soonTitle} text={m.soonText}><Link href="/inicio" className="btn btn-secondary btn-sm">{m.goHome}</Link></Empty>
       </main>
     );
@@ -121,7 +121,6 @@ export default async function ClasePage({ params }: { params: Params }) {
               ) : null}
             </div>
             <div className={css.lessonActions}>
-              <Link href={`/academia/${course.slug}`} aria-label={m.backCourse} className={css.iconBtn}>‹</Link>
               {state !== "locked" ? <CompleteButton lessonId={lesson.id} slug={course.slug} done={done} canEdit={s.canEdit} nextId={done || !s.canEdit ? nextOpen?.id ?? null : nextAfter?.id ?? null} t={t} /> : null}
             </div>
           </div>

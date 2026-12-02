@@ -23,11 +23,10 @@ export default async function CursoPage({ params }: { params: Params }) {
   const s = await requireUser();
   const m = M[s.locale];
   const { curso } = await params;
-  const back = <Link href="/academia" className="link">‹ {m.academia}</Link>;
   if (s.config.menu.academia !== "on") {
     return (
       <main className="page">
-        <PageHeader title={m.title} eyebrow={back} />
+        <PageHeader title={m.title} />
         <Empty icon="cap" title={m.soonTitle} text={m.soonText}><Link href="/inicio" className="btn btn-secondary btn-sm">{m.goHome}</Link></Empty>
       </main>
     );
@@ -44,7 +43,7 @@ export default async function CursoPage({ params }: { params: Params }) {
     const rel = { date: formatDate(p.date, s.locale, "day"), time: p.time };
     return (
       <main className="page">
-        <PageHeader title={course.title} eyebrow={<>{back} · {stage}</>} />
+        <PageHeader title={course.title} eyebrow={stage} />
         <div className={css.player} style={{ aspectRatio: "21 / 9" }} role="img" aria-label={fill(m.cover, { title: course.title })}><Cover src={course.coverUrl} /></div>
         <section aria-labelledby="rel" className={css.box} style={{ gap: 12 }}>
           <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: ".12em", color: "var(--amarillo-texto)" }}>{m.comingSoon.toUpperCase()}</span>
@@ -59,7 +58,7 @@ export default async function CursoPage({ params }: { params: Params }) {
 
   return (
     <main className="page">
-      <PageHeader title={course.title} eyebrow={<>{back} · {stage}</>}>
+      <PageHeader title={course.title} eyebrow={stage}>
         {next ? <Link href={`/academia/${course.slug}/${next.id}`} className="btn">{progress.done > 0 ? m.continue : m.start}</Link> : null}
       </PageHeader>
 

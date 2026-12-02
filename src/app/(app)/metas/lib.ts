@@ -220,3 +220,35 @@ export function resolveFund(p: { curIsFund: boolean; curType: GoalType; newType:
 export function pendingMilestones<T extends number>(goalId: string, reached: readonly T[], given: ReadonlySet<string>): T[] {
   return reached.filter((pct) => !given.has(`${goalId}:${pct}`));
 }
+
+/** Historial de una meta: solo se editan o borran los aportes y usos hechos a mano. Los automáticos (`auto`, `tx_in`), los que vienen de un movimiento y los `leftover` no. */
+export function entryEditable(e: { kind: string; transactionId: string | null }): boolean {
+  return (e.kind === "manual" || e.kind === "used") && !e.transactionId;
+}
+
+/** Cuántos aportes se ven en el historial de una meta antes de "Ver todo". */
+export const HISTORY_LIMIT = 5;
+
+/** Qué entradas del historial se muestran: las últimas `limit`, o todas si se pidió "Ver todo". `hidden` = cuántas quedan ocultas. */
+export function visibleEntries<T>(entries: readonly T[], showAll: boolean, limit: number = HISTORY_LIMIT): { shown: T[]; hidden: number } {
+  const shown = showAll || entries.length <= limit ? [...entries] : entries.slice(0, limit);
+  return { shown, hidden: entries.length - shown.length };
+}
+
+/** Cuántos movimientos recientes muestra la lista con scroll del historial (el resto está en "Ver todo el historial"). */
+export const HISTORY_RECENT = 20;
+
+export type MonthGroup<T> = { key: string; year: number; month: number; totalCents: Cents; entries: T[] };
+
+/** Agrupa los movimientos por mes (más reciente primero) con el total con signo de cada mes. Dentro del mes conserva el orden recibido. */
+export function groupByMonth<T extends { date: ISODate; amountCents: Cents }>(entries: readonly T[]): MonthGroup<T>[] {
+  const by = new Map<string, MonthGroup<T>>();
+  for (const e of entries) {
+    const key = e.date.slice(0, 7);
+    let g = by.get(key);
+    if (!g) { g = { key, year: Number(key.slice(0, 4)), month: Number(key.slice(5, 7)), totalCents: 0, entries: [] }; by.set(key, g); }
+    g.totalCents += e.amountCents;
+    g.entries.push(e);
+  }
+  return [...by.values()].sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
+}

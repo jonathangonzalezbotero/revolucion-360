@@ -1,0 +1,10 @@
+.hero { background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--r-xl); padding: 28px; display: flex; flex-direction: column; gap: 6px; }
+.heroLabel { margin: 0; font-size: 13px; font-weight: 500; color: var(--gris); }
+.total { font-size: 56px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
+.change { font-size: 14px; font-weight: 600; margin-top: 6px; }
+.perDay { margin: 10px 0 0; font-size: 15px; font-weight: 600; }
+
+@media (max-width: 899px) {
+  .hero { padding: 20px; }
+  .total { font-size: 40px; }
+}

@@ -10,7 +10,7 @@ import { crmEvent } from "@/server/crm";
 import type { Session } from "@/server/session";
 import { wizardContext } from "./context";
 import {
-  AnswersSchema, buildDrafts, draftMonths, draftPatch, goalChanged, isEmptyPatch, newGoalsAccountConflict, pickCategory, roleOf,
+  AnswersSchema, buildDrafts, draftMonths, draftPatch, goalChanged, initialOperation, isEmptyPatch, newGoalsAccountConflict, pickCategory, roleOf,
   type CatLite, type ExistingLine, type GoalLite, type Role,
 } from "./lib";
 import { M as MetasM } from "@/app/(app)/metas/messages";
@@ -94,7 +94,7 @@ export async function commitPlan(input: unknown) {
 
     // No hay transacción: si algo falla a mitad de camino, se deshace SOLO lo creado en este intento (nunca lo que ya tenías).
     const first = s.profile.onboardingStep !== "done";
-    const made = { accounts: [] as string[], assets: [] as string[], debts: [] as string[], goals: [] as string[], lines: [] as string[] };
+    const made = { accounts: [] as string[], assets: [] as string[], ops: [] as string[], debts: [] as string[], goals: [] as string[], lines: [] as string[] };
     // Cuenta de cada `key` (nueva, creada ahora) o id (ya existía y es tuya, por RLS). Una meta con una cuenta que no se resuelve queda sin cuenta.
     const accountOf = new Map<string, string>();
     const wanted = [...new Set(drafts.goals.map((g) => g.accountKey).filter((x): x is string => !!x && !drafts.accounts.some((a) => a.key === x)))].filter((x) => z.string().uuid().safeParse(x).success);
@@ -122,9 +122,13 @@ export async function commitPlan(input: unknown) {
         if (a.kind !== "card" && a.kind !== "business") accountOf.set(a.key, id);
       }
       for (const x of drafts.assets) {
-        made.assets.push(must(await s.supabase.from("assets").insert({
-          user_id: s.userId, name: x.name.slice(0, 80), kind: x.kind, by_units: false, balance_cents: x.valueCents, price_date: ctx.today, belonging: x.belonging,
-        }).select("id").single()).id);
+        const assetId = must(await s.supabase.from("assets").insert({
+          user_id: s.userId, name: x.name.slice(0, 80), kind: x.kind, by_units: false, balance_cents: x.valueCents, price_date: ctx.today, belonging: x.belonging, platform: x.platform,
+        }).select("id").single()).id;
+        made.assets.push(assetId);
+        // Lo que pusiste: una operación inicial por saldo, para que "Has puesto" y "Resultado" salgan bien.
+        const op = initialOperation(x, s.userId, assetId, ctx.today);
+        if (op) made.ops.push(must(await s.supabase.from("asset_operations").insert(op).select("id").single()).id);
       }
       for (const [i, d] of drafts.debts.entries()) {
         // Una línea que ya tenías conserva su deuda (o su falta de deuda): el asistente no crea deudas por líneas existentes.
@@ -190,6 +194,7 @@ export async function commitPlan(input: unknown) {
       if (made.lines.length) await s.supabase.from("plan_lines").delete().in("id", made.lines);
       if (made.debts.length) await s.supabase.from("debts").delete().in("id", made.debts);
       if (made.goals.length) await s.supabase.from("goals").delete().in("id", made.goals);
+      if (made.ops.length) await s.supabase.from("asset_operations").delete().in("id", made.ops);
       if (made.assets.length) await s.supabase.from("assets").delete().in("id", made.assets);
       if (made.accounts.length) await s.supabase.from("accounts").delete().in("id", made.accounts);
       throw e;

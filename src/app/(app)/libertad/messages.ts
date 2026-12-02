@@ -2,7 +2,7 @@ import type { Messages } from "@/i18n";
 
 export const M = {
   es: {
-    title: "Libertad financiera", eyebrow: "Cuándo tu plata trabaja por ti", back: "‹ Patrimonio",
+    title: "Libertad financiera", eyebrow: "Cuándo tu plata trabaja por ti",
     defPre: "Eres libre cuando tus ", defStrong: "ingresos pasivos", defPost: " cubren tus gastos.",
     coverage: "de tus gastos ya lo cubren tus ingresos pasivos",
     passiveLabel: "Ingresos pasivos hoy", perMonth: "{amount} al mes", passiveNote: "4 % al año de lo invertido ({invested}) + rentas ({rents})",
@@ -34,7 +34,7 @@ export const M = {
     soonTitle: "Próximamente", soonText: "Esta sección todavía no está disponible. Te avisamos cuando abra.", goHome: "Ir a Inicio",
   },
   en: {
-    title: "Financial freedom", eyebrow: "When your money works for you", back: "‹ Net worth",
+    title: "Financial freedom", eyebrow: "When your money works for you",
     defPre: "You are free when your ", defStrong: "passive income", defPost: " covers your expenses.",
     coverage: "of your expenses is already covered by passive income",
     passiveLabel: "Passive income today", perMonth: "{amount} a month", passiveNote: "4% a year of what you've invested ({invested}) + rents ({rents})",

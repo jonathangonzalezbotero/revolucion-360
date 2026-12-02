@@ -5,14 +5,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { fill, type Locale } from "@/i18n";
 import { Empty, PageHeader } from "@/components/ui/basics";
-import { ConfirmButton, useToast } from "@/components/ui/client";
+import { ConfirmButton, Modal, useToast } from "@/components/ui/client";
 import { Icon } from "@/components/ui/Icon";
-import { formatDate, formatMoney, goalPlan, parseMoney, type Cents, type GoalPlan, type ISODate, type MoneyFormat } from "@/lib/engine";
+import { formatDate, formatMoney, goalPlan, monthName, parseMoney, type Cents, type GoalPlan, type ISODate, type MoneyFormat } from "@/lib/engine";
 import { MILESTONES, type Milestone } from "@/lib/engine/metas";
 import type { Result } from "@/server/action";
-import { addEntry, addToPlan, archiveGoal, completeGoal, createGoal, dismissObjective, sendLeftover, updateGoal } from "./actions";
+import { addEntry, addToPlan, archiveGoal, completeGoal, createGoal, deleteEntry, dismissObjective, sendLeftover, updateEntry, updateGoal } from "./actions";
 import type { GoalKey } from "@/app/(onboarding)/bienvenida/lib";
-import { accountConflict, CONTRIB_FREQS, fundTaken, GOAL_TYPES, monthOptions, resolveTargetDate, TYPE_COLOR, TYPE_IMG, whenLabel, ymOf, type ContribFreq, type Contribution, type GoalStatus, type GoalType, type MetaOutlook } from "./lib";
+import { accountConflict, CONTRIB_FREQS, fundTaken, GOAL_TYPES, groupByMonth, HISTORY_RECENT, monthOptions, resolveTargetDate, TYPE_COLOR, TYPE_IMG, whenLabel, ymOf, type ContribFreq, type Contribution, type GoalStatus, type GoalType, type MetaOutlook } from "./lib";
 import type { MetasMessages } from "./messages";
 import css from "./metas.module.css";
 import { ILLU } from "@/lib/images";
@@ -25,7 +25,7 @@ export type GoalView = {
   /** El aporte de su línea del plan (año en curso), si tiene. */
   contribution: Contribution | null;
   reached: Milestone[]; next: { pct: Milestone; missingCents: Cents } | null;
-  entries: { id: string; date: ISODate; amountCents: Cents; label: string }[];
+  entries: { id: string; date: ISODate; amountCents: Cents; label: string; editable: boolean }[];
   savedCents: Cents;
 };
 export type Suggestion = { key: GoalKey; type: GoalType };
@@ -41,12 +41,11 @@ type Props = {
   suggestions: Suggestion[];
 };
 type Run = <T>(fn: () => Promise<Result<T>>, after: (r: Extract<Result<T>, { ok: true }>) => void, onError: (e: string) => void) => void;
-const HISTORY = 6;
 const WHERES = [["own", "whereOwn", "whereOwnD"], ["shared", "whereShared", "whereSharedD"], ["none", "whereNone", "whereNoneD"]] as const;
 
 type Saved = { inPlan: boolean; contribution: Contribution | null };
 
-function GoalForm({ p, goal, preset, run, pending, onClose, onSaved }: { p: Props; goal?: GoalView; preset?: Preset | null; run: Run; pending: boolean; onClose: () => void; onSaved: (r: Saved) => void }) {
+function GoalForm({ p, goal, preset, join, run, pending, onClose, onSaved }: { p: Props; goal?: GoalView; preset?: Preset | null; join?: boolean; run: Run; pending: boolean; onClose: () => void; onSaved: (r: Saved) => void }) {
   const { m, fmt, locale, today } = p;
   const uid = goal?.id ?? "new";
   const base = monthOptions(today);
@@ -55,10 +54,15 @@ function GoalForm({ p, goal, preset, run, pending, onClose, onSaved }: { p: Prop
     custom: goal?.type === "other" ? goal.custom : "",
     name: goal?.name ?? preset?.name ?? "", why: goal?.why ?? "", target: goal?.targetCents ? formatMoney(goal.targetCents, fmt) : "",
     month: goal ? (goal.targetDate ? ymOf(goal.targetDate) : "") : base[12],
-    where: (goal ? goal.accountMode : p.accounts.length > 0 ? "own" : "none") as "own" | "shared" | "none", account: goal?.accountId ?? "",
+    where: (goal ? (join && p.accounts.length > 0 ? "own" : goal.accountMode) : p.accounts.length > 0 ? "own" : "none") as "own" | "shared" | "none", account: goal?.accountId ?? "",
     contrib: goal?.contribution ? formatMoney(goal.contribution.amountCents, fmt) : "", freq: (goal?.contribution?.frequency ?? "monthly") as ContribFreq,
   });
   const [error, setError] = useState("");
+  /** En la hoja de editar solo se ve lo esencial; el resto va en "Más opciones". */
+  const [more, setMore] = useState(false);
+  const whereRef = useRef<HTMLDivElement>(null);
+  // "Unir a una cuenta": el formulario abre directo en "¿Dónde guardas esta plata?".
+  useEffect(() => { if (join) whereRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [join]);
   const months = f.month && !base.includes(f.month) ? [f.month, ...base] : base;
   const targetCents = parseMoney(f.target) ?? 0;
   const date = resolveTargetDate(f.month, goal?.targetDate ?? null);
@@ -70,90 +74,119 @@ function GoalForm({ p, goal, preset, run, pending, onClose, onSaved }: { p: Prop
   };
   const accounts = goal?.accountId && !p.accounts.some((a) => a.id === goal.accountId) ? [{ id: goal.accountId, name: goal.accountName }, ...p.accounts] : p.accounts;
 
+  const edit = !!goal;
+  const typeBlock = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <span id={`gt-${uid}`} className="label">{m.type}</span>
+      <div role="radiogroup" aria-labelledby={`gt-${uid}`} className={css.chips}>
+        {GOAL_TYPES.map((t) => {
+          const taken = t === "fund" && hasFund;
+          return <button key={t} type="button" role="radio" aria-checked={f.type === t} aria-disabled={taken} disabled={taken} className={css.chip} onClick={() => setF({ ...f, type: t })}>{m.types[t]}{taken ? <span className="muted" style={{ fontWeight: 500 }}> · {m.taken}</span> : null}</button>;
+        })}
+      </div>
+    </div>
+  );
+  const customField = f.type === "other" ? <div className="field"><label htmlFor={`gk-${uid}`}>{m.customType}</label><input id={`gk-${uid}`} className="input" value={f.custom} onChange={(e) => setF({ ...f, custom: e.target.value })} placeholder={m.customTypePh} maxLength={40} /></div> : null;
+  const nameField = <div className="field"><label htmlFor={`gn-${uid}`}>{m.name}</label><input id={`gn-${uid}`} className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={m.namePh} maxLength={80} required /></div>;
+  const whyField = <div className="field"><label htmlFor={`gy-${uid}`}>{m.why}</label><input id={`gy-${uid}`} className="input" value={f.why} onChange={(e) => setF({ ...f, why: e.target.value })} placeholder={m.whyPh} maxLength={160} /></div>;
+  const targetField = <div className="field"><label htmlFor={`gm-${uid}`}>{m.target}</label><input id={`gm-${uid}`} className="input num" inputMode="decimal" value={f.target} onChange={(e) => setF({ ...f, target: e.target.value })} placeholder={formatMoney(0, fmt)} /></div>;
+  const whenField = (
+    <div className="field"><label htmlFor={`gw-${uid}`}>{m.when}</label>
+      <select id={`gw-${uid}`} className="select" value={f.month} onChange={(e) => setF({ ...f, month: e.target.value })}>
+        <option value="">{m.noDate}</option>
+        {months.map((ym) => <option key={ym} value={ym}>{whenLabel(ym, locale)}</option>)}
+      </select>
+    </div>
+  );
+  const whereBlock = (
+    <div ref={whereRef} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <span id={`gwh-${uid}`} className="label">{m.where}</span>
+      <div role="radiogroup" aria-labelledby={`gwh-${uid}`} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {WHERES.map(([k, t, d]) => (
+          <button key={k} type="button" role="radio" aria-checked={f.where === k} className={css.chip} style={{ borderRadius: 12, textAlign: "left", flexDirection: "column", alignItems: "flex-start", height: "auto", padding: "10px 14px", gap: 2 }}
+            onClick={() => setF({ ...f, where: k, account: k === "none" ? "" : f.account })}>
+            <span style={{ fontSize: 14, fontWeight: 600 }}>{m[t]}</span><span className="xs muted" style={{ fontWeight: 400, lineHeight: 1.45 }}>{m[d]}</span>
+          </button>
+        ))}
+      </div>
+      {join && p.accounts.length === 0 ? <span className="small muted" style={{ lineHeight: 1.5 }}>{m.joinNone}</span> : null}
+      {f.where !== "none" ? (
+        <div className="field"><label htmlFor={`gc-${uid}`}>{f.where === "own" ? m.acctOwnLabel : m.acctSharedLabel}</label>
+          <select id={`gc-${uid}`} className="select" value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })} required>
+            <option value="">{m.pickAccount}</option>
+            {accounts.map((a) => {
+              const c = f.where === "none" ? null : accountConflict(p.goals, a.id, f.where, goal?.id ?? null);
+              return <option key={a.id} value={a.id} disabled={!!c}>{c ? `${a.name} · ${fill(c.reason === "own" ? m.acctOf : m.acctUsedBy, { goal: c.name })}` : a.name}</option>;
+            })}
+          </select>
+        </div>
+      ) : null}
+    </div>
+  );
+  const calcBlock = calc?.monthlyCents && calc.weeklyCents ? (
+    <div className={css.calc} aria-live="polite">
+      <span className="small">{fill(m.calcA, { when: whenLabel(f.month, locale) })}</span>
+      <strong className="num">{fill(m.calcM, { amount: formatMoney(calc.monthlyCents, fmt) })}</strong>
+      <span className="num small muted">{fill(m.calcW, { amount: formatMoney(calc.weeklyCents, fmt) })}</span>
+    </div>
+  ) : null;
+  const contribBlock = goal?.completed ? null : (
+    <fieldset className={css.contrib}>
+      <legend style={{ fontSize: 14, fontWeight: 600 }}>{m.contrib}</legend>
+      <span className="xs muted" style={{ lineHeight: 1.5 }}>{m.contribSub}</span>
+      <div className={css.grid2}>
+        <div className="field"><label htmlFor={`gca-${uid}`}>{m.contribAmount}</label><input id={`gca-${uid}`} className="input num" inputMode="decimal" value={f.contrib} onChange={(e) => setF({ ...f, contrib: e.target.value })} placeholder={formatMoney(0, fmt)} /></div>
+        <div className="field"><label htmlFor={`gcf-${uid}`}>{m.contribFreq}</label>
+          <select id={`gcf-${uid}`} className="select" value={f.freq} onChange={(e) => setF({ ...f, freq: e.target.value as ContribFreq })}>
+            {CONTRIB_FREQS.map((x) => <option key={x} value={x}>{m.freqs[x]}</option>)}
+          </select>
+        </div>
+      </div>
+      {calc?.monthlyCents ? (
+        <button type="button" className={css.textBtn} style={{ alignSelf: "flex-start" }} onClick={() => setF({ ...f, contrib: formatMoney(calc.monthlyCents!, fmt), freq: "monthly" })}>
+          {fill(m.useCalc, { amount: formatMoney(calc.monthlyCents, fmt) })}
+        </button>
+      ) : null}
+    </fieldset>
+  );
+  const buttons = (
+    <>
+      <button type="button" className="btn btn-secondary" onClick={onClose}>{m.cancel}</button>
+      <button className="btn" disabled={pending}>{goal ? m.save : m.create}</button>
+    </>
+  );
+
   return (
-    <form aria-labelledby={`gf-${uid}`} className={goal ? "stack" : "form-open"} style={goal ? { gap: 14 } : undefined} onSubmit={(e) => {
+    <form aria-labelledby={edit ? undefined : `gf-${uid}`} aria-label={edit ? m.editTitle : undefined} className={edit ? "stack" : "form-open"} style={edit ? { gap: 14 } : undefined} onSubmit={(e) => {
       e.preventDefault(); setError("");
       if (goal) run(() => updateGoal({ id: goal.id, ...fields }), (r) => onSaved({ inPlan: false, ...r.data }), setError);
       else run(() => createGoal({ ...fields, ...(preset ? { objective: preset.key } : {}) }), (r) => onSaved({ inPlan: r.data.inPlan, contribution: null }), setError);
     }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <h2 id={`gf-${uid}`} className={css.formTitle}>{goal ? m.editTitle : m.newTitle}</h2>
-        {goal ? null : <span className="small muted" style={{ lineHeight: 1.5 }}>{m.newSub}</span>}
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <span id={`gt-${uid}`} className="label">{m.type}</span>
-        <div role="radiogroup" aria-labelledby={`gt-${uid}`} className={css.chips}>
-          {GOAL_TYPES.map((t) => {
-            const taken = t === "fund" && hasFund;
-            return <button key={t} type="button" role="radio" aria-checked={f.type === t} aria-disabled={taken} disabled={taken} className={css.chip} onClick={() => setF({ ...f, type: t })}>{m.types[t]}{taken ? <span className="muted" style={{ fontWeight: 500 }}> · {m.taken}</span> : null}</button>;
-          })}
+      {edit ? null : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <h2 id={`gf-${uid}`} className={css.formTitle}>{m.newTitle}</h2>
+          <span className="small muted" style={{ lineHeight: 1.5 }}>{m.newSub}</span>
         </div>
-      </div>
-      <div className={css.grid2}>
-        {f.type === "other" ? <div className="field"><label htmlFor={`gk-${uid}`}>{m.customType}</label><input id={`gk-${uid}`} className="input" value={f.custom} onChange={(e) => setF({ ...f, custom: e.target.value })} placeholder={m.customTypePh} maxLength={40} /></div> : null}
-        <div className="field"><label htmlFor={`gn-${uid}`}>{m.name}</label><input id={`gn-${uid}`} className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={m.namePh} maxLength={80} required /></div>
-        <div className="field"><label htmlFor={`gy-${uid}`}>{m.why}</label><input id={`gy-${uid}`} className="input" value={f.why} onChange={(e) => setF({ ...f, why: e.target.value })} placeholder={m.whyPh} maxLength={160} /></div>
-        <div className="field"><label htmlFor={`gm-${uid}`}>{m.target}</label><input id={`gm-${uid}`} className="input num" inputMode="decimal" value={f.target} onChange={(e) => setF({ ...f, target: e.target.value })} placeholder={formatMoney(0, fmt)} /></div>
-        <div className="field"><label htmlFor={`gw-${uid}`}>{m.when}</label>
-          <select id={`gw-${uid}`} className="select" value={f.month} onChange={(e) => setF({ ...f, month: e.target.value })}>
-            <option value="">{m.noDate}</option>
-            {months.map((ym) => <option key={ym} value={ym}>{whenLabel(ym, locale)}</option>)}
-          </select>
-        </div>
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <span id={`gwh-${uid}`} className="label">{m.where}</span>
-        <div role="radiogroup" aria-labelledby={`gwh-${uid}`} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {WHERES.map(([k, t, d]) => (
-            <button key={k} type="button" role="radio" aria-checked={f.where === k} className={css.chip} style={{ borderRadius: 12, textAlign: "left", flexDirection: "column", alignItems: "flex-start", height: "auto", padding: "10px 14px", gap: 2 }}
-              onClick={() => setF({ ...f, where: k, account: k === "none" ? "" : f.account })}>
-              <span style={{ fontSize: 14, fontWeight: 600 }}>{m[t]}</span><span className="xs muted" style={{ fontWeight: 400, lineHeight: 1.45 }}>{m[d]}</span>
-            </button>
-          ))}
-        </div>
-        {f.where !== "none" ? (
-          <div className="field"><label htmlFor={`gc-${uid}`}>{f.where === "own" ? m.acctOwnLabel : m.acctSharedLabel}</label>
-            <select id={`gc-${uid}`} className="select" value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })} required>
-              <option value="">{m.pickAccount}</option>
-              {accounts.map((a) => {
-                const c = f.where === "none" ? null : accountConflict(p.goals, a.id, f.where, goal?.id ?? null);
-                return <option key={a.id} value={a.id} disabled={!!c}>{c ? `${a.name} · ${fill(c.reason === "own" ? m.acctOf : m.acctUsedBy, { goal: c.name })}` : a.name}</option>;
-              })}
-            </select>
-          </div>
-        ) : null}
-      </div>
-      {calc?.monthlyCents && calc.weeklyCents ? (
-        <div className={css.calc} aria-live="polite">
-          <span className="small">{fill(m.calcA, { when: whenLabel(f.month, locale) })}</span>
-          <strong className="num">{fill(m.calcM, { amount: formatMoney(calc.monthlyCents, fmt) })}</strong>
-          <span className="num small muted">{fill(m.calcW, { amount: formatMoney(calc.weeklyCents, fmt) })}</span>
-        </div>
-      ) : null}
-      {goal?.completed ? null : (
-        <fieldset className={css.contrib}>
-          <legend style={{ fontSize: 14, fontWeight: 600 }}>{m.contrib}</legend>
-          <span className="xs muted" style={{ lineHeight: 1.5 }}>{m.contribSub}</span>
-          <div className={css.grid2}>
-            <div className="field"><label htmlFor={`gca-${uid}`}>{m.contribAmount}</label><input id={`gca-${uid}`} className="input num" inputMode="decimal" value={f.contrib} onChange={(e) => setF({ ...f, contrib: e.target.value })} placeholder={formatMoney(0, fmt)} /></div>
-            <div className="field"><label htmlFor={`gcf-${uid}`}>{m.contribFreq}</label>
-              <select id={`gcf-${uid}`} className="select" value={f.freq} onChange={(e) => setF({ ...f, freq: e.target.value as ContribFreq })}>
-                {CONTRIB_FREQS.map((x) => <option key={x} value={x}>{m.freqs[x]}</option>)}
-              </select>
-            </div>
-          </div>
-          {calc?.monthlyCents ? (
-            <button type="button" className={css.textBtn} style={{ alignSelf: "flex-start" }} onClick={() => setF({ ...f, contrib: formatMoney(calc.monthlyCents!, fmt), freq: "monthly" })}>
-              {fill(m.useCalc, { amount: formatMoney(calc.monthlyCents, fmt) })}
-            </button>
-          ) : null}
-        </fieldset>
+      )}
+      {edit ? null : typeBlock}
+      {edit ? (
+        <>
+          <div className={css.grid2}>{nameField}{targetField}{whenField}</div>
+          {whereBlock}
+          {calcBlock}
+          <button type="button" className={css.moreOpts} aria-expanded={more} aria-controls={`gmo-${uid}`} onClick={() => setMore(!more)}>{more ? m.lessOptions : m.moreOptions}</button>
+          {more ? <div id={`gmo-${uid}`} className="stack" style={{ gap: 14 }}>{typeBlock}{customField}{whyField}{contribBlock}</div> : null}
+        </>
+      ) : (
+        <>
+          <div className={css.grid2}>{customField}{nameField}{whyField}{targetField}{whenField}</div>
+          {whereBlock}
+          {calcBlock}
+          {contribBlock}
+        </>
       )}
       {error ? <p role="alert" className="error">{error}</p> : null}
-      <div className="row wrap" style={{ justifyContent: "flex-end" }}>
-        <button type="button" className="btn btn-secondary" onClick={onClose}>{m.cancel}</button>
-        <button className="btn" disabled={pending}>{goal ? m.save : m.create}</button>
-      </div>
+      {edit ? <div className={css.footer}>{buttons}</div> : <div className="row wrap" style={{ justifyContent: "flex-end" }}>{buttons}</div>}
     </form>
   );
 }
@@ -168,9 +201,18 @@ export function Metas(p: Props) {
   const [preset, setPreset] = useState<Preset | null>(null);
   const [openId, setOpenId] = useState("");
   const [editId, setEditId] = useState("");
+  /** El formulario de editar se abrió con "Unir a una cuenta". */
+  const [joinId, setJoinId] = useState("");
+  /** Aporte del historial que se está editando en línea / pidiendo borrar. */
+  const [editEntry, setEditEntry] = useState<{ id: string; amount: string; date: string } | null>(null);
+  const [delEntry, setDelEntry] = useState("");
   const [act, setAct] = useState<{ mode: "in" | "out"; amount: string } | null>(null);
   const [error, setError] = useState("");
-  const [full, setFull] = useState("");
+  const [tab, setTab] = useState<"sum" | "hist">("sum");
+  /** Meta cuyo historial completo (por meses) está abierto en pantalla completa. */
+  const [allId, setAllId] = useState("");
+  /** Meta que se está confirmando archivar desde el ícono de la tarjeta. */
+  const [confirmArch, setConfirmArch] = useState("");
   const [ask, setAsk] = useState<{ id: string; what: "archive" | "complete" } | null>(null);
   const [leftError, setLeftError] = useState("");
 
@@ -200,14 +242,15 @@ export function Metas(p: Props) {
     setShowNew(true);
     setTimeout(() => document.getElementById("gf-new")?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
   };
-  const toggle = (id: string) => { setOpenId(openId === id ? "" : id); setEditId(""); setAct(null); setError(""); setAsk(null); };
+  const toggle = (id: string) => { setOpenId(openId === id ? "" : id); setTab("sum"); setConfirmArch(""); setEditId(""); setJoinId(""); setEditEntry(null); setDelEntry(""); setAct(null); setError(""); setAsk(null); };
+  const joinAccount = (g: GoalView) => { setJoinId(g.id); setEditId(g.id); setEditEntry(null); setDelEntry(""); setAct(null); setError(""); setAsk(null); };
   const finish = (g: GoalView, what: "archive" | "complete", removeLine: boolean, onError: (e: string) => void, done?: () => void) => {
     setAsk(null);
     if (what === "complete") run(() => completeGoal({ id: g.id, removeLine }), (r) => { setOpenId(""); toast(fill(m.tDone, { name: g.name }), r.points); done?.(); }, (e) => { onError(e); done?.(); });
     else run(() => archiveGoal({ id: g.id, removeLine }), () => { setOpenId(""); toast(m.tArchived); done?.(); }, (e) => { onError(e); done?.(); });
   };
   /** Igual que con las deudas: al cumplir o archivar una meta que está en el plan, se pregunta si quitar su línea. */
-  const askBox = (g: GoalView) => (ask?.id === g.id ? (
+  const askBox = (g: GoalView, only?: "archive" | "complete") => (ask?.id === g.id && (!only || ask.what === only) ? (
     <div className="banner banner-info" role="group" aria-label={m.askLine}>
       <span>{m.askLine}</span>
       <div className="row wrap">
@@ -217,6 +260,43 @@ export function Metas(p: Props) {
     </div>
   ) : null);
   const money = (c: Cents) => formatMoney(c, fmt);
+  const editGoal = goals.find((g) => g.id === editId && !g.completed);
+  const allGoal = goals.find((g) => g.id === allId);
+  const closeEdit = () => { setEditId(""); setJoinId(""); };
+
+  const entryRow = (g: GoalView, x: GoalView["entries"][number]) => (
+    <li key={x.id} className={css.entry}>
+                              {editEntry?.id === x.id ? (
+                                <form className="row wrap" style={{ gap: 10, alignItems: "flex-end", flex: "1 1 100%" }} onSubmit={(e) => {
+                                  e.preventDefault(); setError("");
+                                  run(() => updateEntry({ id: x.id, amount: editEntry.amount, date: editEntry.date }), () => { setEditEntry(null); toast(m.tEntrySaved); }, setError);
+                                }}>
+                                  <div className="field" style={{ flex: "1 1 120px" }}><label htmlFor={`ea-${x.id}`}>{m.entryAmount}</label><input id={`ea-${x.id}`} className="input num" inputMode="decimal" value={editEntry.amount} onChange={(e) => setEditEntry({ ...editEntry, amount: e.target.value })} required autoFocus /></div>
+                                  <div className="field" style={{ flex: "1 1 140px" }}><label htmlFor={`ed-${x.id}`}>{m.entryDate}</label><input id={`ed-${x.id}`} type="date" className="input" value={editEntry.date} max={p.today} onChange={(e) => setEditEntry({ ...editEntry, date: e.target.value })} required /></div>
+                                  <button type="button" className="btn btn-secondary" onClick={() => setEditEntry(null)}>{m.cancel}</button>
+                                  <button className="btn" disabled={pending}>{m.save}</button>
+                                </form>
+                              ) : (
+                                <>
+                                  <span className={css.entryText}>{x.label} <span className="xs muted">· {formatDate(x.date, locale, "short")}</span></span>
+                                  <strong className="num">{formatMoney(x.amountCents, fmt, { sign: true })}</strong>
+                                  {canEdit && x.editable && delEntry !== x.id ? (
+                                    <span className={css.entryActions}>
+                                      <button type="button" className={css.iconBtn} aria-label={fill(m.entryEditAria, { amount: money(Math.abs(x.amountCents)), date: formatDate(x.date, locale, "short") })} onClick={() => { setError(""); setDelEntry(""); setEditEntry({ id: x.id, amount: formatMoney(Math.abs(x.amountCents), fmt), date: x.date }); }}><Icon name="edit" size={18} /></button>
+                                      <button type="button" className={css.iconBtn} aria-label={fill(m.entryDeleteAria, { amount: money(Math.abs(x.amountCents)), date: formatDate(x.date, locale, "short") })} onClick={() => { setError(""); setEditEntry(null); setDelEntry(x.id); }}><Icon name="trash" size={18} /></button>
+                                    </span>
+                                  ) : null}
+                                  {canEdit && x.editable && delEntry === x.id ? (
+                                    <div className="row wrap" style={{ flex: "1 1 100%", gap: 8 }} role="group" aria-label={fill(m.entryDeleteAsk, { amount: money(Math.abs(x.amountCents)) })}>
+                                      <span className="small">{fill(m.entryDeleteAsk, { amount: money(Math.abs(x.amountCents)) })}</span>
+                                      <button type="button" className="btn btn-secondary" disabled={pending} onClick={() => setDelEntry("")}>{m.entryDeleteNo}</button>
+                                      <button type="button" className="btn btn-danger" disabled={pending} onClick={() => { setError(""); run(() => deleteEntry({ id: x.id }), () => { setDelEntry(""); toast(m.tEntryDeleted); }, setError); }}>{m.entryDeleteYes}</button>
+                                    </div>
+                                  ) : null}
+                                </>
+                              )}
+                            </li>
+  );
 
   /** Siempre en positivo: ritmo y fecha, nunca "vas atrasado". */
   const statusText = (g: GoalView) => {
@@ -316,7 +396,6 @@ export function Metas(p: Props) {
         <div className={css.grid}>
           {active.map((g) => {
             const open = openId === g.id, color = TYPE_COLOR[g.type];
-            const shown = full === g.id ? g.entries : g.entries.slice(0, HISTORY);
             const tip = g.outlook.kind === "pace" ? g.outlook.tip : null;
             const saving = g.savedCents > 0;
             return (
@@ -328,7 +407,25 @@ export function Metas(p: Props) {
                     <span className="xs muted">{g.kindLabel}{g.isEmergencyFund && g.type !== "fund" ? ` · ${m.in}` : ""}{` · ${g.accountMode === "own" ? fill(m.livesIn, { account: g.accountName }) : g.accountMode === "shared" ? fill(m.setAsideIn, { account: g.accountName }) : m.noAcctYet}`}</span>
                   </div>
                   {g.targetCents > 0 ? <span className="num" style={{ fontSize: 14, fontWeight: 600 }}>{Math.round(g.plan.progress * 100)}%</span> : null}
+                  {canEdit ? (
+                    <span className={css.headActions}>
+                      <button type="button" className={css.iconBtn} aria-label={fill(m.editAria, { name: g.name })} onClick={() => { setError(""); setAct(null); setConfirmArch(""); setEditId(g.id); }}><Icon name="edit" size={20} /></button>
+                      <button type="button" className={css.iconBtn} aria-label={fill(m.archiveAria, { name: g.name })} aria-expanded={confirmArch === g.id} onClick={() => { setError(""); setAsk(null); setConfirmArch(confirmArch === g.id ? "" : g.id); }}>
+                        <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" /></svg>
+                      </button>
+                    </span>
+                  ) : null}
                 </div>
+                {canEdit && confirmArch === g.id ? (
+                  <div className="banner banner-info" role="group" aria-label={fill(m.archiveAsk, { name: g.name })}>
+                    <span>{fill(m.archiveAsk, { name: g.name })}</span>
+                    <div className="row wrap">
+                      <button type="button" className="btn btn-secondary" disabled={pending} onClick={() => setConfirmArch("")}>{m.archiveNo}</button>
+                      <button type="button" className="btn" disabled={pending} onClick={() => { setConfirmArch(""); if (g.inPlan) setAsk({ id: g.id, what: "archive" }); else finish(g, "archive", false, (e) => toast(e)); }}>{m.archiveYes}</button>
+                    </div>
+                  </div>
+                ) : null}
+                {askBox(g, "archive")}
                 <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
                   <span className="num big" style={{ fontSize: 26 }}>{money(g.plan.savedCents)}</span>
                   <span className="num muted" style={{ fontSize: 14 }}>{g.targetCents > 0 ? fill(m.of, { target: money(g.targetCents) }) : m.noTarget} · {g.targetDate ? whenLabel(g.targetDate, locale) : m.noDate}</span>
@@ -350,19 +447,18 @@ export function Metas(p: Props) {
                   </ul>
                 ) : null}
                 {g.why ? <p className={css.why}>&ldquo;{g.why}&rdquo;</p> : null}
+                {canEdit && g.accountMode === "none" ? <button type="button" className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => joinAccount(g)}>{m.join}</button> : null}
                 <span style={{ fontSize: 13, fontWeight: 600, color: statusColor(g.outlook) }}>{statusText(g)}</span>
                 {tip ? <span className={css.tip}>{fill(m.tip, { amount: money(tip.boostCents), when: whenLabel(tip.when, locale) })}</span> : null}
-                <button type="button" className={css.more} aria-expanded={open} onClick={() => toggle(g.id)}>{m.more}</button>
+                <button type="button" className={css.more} aria-expanded={open} aria-controls={`gd-${g.id}`} onClick={() => toggle(g.id)}>{open ? m.detailClose : m.detailOpen}</button>
                 {open ? (
-                  editId === g.id ? (
-                    <div className={css.panel}>
-                      <GoalForm p={p} goal={g} run={run} pending={pending} onClose={() => setEditId("")} onSaved={(r) => {
-                        setEditId("");
-                        toast(r.contribution ? fill(m.tSavedContrib, { amount: money(r.contribution.amountCents), per: m.per[r.contribution.frequency] }) : m.tSaved);
-                      }} />
-                    </div>
-                  ) : (
-                    <div className={css.panel}>
+                    <div id={`gd-${g.id}`} className={css.panel}>
+                      <div role="tablist" aria-label={m.tabsAria} className={css.tabs}>
+                        <button type="button" role="tab" id={`gt-s-${g.id}`} aria-selected={tab === "sum"} aria-controls={`gp-${g.id}`} className={css.tab} onClick={() => setTab("sum")}>{m.tabSummary}</button>
+                        <button type="button" role="tab" id={`gt-h-${g.id}`} aria-selected={tab === "hist"} aria-controls={`gp-${g.id}`} className={css.tab} onClick={() => setTab("hist")}>{fill(m.tabHistory, { n: g.entries.length })}</button>
+                      </div>
+                      <div role="tabpanel" id={`gp-${g.id}`} aria-labelledby={tab === "sum" ? `gt-s-${g.id}` : `gt-h-${g.id}`} className="stack" style={{ gap: 12 }}>
+                      {tab === "sum" ? (<>
                       {canEdit ? (
                         <div className="row wrap" style={{ gap: 8 }}>
                           {g.status === "reached" ? (
@@ -393,35 +489,50 @@ export function Metas(p: Props) {
                           <button className="btn" disabled={pending}>{m.saveEntry}</button>
                         </form>
                       ) : null}
-                      {askBox(g)}
+                      {askBox(g, "complete")}
                       {error ? <p role="alert" className="error">{error}</p> : null}
                       {g.next ? <span className="num" style={{ fontSize: 13, fontWeight: 600, color: "var(--tinta-2)" }}>{fill(m.nextMs, { p: g.next.pct, amount: money(g.next.missingCents) })}</span> : null}
                       <span className="xs muted" style={{ lineHeight: 1.5 }}>{acctText(g)}</span>
-                      <h4 className="small muted" style={{ margin: "4px 0 0", fontWeight: 600 }}>{m.history}</h4>
+                      </>) : (<>
                       {g.entries.length === 0 ? <span className="small muted">{m.noHistory}</span> : (
-                        <ul className={css.history}>
-                          {shown.map((x) => (
-                            <li key={x.id}><span>{x.label} <span className="xs muted">· {formatDate(x.date, locale, "short")}</span></span><strong className="num">{formatMoney(x.amountCents, fmt, { sign: true })}</strong></li>
-                          ))}
+                        <ul className={`${css.history} ${css.histScroll}`} tabIndex={0} aria-label={m.history}>
+                          {g.entries.slice(0, HISTORY_RECENT).map((x) => entryRow(g, x))}
                         </ul>
                       )}
-                      {g.entries.length > HISTORY && full !== g.id ? <button type="button" className={css.textBtn} style={{ alignSelf: "flex-start" }} onClick={() => setFull(g.id)}>{fill(m.allHistory, { n: g.entries.length })}</button> : null}
-                      {canEdit ? (
-                        <div className="row wrap">
-                          <button type="button" className={css.textBtn} onClick={() => { setError(""); setAct(null); setEditId(g.id); }}>{m.edit}</button>
-                          {g.inPlan
-                            ? <button type="button" className={css.textBtn} onClick={() => { setError(""); setAsk({ id: g.id, what: "archive" }); }}>{m.archive}</button>
-                            : <ConfirmButton className={css.textBtn} label={m.archive} confirmLabel={m.archiveConfirm} onConfirm={() => new Promise<void>((res) => finish(g, "archive", false, setError, res))} />}
-                        </div>
-                      ) : null}
+                      {error ? <p role="alert" className="error">{error}</p> : null}
+                      {g.entries.length > 0 ? <button type="button" className={css.textBtn} style={{ alignSelf: "flex-start" }} onClick={() => { setError(""); setAllId(g.id); }}>{m.historyAll}</button> : null}
+                      </>)}
+                      </div>
                     </div>
-                  )
                 ) : null}
               </article>
             );
           })}
         </div>
       )}
+
+      <Modal open={!!editGoal && canEdit} onClose={closeEdit} title={m.editTitle} labelClose={m.closeLabel}>
+        {editGoal ? (
+          <GoalForm key={editGoal.id} p={p} goal={editGoal} join={joinId === editGoal.id} run={run} pending={pending} onClose={closeEdit} onSaved={(r) => {
+            closeEdit();
+            toast(r.contribution ? fill(m.tSavedContrib, { amount: money(r.contribution.amountCents), per: m.per[r.contribution.frequency] }) : m.tSaved);
+          }} />
+        ) : null}
+      </Modal>
+
+      <Modal full open={!!allGoal} onClose={() => setAllId("")} title={allGoal ? fill(m.historyAllTitle, { name: allGoal.name }) : ""} labelClose={m.closeLabel}>
+        {allGoal ? (
+          <div className={css.fullList}>
+            {error ? <p role="alert" className="error">{error}</p> : null}
+            {groupByMonth(allGoal.entries).map((mg) => (
+              <section key={mg.key} aria-label={`${monthName(mg.month, locale)} ${mg.year}`}>
+                <h3 className={css.monthHead}>{fill(m.monthHead, { month: monthName(mg.month, locale), year: mg.year, total: formatMoney(mg.totalCents, fmt, { sign: true }) })}</h3>
+                <ul className={`${css.history} ${css.monthList}`}>{mg.entries.map((x) => entryRow(allGoal, x))}</ul>
+              </section>
+            ))}
+          </div>
+        ) : null}
+      </Modal>
 
       {done.length > 0 ? (
         <section aria-labelledby="done-h" className="stack" style={{ gap: 10 }}>

@@ -1,14 +1,17 @@
 "use server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { fill } from "@/i18n";
 import { parseMoney, type AccountKind } from "@/lib/engine";
 import { fail, ok, run } from "@/server/action";
 import { must } from "@/server/data";
 import { firstStep } from "@/server/rewards";
-import { cardBalance, defaultsFor, transferBalances, transferError, transferRows } from "./lib";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { cardBalance, defaultsFor, linkGoalCheck, transferBalances, transferError, transferRows } from "./lib";
 import { M } from "./messages";
 
 const PATHS = ["/cuentas", "/inicio", "/proyeccion", "/movimientos", "/diagnostico"];
+const LINK_PATHS = ["/cuentas", "/metas", "/inicio", "/patrimonio"];
 const Kind = z.enum(["bank", "savings", "card", "cash", "business", "other"]);
 const Id = z.string().uuid();
 
@@ -102,5 +105,39 @@ export async function transfer(input: unknown) {
     must(await s.supabase.from("accounts").update({ balance_cents: next.from, balance_date: s.today }).eq("id", from.id).select("id"));
     must(await s.supabase.from("accounts").update({ balance_cents: next.to, balance_date: s.today }).eq("id", to.id).select("id"));
     return ok({ amountCents: Math.abs(amount) });
+  });
+}
+
+type GoalRow = { id: string; name: string; account_id: string | null; account_mode: string | null; completed_at: string | null };
+
+/** "¿Para qué es esta cuenta?": une una meta a la cuenta como propia (`own`) o compartida (`shared`). Empieza a contar desde hoy. */
+export async function linkGoal(input: unknown) {
+  return run({ revalidate: LINK_PATHS }, async (s) => {
+    const m = M[s.locale];
+    const p = z.object({ accountId: Id, goalId: Id, mode: z.enum(["own", "shared"]) }).safeParse(input);
+    if (!p.success) return fail(s.t.errors.generic);
+    const db = s.supabase as unknown as SupabaseClient;
+    const acct = must(await s.supabase.from("accounts").select("kind, archived_at").eq("id", p.data.accountId).maybeSingle());
+    if (!acct) return fail(s.t.errors.notFound);
+    const goals = must(await db.from("goals").select("id, name, account_id, account_mode, completed_at").is("archived_at", null)) as GoalRow[];
+    const res = linkGoalCheck({
+      kind: acct.kind as AccountKind, archived: acct.archived_at !== null, accountId: p.data.accountId, goalId: p.data.goalId, mode: p.data.mode,
+      goals: goals.map((g) => ({ id: g.id, name: g.name, accountId: g.account_id, accountMode: g.account_mode, completed: g.completed_at !== null })),
+    });
+    if (!res.ok) return fail(res.error === "kind" ? m.errLinkKind : res.error === "archived" ? s.t.errors.notFound : res.error === "goal" ? s.t.errors.notFound
+      : fill(res.error === "own" ? m.errLinkOwn : m.errLinkShared, { goal: res.name ?? "" }));
+    must(await db.from("goals").update({ account_id: p.data.accountId, account_mode: p.data.mode, account_linked_on: s.today }).eq("id", p.data.goalId).select("id"));
+    return ok(undefined);
+  });
+}
+
+/** Quita el vínculo de una meta con su cuenta (la meta vuelve a medirse por aportes). */
+export async function unlinkGoal(input: unknown) {
+  return run({ revalidate: LINK_PATHS }, async (s) => {
+    const p = z.object({ goalId: Id }).safeParse(input);
+    if (!p.success) return fail(s.t.errors.generic);
+    const db = s.supabase as unknown as SupabaseClient;
+    const rows = must(await db.from("goals").update({ account_id: null, account_mode: null, account_linked_on: null }).eq("id", p.data.goalId).select("id")) as { id: string }[];
+    return rows.length ? ok(undefined) : fail(s.t.errors.notFound);
   });
 }

@@ -27,6 +27,8 @@ const FOCUS_ICON: Record<IndicatorKey | "none", { icon: IconName; color: string 
   saving: { icon: "target", color: "var(--amarillo-oscuro)" }, dependency: { icon: "users", color: "var(--azul)" }, none: { icon: "spark", color: "var(--amarillo-oscuro)" },
 };
 
+const EMERGENCY_MONTHS = 3;
+
 export default async function DiagnosticoPage() {
   const s = await requireUser();
   const m = M[s.locale];
@@ -89,11 +91,13 @@ export default async function DiagnosticoPage() {
   const focusKey = pr ?? "none";
   const byKey = new Map(ind.map((i) => [i.key, i]));
   const pctOf = (k: IndicatorKey) => { const v = byKey.get(k)?.value; return v === null || v === undefined ? "—" : pctText(v); };
-  const focusText = fill(m.focus[focusKey].text, {
+  const haveFund = focusKey === "emergency" && fundMarked;
+  const emF = m.focus.emergency;
+  const focusText = haveFund ? fill(emF.textHave, { fund: money(input.emergencyFundCents), target: money(input.basicExpensesCents * EMERGENCY_MONTHS), months: String(EMERGENCY_MONTHS) }) : fill(m.focus[focusKey].text, {
     good: pr ? referenceVars(pr, b).good : "", amount: money(input.debtPaymentsCents), pct: pr === "dependency" ? pctText(byKey.get("dependency")?.value ?? 0, 0) : pr ? pctOf(pr) : "", name: mainIncome,
   });
   const focusHref = focusKey === "debt" ? (s.config.menu.deudas === "on" ? "/deudas" : "/plan")
-    : focusKey === "emergency" ? (s.config.menu.metas === "on" ? "/metas?nueva=1" : "/cuentas")
+    : focusKey === "emergency" ? (s.config.menu.metas === "on" ? (haveFund ? "/metas" : "/metas?nueva=1") : "/cuentas")
     : focusKey === "none" ? (s.config.menu.cierre === "on" ? "/cierre" : "/plan") : "/plan";
   const summary = m.summary[focusKey];
 
@@ -159,7 +163,7 @@ export default async function DiagnosticoPage() {
         <div className={css.focusBody}>
           <h3>{m.focus[focusKey].title}</h3>
           <p>{focusText}</p>
-          <Link href={focusHref}>{m.focus[focusKey].cta}</Link>
+          <Link href={focusHref}>{haveFund ? emF.ctaHave : m.focus[focusKey].cta}</Link>
         </div>
       </article>
 

@@ -5,12 +5,13 @@ import { fill } from "@/i18n";
 import { Empty, Money, Pill, type PillTone } from "@/components/ui/basics";
 import { Icon } from "@/components/ui/Icon";
 import { formatDate, formatMoney, monthName, type LineStatus } from "@/lib/engine";
-import { loadMonthView, type MonthLine } from "@/server/data";
+import { loadMonthView, loadPlan, type MonthLine } from "@/server/data";
 import { requireUser } from "@/server/session";
-import { adjacentMonth, clampYear, flowText, monthHref, planHref, sharePct } from "../../lib";
+import { adjacentMonth, clampYear, extraPays, flowFrom, flowText, isBeforeStart, monthHref, planHref, sharePct, toCellState } from "../../lib";
 import { M } from "../../messages";
 import css from "../../plan.module.css";
 import { Soon } from "../../Soon";
+import { loadPlanStartMonth } from "../../start";
 import { MarkButton, type MarkText } from "./MarkButton";
 
 export const metadata: Metadata = { title: "Detalle del mes" };
@@ -26,7 +27,14 @@ export default async function MesPage({ params, searchParams }: { params: Promis
   const month = Number((await params).mes);
   if (!Number.isInteger(month) || month < 1 || month > 12) notFound();
   const year = clampYear((await searchParams).anio, s.year);
-  const view = await loadMonthView(s, year, month);
+  const [view, planData, startMonth] = await Promise.all([loadMonthView(s, year, month), loadPlan(s, year), loadPlanStartMonth(s, year)]);
+  const beforeStart = isBeforeStart(month, startMonth, flowFrom(planData.lines, planData.cells, startMonth).counted);
+  // Meses con pagos de más (5 semanales, 3 quincenales): se explican para que el total no sorprenda.
+  const cellState = toCellState(planData.lines, planData.cells);
+  const extras = view.groups.flatMap((g) => g.lines).flatMap((l) => {
+    const n = extraPays(l.line, cellState[l.line.id])[month - 1];
+    return n && l.status !== "none" && (l.line.frequency === "weekly" || l.line.frequency === "fortnightly") ? [{ id: l.line.id, name: l.line.name, kind: l.line.kind, n, f: l.line.frequency }] : [];
+  });
 
   const name = monthName(month, s.locale);
   const title = fill(t.title, { month: name, year });
@@ -41,12 +49,18 @@ export default async function MesPage({ params, searchParams }: { params: Promis
   const unplannedTotal = view.unplanned.reduce((a, x) => a + x.amountCents, 0);
   const markText: MarkText = { pending: s.t.status.pending, paidManual: s.t.status.paidManual, mark: t.mark, undo: t.undo, hintMark: t.hintMark, hintUndo: t.hintUndo, actAria: t.actAria, marked: t.marked, unmarked: t.unmarked };
 
+  const markTextIn: MarkText = { ...markText, paidManual: `✓ ${t.received}`, mark: t.markIn, hintMark: t.hintMarkIn, marked: t.markedIn };
+  const markFor = (l: MonthLine): MarkText => (l.line.kind === "income" ? markTextIn : markText);
+  const tone = (l: MonthLine): PillTone => (l.line.kind === "income" && l.status !== "pending" && l.status !== "none" ? "ok" : TONE[l.status]);
+
   const arrow = (to: { year: number; month: number } | null, label: string, glyph: string) => to
     ? <Link href={monthHref(to.year, to.month, s.year)} className={css.navBtn} aria-label={label}><span aria-hidden="true">{glyph}</span></Link>
     : <span className={css.navBtn} aria-disabled="true" aria-label={label} role="link"><span aria-hidden="true">{glyph}</span></span>;
 
   /** Texto del estado. Un ingreso sin movimiento se lee "Sin movimiento aún", no "Pendiente". */
   const label = (l: MonthLine): string => {
+    // Un ingreso que ya llegó (movimiento o marca a mano) se lee "✓ Recibido", en verde.
+    if (l.line.kind === "income" && (l.status === "paid" || l.status === "paid_manual" || l.status === "over")) return `✓ ${t.received}`;
     if (l.status === "paid") return s.t.status.paid;
     if (l.status === "paid_manual") return s.t.status.paidManual;
     if (l.status === "partial") return s.t.status.partial;
@@ -64,7 +78,6 @@ export default async function MesPage({ params, searchParams }: { params: Promis
     <main className="page">
       <header className="page-header only-desktop">
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <Link href={plan} className={css.back}>{t.back}</Link>
           <h1>{title}</h1>
         </div>
         <div className="row" style={{ gap: 8 }}>
@@ -74,7 +87,6 @@ export default async function MesPage({ params, searchParams }: { params: Promis
       </header>
       <header className="only-mobile">
         <div className={css.mesHeadMobile}>
-          <Link href={plan} className={css.back} style={{ padding: "6px 0", alignSelf: "flex-start" }}>{t.backShort}</Link>
           <div>
             {arrow(prev, t.prev, "‹")}
             <div><span className="xs muted">{t.vsReal}</span><h1>{title}</h1></div>
@@ -82,6 +94,9 @@ export default async function MesPage({ params, searchParams }: { params: Promis
           </div>
         </div>
       </header>
+
+      {beforeStart ? <p className={`small muted ${css.extraNote}`} role="note">{t.before}</p> : null}
+      {extras.map((x) => <p key={x.id} className={`small ${css.extraNote}`} role="note">{fill(t.extraNote[x.kind][x.f], { month: name, n: x.n, name: x.name })}</p>)}
 
       {groups.length === 0 && view.unplanned.length === 0 ? (
         <Empty icon="plan" title={fill(t.emptyTitle, { month: name.toLowerCase() })} text={t.emptyText}><Link href={plan} className="btn btn-secondary btn-sm">{t.emptyCta}</Link></Empty>
@@ -124,10 +139,10 @@ export default async function MesPage({ params, searchParams }: { params: Promis
                         <td><div aria-hidden="true" className={css.track}><span style={{ width: `${progress(l) * 100}%`, background: g.category.color }} /></div></td>
                         <td>
                           {tappable(l)
-                            ? <MarkButton key={`${l.line.id}-${l.status}`} lineId={l.line.id} month={month} name={l.line.name} paid={l.status === "paid_manual"} variant="pill" t={{ ...markText, pending: label({ ...l, status: "pending" }) }} />
+                            ? <MarkButton key={`${l.line.id}-${l.status}`} lineId={l.line.id} month={month} name={l.line.name} paid={l.status === "paid_manual"} income={l.line.kind === "income"} variant="pill" t={{ ...markFor(l), pending: label({ ...l, status: "pending" }) }} />
                             : byTx(l)
-                              ? <Link href={txHref(l.line.id)} className={css.statusLink} title={t.hintTx}><Pill tone={TONE[l.status]}>{label(l)} ›</Pill></Link>
-                              : <Pill tone={TONE[l.status]}>{label(l)}</Pill>}
+                              ? <Link href={txHref(l.line.id)} className={css.statusLink} title={t.hintTx}><Pill tone={tone(l)}>{label(l)} ›</Pill></Link>
+                              : <Pill tone={tone(l)}>{label(l)}</Pill>}
                         </td>
                       </tr>
                     ))}
@@ -140,11 +155,11 @@ export default async function MesPage({ params, searchParams }: { params: Promis
               <ul className={css.mesList}>
                 {g.lines.map((l) => (
                   <li key={l.line.id}>
-                    <span aria-hidden="true" className={`${css.ico} ${ICON[l.status]}`}>{l.status === "pending" ? "·" : <Icon name="tick" size={13} />}</span>
+                    <span aria-hidden="true" className={`${css.ico} ${l.line.kind === "income" && l.status === "paid_manual" ? css.ok : ICON[l.status]}`}>{l.status === "pending" ? "·" : <Icon name="tick" size={13} />}</span>
                     <span>{l.line.name}<span className={css.sub}>{label(l)}{detail(l) ? ` · ${detail(l)}` : ""}</span></span>
                     <span className={`num ${css.amt}`}>{money(l.plannedCents)}</span>
                     {tappable(l)
-                      ? <MarkButton key={`${l.line.id}-${l.status}`} lineId={l.line.id} month={month} name={l.line.name} paid={l.status === "paid_manual"} variant="action" t={markText} />
+                      ? <MarkButton key={`${l.line.id}-${l.status}`} lineId={l.line.id} month={month} name={l.line.name} paid={l.status === "paid_manual"} income={l.line.kind === "income"} variant="action" t={markFor(l)} />
                       : byTx(l) ? <Link href={txHref(l.line.id)} className={css.navBtn} aria-label={`${t.seeTx}: ${l.line.name}`} title={t.hintTx}><Icon name="chevron" size={16} /></Link> : null}
                   </li>
                 ))}

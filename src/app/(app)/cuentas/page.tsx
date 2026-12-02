@@ -28,10 +28,11 @@ export default async function CuentasPage() {
     loadAccounts(s), loadCategories(s),
     // Una sola consulta: metas activas con cuenta y sus aportes.
     s.supabase.from("goals").select("id, name, target_cents, account_id, account_mode, goal_entries(amount_cents)")
-      .not("account_id", "is", null).is("completed_at", null).is("archived_at", null).then((r) => must(r)),
+      .is("completed_at", null).is("archived_at", null).order("created_at").then((r) => must(r)),
   ]);
   const byAccount = new Map<string, AccountGoal[]>();
   const entries: Record<string, number> = {};
+  const activeGoals = goalRows.map((g) => ({ id: g.id, name: g.name, accountId: g.account_id, mode: g.account_id ? (g.account_mode === "own" ? "own" as const : "shared" as const) : null }));
   for (const g of goalRows) {
     if (!g.account_id) continue;
     entries[g.id] = (g.goal_entries ?? []).reduce((n, e) => n + e.amount_cents, 0);
@@ -58,7 +59,7 @@ export default async function CuentasPage() {
 
   return (
     <Cuentas
-      accounts={views} fmt={s.fmt} locale={s.locale} canEdit={s.canEdit} m={m} t={s.t.actions}
+      accounts={views} goals={activeGoals} fmt={s.fmt} locale={s.locale} canEdit={s.canEdit} m={m} t={s.t.actions}
       totals={{ net: netWorth(accounts), avail: cashToday(accounts), cards: cardDebt(accounts), businessOut: accounts.some((a) => a.kind === "business" && !a.inNetworth) }}
       company={term(s, "company")} auRule={s.profile.country === "AU"} companyHref={s.config.menu.deudas === "on" ? "/deudas#empresa" : null}
       movHref={s.config.menu.movimientos === "on" ? "/movimientos" : null}

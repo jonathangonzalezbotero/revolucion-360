@@ -1,5 +1,5 @@
 // Cálculos puros de Movimientos (sin base de datos): recurrentes, filtros, totales del filtro y división.
-import { addDays, daysInMonth, iso, normalize, parts, splitIsValid, type Cents, type ISODate } from "@/lib/engine";
+import { addDays, daysInMonth, iso, monthName, normalize, parts, splitIsValid, type Cents, type ISODate } from "@/lib/engine";
 
 export type RecFrequency = "weekly" | "fortnightly" | "monthly";
 
@@ -167,4 +167,38 @@ export const goalTakesTxs = (g: { account_mode?: string | null }): boolean => g.
 export function recurringGoal(goalId: string | null | undefined, goals: { id: string; active: boolean }[]): { goal_id: string; goal_role: "in" } | null {
   if (!goalId) return null;
   return goals.some((g) => g.id === goalId && g.active) ? { goal_id: goalId, goal_role: "in" } : null;
+}
+
+/** Mes anterior o siguiente (delta -1 / +1), pasando de diciembre a enero y al revés. */
+export const shiftMonth = (year: number, month: number, delta: number): { year: number; month: number } => {
+  const idx = year * 12 + (month - 1) + delta;
+  return { year: Math.floor(idx / 12), month: (idx % 12) + 1 };
+};
+
+/** Texto del selector de mes: "Diciembre 2026" / "December 2026". */
+export const monthTitle = (year: number, month: number, locale = "es"): string => `${monthName(month, locale)} ${year}`;
+
+/** ¿Se puede ir al mes siguiente? Hasta diciembre del año actual (fin de año); de ahí no pasa. */
+export const canGoNext = (year: number, month: number, todayYear: number): boolean => year * 12 + month < todayYear * 12 + 12;
+
+/** ¿El mes está en el futuro (después del mes actual)? */
+export const isFutureMonth = (year: number, month: number, todayYear: number, todayMonth: number): boolean => year * 12 + month > todayYear * 12 + todayMonth;
+
+export type Scheduled = { id: string; description: string; date: ISODate; amountCents: Cents };
+
+/**
+ * Pagos programados de un mes: los recurrentes activos cuya fecha cae en ese mes, empezando por su próxima fecha
+ * y siguiendo su calendario (un semanal puede caer varias veces). Ordenados por fecha.
+ */
+export function scheduledInMonth(items: { id: string; description: string; amountCents: Cents; frequency: RecFrequency; nextDate: ISODate; anchorDay: number | null; active: boolean }[], year: number, month: number): Scheduled[] {
+  const first = iso(year, month, 1), last = iso(year, month, daysInMonth(year, month));
+  const out: Scheduled[] = [];
+  for (const r of items) {
+    if (!r.active) continue;
+    let d = r.nextDate;
+    for (let n = 0; d <= last && n < 400; n++, d = nextRecurringDate(d, r.frequency, r.anchorDay)) {
+      if (d >= first) out.push({ id: r.id, description: r.description, date: d, amountCents: r.amountCents });
+    }
+  }
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1));
 }

@@ -37,12 +37,14 @@ export type TourMessages = (typeof TOUR_M)["es"];
 export const NAV_M = {
   es: {
     flujo: "Flujo de caja", patrimonio: "Patrimonio", aprender: "Aprender", resumen: "Resumen", libertad: "Libertad financiera",
-    registrar: "Registrar", registrarAria: "Registrar un gasto o ingreso", tuCuenta: "Tu cuenta", flowLabel: "Secciones de Flujo de caja",
+    registrar: "Registrar", registroTitle: "Registro rápido", registrarAria: "Registrar un gasto o ingreso", tuCuenta: "Tu cuenta", flowLabel: "Secciones de Flujo de caja",
     aprenderPending: "Aprender · falta marcar tu reto de hoy",
+    back: "Volver a", curso: "Curso", close: "Cerrar", asistente: "Volver a hacer el asistente", install: "Instalar la app", viewProfile: "Ver tu perfil", bell: "Notificaciones",
   },
   en: {
     flujo: "Cash flow", patrimonio: "Net worth", aprender: "Learn", resumen: "Overview", libertad: "Financial freedom",
-    registrar: "Log", registrarAria: "Log an expense or income", tuCuenta: "Your account", flowLabel: "Cash flow sections",
+    registrar: "Log", registroTitle: "Quick log", registrarAria: "Log an expense or income", tuCuenta: "Your account", flowLabel: "Cash flow sections",
     aprenderPending: "Learn · today's challenge isn't marked yet",
+    back: "Back to", curso: "Course", close: "Close", asistente: "Redo the assistant", install: "Install the app", viewProfile: "View your profile", bell: "Notifications",
   },
 } satisfies Messages<unknown>;

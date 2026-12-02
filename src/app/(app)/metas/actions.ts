@@ -6,7 +6,7 @@ import { fetchAll, loadPlan, must } from "@/server/data";
 import { archiveLine, createLine, setCell, updateLine } from "@/server/plan-write";
 import { award, touchWeek, tryBadge } from "@/server/rewards";
 import type { Session } from "@/server/session";
-import { accountConflict, canUse, CONTRIB_FREQS, resolveAccount, resolveFund, typeOf, savedFor, type AccountMode, contribCells, contribPayDate, contribRange, planRange, resolveTargetDate, type Contribution } from "./lib";
+import { accountConflict, canUse, entryEditable, CONTRIB_FREQS, resolveAccount, resolveFund, typeOf, savedFor, type AccountMode, contribCells, contribPayDate, contribRange, planRange, resolveTargetDate, type Contribution } from "./lib";
 import { M } from "./messages";
 import { awardGoal, celebrate, leftoverFor, raw, savedNow, type Crossed } from "./server";
 import { countChallenge } from "../retos/server";
@@ -14,6 +14,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import { GOAL_KEYS, withoutObjective, type GoalKey } from "@/app/(onboarding)/bienvenida/lib";
 
 const PATHS = ["/metas", "/inicio", "/plan", "/diagnostico", "/perfil"];
+const PATHS_ENTRY = [...PATHS, "/patrimonio"];
 const Id = z.string().uuid();
 const Fields = z.object({
   name: z.string().trim().min(1).max(80), kind: z.string().trim().max(40).default(""), target: z.string().max(40).default(""),
@@ -224,6 +225,43 @@ export async function addEntry(input: unknown) {
     points += crossed.reduce((a, c) => a + c.points, 0);
     if (goal.is_emergency_fund) await tryBadge(s, "shield");
     return ok({ amountCents: cents, crossed }, { points: points || undefined });
+  });
+}
+
+/** Un aporte o uso hecho a mano (nunca uno automático ni de un movimiento) que es del usuario; null si no existe o no es editable. */
+async function manualEntry(s: Session, id: string) {
+  const e = must(await raw(s).from("goal_entries").select("id, goal_id, amount_cents, kind, transaction_id").eq("id", id).eq("user_id", s.userId).maybeSingle()) as
+    { id: string; goal_id: string; amount_cents: number; kind: string; transaction_id: string | null } | null;
+  return e && entryEditable({ kind: e.kind, transactionId: e.transaction_id }) ? e : null;
+}
+
+/** Editar monto y fecha de un aporte (o uso) hecho a mano. Conserva si suma o resta; usar más de lo ahorrado no se permite. */
+export async function updateEntry(input: unknown) {
+  return run({ feature: "metas", revalidate: PATHS_ENTRY }, async (s) => {
+    const p = z.object({ id: Id, amount: z.string().max(40), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).safeParse(input);
+    const amount = p.success ? parseMoney(p.data.amount) : null;
+    if (!p.success || amount === null || amount === 0 || p.data.date > s.today) return fail(M[s.locale].errEntry);
+    const e = await manualEntry(s, p.data.id);
+    if (!e) return fail(s.t.errors.notFound);
+    const cents = Math.abs(amount) * (e.amount_cents < 0 ? -1 : 1);
+    const goal = must(await raw(s).from("goals").select("account_mode").eq("id", e.goal_id).maybeSingle()) as { account_mode: string | null } | null;
+    if (goal && goal.account_mode !== "own" && (await savedOf(s, e.goal_id)) - e.amount_cents + cents < 0) return fail(M[s.locale].errUse);
+    must(await raw(s).from("goal_entries").update({ amount_cents: cents, date: p.data.date }).eq("id", e.id).eq("user_id", s.userId).eq("kind", e.kind).is("transaction_id", null).select("id"));
+    return ok(undefined);
+  });
+}
+
+/** Borrar un aporte (o uso) hecho a mano: lo pide la persona, un solo registro. */
+export async function deleteEntry(input: unknown) {
+  return run({ feature: "metas", revalidate: PATHS_ENTRY }, async (s) => {
+    const p = z.object({ id: Id }).safeParse(input);
+    if (!p.success) return fail(s.t.errors.generic);
+    const e = await manualEntry(s, p.data.id);
+    if (!e) return fail(s.t.errors.notFound);
+    const goal = must(await raw(s).from("goals").select("account_mode").eq("id", e.goal_id).maybeSingle()) as { account_mode: string | null } | null;
+    if (goal && goal.account_mode !== "own" && e.amount_cents > 0 && (await savedOf(s, e.goal_id)) - e.amount_cents < 0) return fail(M[s.locale].errUse);
+    must(await raw(s).from("goal_entries").delete().eq("id", e.id).eq("user_id", s.userId).eq("kind", e.kind).is("transaction_id", null).select("id"));
+    return ok(undefined);
   });
 }
 

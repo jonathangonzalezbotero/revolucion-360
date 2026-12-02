@@ -79,3 +79,12 @@ describe("libertad: cobertura de la cabecera", () => {
   });
   it("con gastos muestra el porcentaje", () => { expect(coverageText(400_000, 0.456)).toBe("46 %"); });
 });
+
+describe("libertad: volver lo pinta la barra superior", () => {
+  it("AC3: la página no trae su propio enlace '‹ Patrimonio'", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/app/(app)/libertad/page.tsx", "utf8") + readFileSync("src/app/(app)/libertad/messages.ts", "utf8");
+    expect(src).not.toContain("‹");
+    expect(src).not.toContain('href="/patrimonio"');
+  });
+});

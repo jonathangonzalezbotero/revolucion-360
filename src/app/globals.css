@@ -210,8 +210,11 @@ table.data td.r, table.data th.r { text-align: right; }
 
 dialog.modal { border: 1.5px solid var(--tinta); border-radius: var(--r-2xl); padding: 24px; width: min(560px, calc(100vw - 32px)); box-shadow: var(--sombra-form); background: var(--blanco); color: var(--tinta); }
 dialog.modal::backdrop { background: var(--velo); }
+/* Pantalla completa (p. ej. historial completo de una meta): ocupa todo en móvil y casi todo en escritorio. */
+dialog.modal.modal-full { width: min(880px, calc(100vw - 32px)); height: calc(100dvh - 48px); max-height: calc(100dvh - 48px); overflow-y: auto; }
 @media (max-width: 899px) {
   dialog.modal { margin: auto 0 0; width: 100vw; max-width: 100vw; border-radius: 20px 20px 0 0; border-width: 1.5px 0 0; box-shadow: var(--sombra-hoja); max-height: 92dvh; padding: 20px 16px max(20px, env(safe-area-inset-bottom)); }
+  dialog.modal.modal-full { margin: 0; width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border-width: 0; }
 }
 .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 60; background: var(--tinta); color: var(--blanco); padding: 12px 18px; border-radius: var(--r-lg); font-size: 14px; font-weight: 600; display: flex; gap: 10px; align-items: center; max-width: calc(100vw - 32px); }
 .toast .pts { color: var(--amarillo); }
@@ -223,3 +226,19 @@ dialog.modal::backdrop { background: var(--velo); }
 /* Ilustración de un estado vacío (mockup Vacio): 112 px en escritorio, 96 px en móvil. */
 .empty-img { width: 112px; height: 112px; object-fit: contain; flex: none; display: block; margin: -6px 0 -4px -8px; }
 @media (max-width: 899px) { .empty-img { width: 96px; height: 96px; } }
+
+/* Lista horizontal con scroll (chips, pestañas): otros la usan con className="scroll-x" */
+.scroll-x { overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+.scroll-x::-webkit-scrollbar { display: none; }
+
+/* Móvil: sin zoom de iOS al enfocar (16 px) y objetivos táctiles de 44 px */
+@media (max-width: 899px) {
+  /* !important solo aquí: gana a font-size de clases de módulos para que iOS no haga zoom */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px !important; }
+  .btn-sm { min-height: 44px; }
+  .seg > button, .seg > a { min-height: 44px; }
+  .pill-tap { min-height: 44px; }
+  .switch::after { content: ""; position: absolute; inset: -8px; }
+  .link { display: inline-flex; align-items: center; min-height: 44px; }
+  .modal-close { min-width: 44px; min-height: 44px; }
+}

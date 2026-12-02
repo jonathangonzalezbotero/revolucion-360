@@ -1,4 +1,5 @@
 // Cálculos propios de Cuentas (puros, con pruebas en tests/cuentas-metas.test.ts).
+import { accountConflict } from "../metas/lib";
 import { accountSplit, goalSaved, unregistered, type AccountKind, type Cents, type ISODate } from "@/lib/engine";
 
 export const KINDS: AccountKind[] = ["bank", "savings", "card", "cash", "business", "other"];
@@ -83,4 +84,26 @@ export function accountLine(balanceCents: Cents, goals: AccountGoal[], entriesBy
   const parts = shared.map((g) => ({ id: g.id, name: g.name, savedCents: goalSaved({ kind: "shared", entries: [entriesByGoal[g.id] ?? 0] }) }));
   const split = accountSplit(balanceCents, parts.map((p) => ({ id: p.id, savedCents: p.savedCents })));
   return { kind: "shared", parts, freeCents: split.freeCents, overCents: split.overCents };
+}
+
+/** Tarjetas y cuentas de empresa no guardan metas: una es deuda, la otra no es plata del usuario. */
+export const accountAllowsGoals = (kind: AccountKind): boolean => kind !== "card" && kind !== "business";
+
+export type LinkGoal = { id: string; name: string; accountId: string | null; accountMode: string | null; completed: boolean };
+export type LinkError = "kind" | "archived" | "goal" | "own" | "shared";
+export type LinkResult = { ok: true } | { ok: false; error: LinkError; name?: string };
+
+/**
+ * ¿Se puede unir esta meta a esta cuenta con este modo?
+ * - la cuenta no puede ser tarjeta, empresa ni estar archivada;
+ * - la meta debe existir y estar activa;
+ * - una sola meta propia por cuenta, y con una propia no se suman compartidas (`accountConflict`).
+ */
+export function linkGoalCheck(p: { kind: AccountKind; archived: boolean; goals: LinkGoal[]; accountId: string; goalId: string; mode: "own" | "shared" }): LinkResult {
+  if (!accountAllowsGoals(p.kind)) return { ok: false, error: "kind" };
+  if (p.archived) return { ok: false, error: "archived" };
+  const goal = p.goals.find((g) => g.id === p.goalId);
+  if (!goal || goal.completed) return { ok: false, error: "goal" };
+  const c = accountConflict(p.goals, p.accountId, p.mode, p.goalId);
+  return c ? { ok: false, error: c.reason, name: c.name } : { ok: true };
 }

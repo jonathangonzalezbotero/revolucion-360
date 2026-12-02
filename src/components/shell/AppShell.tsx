@@ -4,12 +4,13 @@ import { fill } from "@/i18n";
 import { Icon } from "@/components/ui/Icon";
 import { ToastProvider } from "@/components/ui/client";
 import type { Session } from "@/server/session";
-import { FlowSubNav } from "./FlowSubNav";
-import { IconLink, SideLink, TabLink, TabSoon } from "./NavLink";
+import { SideLink, TabLink, TabSoon } from "./NavLink";
 import { NAV_M, TOUR_M } from "./messages";
-import { TAB_PATHS, flowHref, flowTabs, learnHref, learnState, patrimonioState, retosState, type FlowKey, type MenuState } from "./nav-lib";
+import { GROUP_HOME, TAB_PATHS, flowHref, flowTabs, learnHref, learnState, patrimonioState, retosState, type FlowKey, type MenuState } from "./nav-lib";
 import css from "./nav.module.css";
 import { Tour } from "./Tour";
+import { TopBar } from "./TopBar";
+import { topBarTexts } from "./topbar-texts";
 import { tourSeen, tourStops } from "./tour-lib";
 import type { IconName } from "@/components/ui/Icon";
 import { freeMonths, usdShort } from "@/app/(app)/suscripcion/lib";
@@ -39,6 +40,7 @@ export async function AppShell({ s, children }: { s: Session; children: React.Re
   const flowKeys = flowTabs(menu);
   const flow = flowKeys.map((k): Item => ({ key: k, href: "/" + k, icon: FLOW_ICON[k], label: t.nav[k], state: menu[k], tour: k === "cierre" ? "cierre" : undefined }));
   if (flow[0] && flow[0].tour !== "cierre") flow[0].tour = "flujo";
+  if (flow.length > 0) flow.unshift({ key: "resumen", href: GROUP_HOME.flujo, icon: "bars", label: n.resumen, state: "on" });
   const wealth = ([
     { key: "resumen", href: "/patrimonio", icon: "bars", label: n.resumen, state: menu.cuentas, tour: "patrimonio" },
     { key: "cuentas", href: "/cuentas", icon: "wallet", label: t.nav.cuentas, state: menu.cuentas },
@@ -55,6 +57,7 @@ export async function AppShell({ s, children }: { s: Session; children: React.Re
     { title: n.flujo, items: flow }, { title: n.patrimonio, items: wealth }, { title: n.aprender, items: learn },
   ].filter((g) => g.items.length > 0);
 
+  const { titles, m: barM } = topBarTexts(s);
   const flowTab = flowHref(menu);
   const learnTab = learnState(menu);
   const patTab = patrimonioState(menu);
@@ -88,16 +91,7 @@ export async function AppShell({ s, children }: { s: Session; children: React.Re
             </div>
           ))}
           <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 8, paddingTop: 14, borderTop: "1px solid var(--linea)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-              <Link href="/mas" style={{ textDecoration: "none", color: "var(--tinta)", display: "flex", alignItems: "center", gap: 10, padding: 6, borderRadius: 10, flex: 1, minWidth: 0 }}>
-                <span aria-hidden="true" className="avatar">{initial}</span>
-                <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.profile.name || s.profile.email}</span>
-                  <span className="xs" style={{ color: "var(--gris-3)" }}>{n.tuCuenta}</span>
-                </span>
-              </Link>
-              <IconLink href="/notificaciones" icon="bell" label={t.nav.notificaciones} dot={(unread ?? 0) > 0} />
-            </div>
+            {/* Tu cuenta y la campana viven en la barra de arriba (2 dic 2026). */}
             <div style={{ display: "flex", flexDirection: "column", padding: "0 2px" }}>
               <Link href="/suscripcion" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "var(--gris-2)", fontWeight: 450, padding: "6px 8px" }}>
                 <Icon name="card" size={17} color="var(--gris-3)" />{t.nav.suscripcion}
@@ -134,7 +128,7 @@ export async function AppShell({ s, children }: { s: Session; children: React.Re
               ) : null}
             </div>
           ) : null}
-          <FlowSubNav label={n.flowLabel} tabs={flowKeys.map((k) => ({ key: k, label: t.nav[k], soon: menu[k] === "soon", soonLabel: t.nav.soon }))} />
+          <TopBar locale={s.locale} titles={titles} m={barM} name={s.profile.name || s.profile.email} email={s.profile.email} initial={initial} unread={(unread ?? 0) > 0} canEdit={s.canEdit} isAdmin={s.isAdmin} />
           {children}
         </div>
 
@@ -142,7 +136,7 @@ export async function AppShell({ s, children }: { s: Session; children: React.Re
           <TabLink href="/inicio" icon="home" label={t.nav.inicio} tour="inicio" />
           {flowTab && flowKeys.length > 0 ? (flowKeys.every((k) => menu[k] === "soon")
             ? <TabSoon icon="mov" label={n.flujo} soonLabel={t.nav.soon} />
-            : <TabLink href={flowTab} icon="mov" label={n.flujo} tour="flujo" match={[...TAB_PATHS.flujo]} />) : <span />}
+            : <TabLink href={GROUP_HOME.flujo} icon="mov" label={n.flujo} tour="flujo" match={[...TAB_PATHS.flujo]} />) : <span />}
           <div className={css.plusSlot}>
             {s.config.menu.movimientos === "on" && s.canEdit ? <Link href="/registrar" data-tour="registrar" aria-label={n.registrarAria} className={css.plus}><Icon name="plus" size={26} stroke={2.2} /></Link> : null}
           </div>

@@ -32,7 +32,7 @@ export const M = {
     focus: {
       surplus: { title: "Gasta menos de lo que entra", text: "Revisa las líneas más grandes de tu plan y baja alguna hasta que te sobre al menos {good} de lo que entra.", cta: "Revisar mi plan ›" },
       debt: { title: "Salir de deudas", text: "Tus cuotas son {amount} al mes, {pct} de lo que entra. Registra el saldo y la tasa de cada deuda para ver cuándo terminas y cuál conviene atacar primero.", cta: "Completar mis deudas ›" },
-      emergency: { title: "Arma tu fondo de emergencia", text: "La referencia general es tener {good} meses de gastos básicos guardados. Crea una meta para tu fondo y aparta un poco cada mes.", cta: "Crear mi fondo ›" },
+      emergency: { title: "Arma tu fondo de emergencia", text: "La referencia general es tener {good} meses de gastos básicos guardados. Crea una meta para tu fondo y aparta un poco cada mes.", cta: "Crear mi fondo ›", textHave: "Sigue armando tu fondo: tienes {fund} de ~{target} ({months} meses de básicos).", ctaHave: "Aportar a tu fondo ›" },
       saving: { title: "Aparta para ahorrar e invertir", text: "Hoy apartas {pct} de lo que entra. Agrega una línea de ahorro a tu plan, aunque empiece pequeña, y súbela en cada cierre.", cta: "Ajustar mi plan ›" },
       dependency: { title: "Suma otra fuente de ingreso", text: "{pct} de lo que entra viene de {name}. Si ese ingreso falla, todo tu plan depende de él.", cta: "Ver mi plan ›" },
       none: { title: "Sigue así", text: "Cierra cada mes para que tu diagnóstico se mantenga al día con lo que de verdad pasa.", cta: "Ir al cierre de mes ›" },
@@ -73,7 +73,7 @@ export const M = {
     focus: {
       surplus: { title: "Spend less than you earn", text: "Look at the biggest lines in your plan and lower one until at least {good} of what comes in is left over.", cta: "Review my plan ›" },
       debt: { title: "Get out of debt", text: "Your repayments are {amount} a month, {pct} of what comes in. Add each debt's balance and rate to see when you'll finish and which to tackle first.", cta: "Complete my debts ›" },
-      emergency: { title: "Build your emergency fund", text: "The general reference is {good} months of basic expenses set aside. Create a goal for your fund and put a little in each month.", cta: "Create my fund ›" },
+      emergency: { title: "Build your emergency fund", text: "The general reference is {good} months of basic expenses set aside. Create a goal for your fund and put a little in each month.", cta: "Create my fund ›", textHave: "Keep building your fund: you have {fund} of ~{target} ({months} months of basic expenses).", ctaHave: "Add to your fund ›" },
       saving: { title: "Set money aside to save and invest", text: "Today you set aside {pct} of what comes in. Add a savings line to your plan, even a small one, and raise it at every close.", cta: "Adjust my plan ›" },
       dependency: { title: "Add another income source", text: "{pct} of what comes in is from {name}. If that income stops, your whole plan depends on it.", cta: "See my plan ›" },
       none: { title: "Keep it up", text: "Close every month so your check-up stays in line with what really happens.", cta: "Go to month close ›" },

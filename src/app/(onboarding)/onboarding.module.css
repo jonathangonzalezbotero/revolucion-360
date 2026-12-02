@@ -63,7 +63,7 @@
   .backIcon { display: inline; }
   .foot { gap: 8px; font-size: 11px; }
   .footLinks { display: none; }
-  .twoCtas { grid-template-columns: 1fr; gap: 0; }
+  .twoCtas { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .twoCtas .ctaSecondary { border: 0; background: transparent; font-size: 14px; padding: 12px; text-decoration: underline; text-decoration-color: var(--amarillo); text-decoration-thickness: 2px; text-underline-offset: 3px; }
   .qrRow { flex-direction: column; align-items: stretch; gap: 14px; background: transparent; border: 0; padding: 0; }
   .code { text-align: center; }
@@ -88,9 +88,9 @@
 .chipSm { font-size: 13px; min-height: 38px; padding: 0 12px; }
 .yesNo { font-size: 15px; font-weight: 600; min-height: 54px; border-radius: 14px; border: 2px solid var(--linea-campo); background: var(--blanco); color: var(--tinta); }
 .yesNo[aria-pressed=true] { border-color: var(--tinta); background: var(--tinta); color: var(--blanco); }
-.debtRow { border-radius: 14px; border: 2px solid var(--linea); background: var(--blanco); padding: 6px 6px 6px 14px; display: flex; align-items: center; gap: 10px; min-height: 52px; }
+.debtRow { border-radius: 14px; border: 2px solid var(--linea); background: var(--blanco); padding: 6px 6px 6px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 52px; }
 .debtRow[data-on=true] { border-color: var(--tinta); background: var(--amarillo-suave); }
-.debtToggle { flex: 1; text-align: left; font-size: 15px; font-weight: 600; border: 0; background: transparent; min-height: 44px; color: var(--tinta); display: flex; align-items: center; gap: 10px; min-width: 0; }
+.debtToggle { flex: 1 1 140px; text-align: left; font-size: 15px; font-weight: 600; border: 0; background: transparent; min-height: 44px; color: var(--tinta); display: flex; align-items: center; gap: 10px; min-width: 0; }
 .debtMark { width: 24px; height: 24px; border-radius: 50%; background: var(--blanco); border: 1.5px solid var(--linea); display: flex; align-items: center; justify-content: center; font-size: 13px; flex: none; }
 .debtRow[data-on=true] .debtMark { border-color: var(--tinta); }
 .totals { border-top: 2px solid var(--tinta); border-bottom: 1px solid var(--linea); padding: 18px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

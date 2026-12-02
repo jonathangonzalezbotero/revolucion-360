@@ -3,6 +3,7 @@ import {
   actionGroupFilter, checkCode, checkMaxUses, checkNote, codeDuration, csvCell, endOfDay, expiryFrom, isUuid, listHref,
   isEmail, noteHasMoney, pageCount, pageRange, parseActionGroup, parseCountry, parseEmails, parseFilter, parsePage, parseRole, parseSearch, pct, splitSearch, userQuery,
 } from "@/app/admin/_shared/lib";
+import { NAV_GROUPS, bottomTabs, currentItem, currentLabel, isActive, tabActive, topLinks, visibleGroups } from "@/app/admin/_shared/nav-lib";
 import { V2_FILTER, parsePlanFilter, planKey, planQuery, PLAN_FILTERS } from "@/app/admin/usuarios/lib";
 
 describe("vencimiento de un acceso", () => {
@@ -221,5 +222,75 @@ describe("usuarios con un solo plan", () => {
   });
   it("sin la migración, cada filtro cae en uno que admin_users_v2 entiende", () => {
     for (const f of PLAN_FILTERS) expect(["all", "free", "trial", "pro", "alumno", "fundador", "read_only", "failed", "expiring7", "expiring", "suspended"]).toContain(V2_FILTER[f]);
+  });
+});
+
+describe("menú del panel: grupos visibles por rol", () => {
+  const hrefs = (role: keyof typeof ROLE_SECTIONS) => visibleGroups(ROLE_SECTIONS[role]).flatMap((g) => g.items.map((i) => i.href));
+  it("el Dueño ve todo, en seis grupos y en orden", () => {
+    expect(visibleGroups(ROLE_SECTIONS.owner).map((g) => g.id)).toEqual(["resumen", "usuarios", "contenido", "comunicacion", "negocio", "sistema"]);
+    expect(hrefs("owner")).toHaveLength(NAV_GROUPS.flatMap((g) => g.items).length);
+  });
+  it("Soporte no ve las secciones que no puede usar", () => {
+    expect(hrefs("support")).toEqual(["/admin", "/admin/usuarios", "/admin/grupos", "/admin/soporte", "/admin/actividad"]);
+    expect(visibleGroups(ROLE_SECTIONS.support).map((g) => g.id)).toEqual(["resumen", "usuarios", "sistema"]);
+  });
+  it("Contenido solo ve su parte y no muestra grupos vacíos", () => {
+    expect(hrefs("content")).toEqual(["/admin", "/admin/academia", "/admin/paises", "/admin/actividad"]);
+    expect(visibleGroups(ROLE_SECTIONS.content).map((g) => g.id)).toEqual(["resumen", "contenido", "sistema"]);
+  });
+  it("sin permisos no hay grupos", () => expect(visibleGroups([])).toEqual([]));
+});
+
+describe("menú del panel: ítem actual por ruta", () => {
+  it("Resumen solo en /admin exacto", () => {
+    expect(isActive("/admin", "/admin")).toBe(true);
+    expect(isActive("/admin/usuarios", "/admin")).toBe(false);
+  });
+  it("marca la sección y sus subpáginas, no las vecinas", () => {
+    expect(isActive("/admin/usuarios/abc", "/admin/usuarios")).toBe(true);
+    expect(isActive("/admin/usuarios/", "/admin/usuarios")).toBe(true);
+    expect(isActive("/admin/usuarios?q=a", "/admin/usuarios")).toBe(true);
+    expect(isActive("/admin/usuariosx", "/admin/usuarios")).toBe(false);
+    expect(isActive("/admin/campanas", "/admin/crm")).toBe(false);
+  });
+  it("currentItem y título de la barra móvil", () => {
+    expect(currentItem("/admin/campanas/nueva")?.href).toBe("/admin/campanas");
+    expect(currentItem("/admin")?.href).toBe("/admin");
+    expect(currentItem("/admin/desconocida")).toBeNull();
+    expect(currentLabel("/admin/retos")).toBe("retos");
+    expect(currentLabel("/admin/desconocida")).toBe("admin");
+  });
+});
+
+describe("menú del panel: barra inferior y barra superior", () => {
+  const ids = (role: keyof typeof ROLE_SECTIONS) => bottomTabs(ROLE_SECTIONS[role]).map((t) => t.id);
+  it("el Dueño ve las cinco categorías, sin Resumen ni Actividad", () => {
+    expect(ids("owner")).toEqual(["usuarios", "contenido", "comunicacion", "negocio", "sistema"]);
+    const hrefs = bottomTabs(ROLE_SECTIONS.owner).flatMap((t) => t.items.map((i) => i.href));
+    expect(hrefs).not.toContain("/admin");
+    expect(hrefs).not.toContain("/admin/actividad");
+  });
+  it("una categoría con varios ítems abre hoja; con uno solo va directo", () => {
+    const by = (role: keyof typeof ROLE_SECTIONS, id: string) => bottomTabs(ROLE_SECTIONS[role]).find((t) => t.id === id);
+    expect(by("owner", "contenido")?.href).toBeNull();
+    expect(by("owner", "contenido")?.items.map((i) => i.href)).toEqual(["/admin/academia", "/admin/retos", "/admin/paises"]);
+    expect(by("owner", "negocio")?.href).toBe("/admin/planes");
+    expect(by("support", "sistema")?.href).toBe("/admin/soporte");
+  });
+  it("cada subrol solo ve sus categorías", () => {
+    expect(ids("support")).toEqual(["usuarios", "sistema"]);
+    expect(ids("content")).toEqual(["contenido"]);
+    expect(bottomTabs([])).toEqual([]);
+  });
+  it("marca la categoría de la ruta actual", () => {
+    const tabs = bottomTabs(ROLE_SECTIONS.owner);
+    expect(tabs.filter((t) => tabActive(t, "/admin/retos")).map((t) => t.id)).toEqual(["contenido"]);
+    expect(tabs.filter((t) => tabActive(t, "/admin/campanas/nueva")).map((t) => t.id)).toEqual(["comunicacion"]);
+    expect(tabs.filter((t) => tabActive(t, "/admin"))).toEqual([]);
+  });
+  it("barra superior: Resumen siempre, Actividad solo si el rol la ve", () => {
+    expect(topLinks(ROLE_SECTIONS.owner).map((i) => i.href)).toEqual(["/admin", "/admin/actividad"]);
+    expect(topLinks(["resumen"]).map((i) => i.href)).toEqual(["/admin"]);
   });
 });

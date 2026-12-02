@@ -5,7 +5,7 @@ import { fill } from "@/i18n";
 import { formatMoney, type MoneyFormat } from "@/lib/engine";
 import { useToast } from "@/components/ui/client";
 import { addTx } from "../movimientos/actions";
-import { cleanAmount, KEYS, pressKey, splitAmount, topCategories, type CatLite, type Key } from "./lib";
+import { cleanAmount, KEYS, pressKey, splitAmount, splitCategories, topCategories, type CatLite, type Key } from "./lib";
 import type { M } from "./messages";
 import css from "./registrar.module.css";
 
@@ -24,20 +24,17 @@ export function Quick({ categories, accounts, counts, defaultAccount, today, fmt
   const [acc, setAcc] = useState(defaultAccount);
   const [date, setDate] = useState(today);
   const [desc, setDesc] = useState("");
+  const [showMore, setShowMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dup, setDup] = useState<Dup | null>(null);
   const [error, setError] = useState("");
 
-  const top = useMemo(() => topCategories(categories, counts, type), [categories, counts, type]);
+  const { top, more } = useMemo(() => splitCategories(categories, counts, type), [categories, counts, type]);
   const inTop = top.some((c) => c.id === cat);
-  const rest = useMemo(() => {
-    const kind = type === "in" ? "income" : "expense";
-    return [...categories.filter((c) => c.kind === kind), ...categories.filter((c) => c.kind !== kind)];
-  }, [categories, type]);
   const catName = categories.find((c) => c.id === cat)?.name ?? "";
 
   const changeType = (next: "out" | "in") => {
-    setType(next); setDup(null); setError("");
+    setType(next); setDup(null); setError(""); setShowMore(false);
     setCat(topCategories(categories, counts, next)[0]?.id ?? "");
   };
 
@@ -76,7 +73,7 @@ export function Quick({ categories, accounts, counts, defaultAccount, today, fmt
   return (
     <section className={css.card} aria-labelledby="rr-t">
       <div className={css.top}>
-        <h1 id="rr-t">{t.title}</h1>
+        <h1 id="rr-t" className="sr-only">{t.title}</h1>
         <div role="radiogroup" aria-label={t.type} className={css.seg}>
           <button type="button" role="radio" aria-checked={type === "out"} onClick={() => changeType("out")}>{t.out}</button>
           <button type="button" role="radio" aria-checked={type === "in"} onClick={() => changeType("in")}>{t.in}</button>
@@ -90,17 +87,14 @@ export function Quick({ categories, accounts, counts, defaultAccount, today, fmt
 
       <div role="radiogroup" aria-label={t.category} className={css.chips}>
         {top.map((c) => (
-          <button key={c.id} type="button" role="radio" aria-checked={cat === c.id} className={css.chip} onClick={() => setCat(c.id)}>{c.name}</button>
+          <button key={c.id} type="button" role="radio" aria-checked={cat === c.id} className={css.chip} onClick={() => setCat(cat === c.id ? "" : c.id)}>{c.name}</button>
         ))}
-        {!inTop && cat ? <button type="button" role="radio" aria-checked className={css.chip}>{catName}</button> : null}
+        {showMore ? more.map((c) => (
+          <button key={c.id} type="button" role="radio" aria-checked={cat === c.id} className={css.chip} onClick={() => setCat(cat === c.id ? "" : c.id)}>{c.name}</button>
+        )) : !inTop && cat ? <button type="button" role="radio" aria-checked className={css.chip} onClick={() => setCat("")}>{catName}</button> : null}
+        {more.length ? <button type="button" className={css.chip} aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>{showMore ? t.less : t.more}</button> : null}
       </div>
-      <label className={css.fld}>
-        {t.other}
-        <select className={css.in} value={inTop ? "" : cat} onChange={(e) => e.target.value && setCat(e.target.value)}>
-          <option value="">{t.otherPick}</option>
-          {rest.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </label>
+      <p className={css.help}>{t.catHint}</p>
 
       <div className={css.grid2}>
         <label className={css.fld}>
@@ -117,7 +111,7 @@ export function Quick({ categories, accounts, counts, defaultAccount, today, fmt
       </div>
       <label className={css.fld}>
         {t.desc}
-        <input type="text" className={css.in} maxLength={160} placeholder={catName} value={desc} onChange={(e) => setDesc(e.target.value)} />
+        <input type="text" className={css.in} maxLength={160} placeholder={type === "in" ? t.descPhIn : t.descPhOut} value={desc} onChange={(e) => setDesc(e.target.value)} />
       </label>
 
       <div className={css.keys} role="group" aria-label={t.keypad}>

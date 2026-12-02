@@ -4,7 +4,7 @@ import type { Category } from "@/server/data";
 import { M } from "../src/app/(app)/plan/messages";
 import {
   flowText, passiveFor, adjacentMonth, buildGroups, cellText, clampYear, compactNet, firstWeekday, inRange, lineShape, manualCount, monthHref, monthState,
-  negativeMonths, parseCell, patchCell, planHref, sharePct, toCellState, toPlanCells, type LineLite,
+  negativeMonths, canMarkCell, flowFrom, isBeforeStart, planStartMonth, parseCell, patchCell, planHref, sharePct, shouldCloseActive, toCellState, toPlanCells, type LineLite,
 } from "../src/app/(app)/plan/lib";
 
 const cat = (id: string, kind: Category["kind"], sort: number): Category => ({ id, name: id, kind, color: "#141612", isBasic: false, sort });
@@ -272,5 +272,101 @@ describe("plan: ingreso pasivo y flujo de caja", () => {
     expect(M.es.totals.net).toBe("Flujo de caja del año");
     expect(M.es.grid.net).toBe("Flujo de caja");
     expect(M.en.grid.net).toBe("Cash flow");
+  });
+});
+
+describe("plan: cierre de fila activa y textos", () => {
+  it("cierra al tocar fuera o en otra fila, no dentro de la misma", () => {
+    expect(shouldCloseActive("m-a", null)).toBe(true);
+    expect(shouldCloseActive("m-a", "m-b")).toBe(true);
+    expect(shouldCloseActive("m-a", "m-a")).toBe(false);
+    expect(shouldCloseActive(null, null)).toBe(false);
+  });
+  it("los textos visibles en español no dicen 'línea'", () => {
+    const vals: string[] = [];
+    const walk = (o: unknown) => { if (typeof o === "string") vals.push(o); else if (o && typeof o === "object") Object.values(o).forEach(walk); };
+    walk(M.es);
+    expect(vals.filter((v) => /l[ií]neas?\b/i.test(v))).toEqual([]);
+  });
+});
+
+describe("meses antes de empezar", () => {
+  const sueldo = Array.from({ length: 12 }, (_, i) => ({ lineId: "sueldo", month: i + 1, amountCents: 100000, manual: false }));
+  const gasto = Array.from({ length: 12 }, (_, i) => ({ lineId: "home", month: i + 1, amountCents: 40000, manual: false }));
+  const ls = [{ id: "sueldo", kind: "income" as const }, { id: "home", kind: "expense" as const }];
+
+  it("planStartMonth: el mes de creación en la zona del usuario, solo si es el año del plan", () => {
+    expect(planStartMonth("2026-12-02T10:00:00Z", 2026, "Australia/Sydney")).toBe(12);
+    expect(planStartMonth("2026-12-02T10:00:00Z", 2027, "Australia/Sydney")).toBe(1);
+    expect(planStartMonth("2026-12-02T10:00:00Z", 2025, "UTC")).toBe(1);
+    expect(planStartMonth(null, 2026, "UTC")).toBe(1);
+    expect(planStartMonth("basura", 2026, "UTC")).toBe(1);
+    expect(planStartMonth("2026-03-15T00:00:00Z", 2026, "No/Existe")).toBe(3);
+  });
+  it("planStartMonth respeta la zona: 1 dic 23:30 UTC ya es 2 dic en Sídney, y 31 dic 23:00 UTC es enero en Sídney", () => {
+    expect(planStartMonth("2026-11-30T23:30:00Z", 2026, "Australia/Sydney")).toBe(12);
+    expect(planStartMonth("2026-11-30T23:30:00Z", 2026, "America/Bogota")).toBe(11);
+    expect(planStartMonth("2026-12-31T23:00:00Z", 2026, "Australia/Sydney")).toBe(1); // ya es 1 ene 2027 allá: otro año
+  });
+  it("AC2: plan creado en diciembre, enero a noviembre no suman y el total es solo de diciembre", () => {
+    const f = flowFrom(ls, [...sueldo, ...gasto], 12);
+    expect(f.counted.filter(Boolean)).toHaveLength(1);
+    expect(f.counted[11]).toBe(true);
+    expect(f.total).toEqual({ income: 100000, expense: 40000, net: 60000 });
+    expect(f.months[0].net).toBe(60000); // se calcula igual (para mostrarlo en gris)
+    for (let m = 1; m <= 11; m++) expect(isBeforeStart(m, 12, f.counted)).toBe(true);
+    expect(isBeforeStart(12, 12, f.counted)).toBe(false);
+  });
+  it("inicio en enero: cuenta el año completo", () => {
+    const f = flowFrom(ls, [...sueldo, ...gasto], 1);
+    expect(f.total.net).toBe(12 * 60000);
+    expect(f.counted.every(Boolean)).toBe(true);
+  });
+  it("AC3: un mes pasado escrito a mano sí suma (y solo ese)", () => {
+    const cells = [...sueldo, ...gasto].map((c) => (c.lineId === "sueldo" && c.month === 10 ? { ...c, amountCents: 250000, manual: true } : c));
+    const f = flowFrom(ls, cells, 12);
+    expect(f.counted[9]).toBe(true);
+    expect(f.counted[8]).toBe(false);
+    expect(isBeforeStart(10, 12, f.counted)).toBe(false);
+    expect(f.total).toEqual({ income: 350000, expense: 80000, net: 270000 });
+  });
+  it("una celda a mano de una línea que ya no está no cuenta", () => {
+    const f = flowFrom(ls, [...sueldo, ...gasto, { lineId: "otra", month: 3, amountCents: 5, manual: true }], 12);
+    expect(f.counted[2]).toBe(false);
+  });
+  it("buildGroups con counted: la fila y el grupo no suman los meses antes de empezar", () => {
+    const f = flowFrom(ls, [...sueldo, ...gasto], 12);
+    const state = toCellState([line("sueldo", "ingresos", "income"), line("home", "hogar", "expense")], [...sueldo, ...gasto]);
+    const g = buildGroups(CATS.slice(0, 2), [line("sueldo", "ingresos", "income"), line("home", "hogar", "expense")], state, f.counted);
+    expect(g[0].rows[0].total).toBe(100000);
+    expect(g[0].total).toBe(100000);
+    expect(g[0].totals[0]).toBe(100000); // la columna del mes se muestra igual
+    expect(buildGroups(CATS.slice(0, 2), [line("sueldo", "ingresos", "income")], state)[0].total).toBe(1200000);
+  });
+  it("negativeMonths ignora los meses que no cuentan", () => {
+    expect(negativeMonths([{ net: -5, counted: false }, { net: -5, counted: true }, { net: 5, counted: true }])).toBe(1);
+    expect(negativeMonths([{ net: -5 }])).toBe(1);
+  });
+});
+
+describe("ingreso recibido", () => {
+  it("AC1: un ingreso con monto y sin movimiento se puede marcar y desmarcar, igual que un gasto", () => {
+    expect(canMarkCell("income", true, 541800, "pending")).toBe(true);
+    expect(canMarkCell("income", true, 541800, "paid_manual")).toBe(true);
+    expect(canMarkCell("expense", true, 541800, "pending")).toBe(true);
+  });
+  it("no se marca si no hay monto, si lo cubrió un movimiento o si es solo lectura", () => {
+    expect(canMarkCell("income", true, 0, "none")).toBe(false);
+    expect(canMarkCell("income", true, 541800, "paid")).toBe(false);
+    expect(canMarkCell("income", false, 541800, "pending")).toBe(false);
+  });
+  it("textos de Recibido y de pagos extra en es y en", () => {
+    for (const l of ["es", "en"] as const) {
+      expect(M[l].grid.received).toBeTruthy();
+      expect(M[l].mes.markedIn).toContain("{name}");
+      expect(M[l].mes.extraNote.income.fortnightly).toContain("{n}");
+      expect(M[l].totals.netFrom).toContain("{month}");
+    }
+    expect(M.es.mes.extraNote.income.fortnightly).toBe("{month} tiene {n} pagos de {name} (te pagan cada 2 semanas).");
   });
 });

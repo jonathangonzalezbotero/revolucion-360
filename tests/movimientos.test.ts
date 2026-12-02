@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  anchorDayOf, buildRows, dueDates, filterTotals, foldedActive, matchRow, moneyInput, movHref, nextRecurringDate, NO_FILTER, recurringGoal, rulePattern, signed, splitInTwo, type MovRow,
+  anchorDayOf, buildRows, canGoNext, dueDates, filterTotals, foldedActive, matchRow, moneyInput, monthTitle, movHref, scheduledInMonth, shiftMonth, nextRecurringDate, NO_FILTER, recurringGoal, rulePattern, signed, splitInTwo, type MovRow,
 } from "@/app/(app)/movimientos/lib";
 
 type TxIn = Parameters<typeof buildRows>[0][number];
@@ -164,5 +164,32 @@ describe("recurrente unido a una meta", () => {
     expect(recurringGoal(undefined, goals)).toBeNull();
     expect(recurringGoal("g2", goals)).toBeNull();
     expect(recurringGoal("g9", goals)).toBeNull();
+  });
+});
+
+describe("selector de mes", () => {
+  it("mes anterior y siguiente, con cambio de año", () => {
+    expect(shiftMonth(2026, 12, 1)).toEqual({ year: 2027, month: 1 });
+    expect(shiftMonth(2026, 1, -1)).toEqual({ year: 2025, month: 12 });
+    expect(shiftMonth(2026, 6, -1)).toEqual({ year: 2026, month: 5 });
+    expect(shiftMonth(2026, 6, 1)).toEqual({ year: 2026, month: 7 });
+  });
+  it("texto del mes en es y en", () => {
+    expect(monthTitle(2026, 12)).toBe("Diciembre 2026");
+    expect(monthTitle(2026, 12, "en")).toBe("December 2026");
+  });
+  it("llega hasta diciembre del año actual y no pasa", () => {
+    expect(canGoNext(2026, 11, 2026)).toBe(true);
+    expect(canGoNext(2026, 12, 2026)).toBe(false);
+    expect(canGoNext(2025, 12, 2026)).toBe(true);
+    expect(canGoNext(2027, 1, 2026)).toBe(false);
+  });
+  it("pagos programados de un mes futuro", () => {
+    const rec = (o: object) => ({ id: "r", description: "Arriendo", amountCents: -100000, frequency: "monthly" as const, nextDate: "2026-12-05", anchorDay: 5, active: true, ...o });
+    expect(scheduledInMonth([rec({})], 2026, 12).map((p) => p.date)).toEqual(["2026-12-05"]);
+    expect(scheduledInMonth([rec({ active: false })], 2026, 12)).toEqual([]);
+    expect(scheduledInMonth([rec({ nextDate: "2026-12-25", frequency: "weekly" })], 2026, 12).map((p) => p.date)).toEqual(["2026-12-25"]);
+    expect(scheduledInMonth([rec({ nextDate: "2026-12-05", frequency: "weekly" })], 2026, 12)).toHaveLength(4);
+    expect(scheduledInMonth([rec({ nextDate: "2027-01-05" })], 2026, 12)).toEqual([]);
   });
 });
