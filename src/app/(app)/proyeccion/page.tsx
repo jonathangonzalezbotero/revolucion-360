@@ -25,7 +25,16 @@ export default async function ProyeccionPage({ searchParams }: { searchParams: S
       </main>
     );
   }
-  const [plan, accounts] = await Promise.all([loadPlan(s, s.year), loadAccounts(s)]);
+  // Por defecto, 12 meses desde el mes actual (como el mockup): el plan del año siguiente se pide y se crea si hace falta.
+  const extended = q.meses !== "dic" && s.month > 1;
+  // El plan del año siguiente puede CREARSE al pedirlo (`loadPlan` → `ensurePlanYear`): solo se pide si la pantalla no
+  // queda vacía, como antes; va encadenado para no esperar una ronda aparte.
+  const base = Promise.all([loadPlan(s, s.year), loadAccounts(s)]);
+  const [[plan, accounts], next, rowsRes] = await Promise.all([
+    base,
+    base.then(([p, a]) => (extended && p.lines.length > 0 && a.some((x) => x.inForecast) ? loadPlan(s, s.year + 1) : null)),
+    s.supabase.from("forecast_scenarios").select("id, name, config").order("created_at"),
+  ]);
   const inForecast = accounts.filter((a) => a.inForecast);
   if (inForecast.length === 0 || plan.lines.length === 0) {
     return (
@@ -43,9 +52,6 @@ export default async function ProyeccionPage({ searchParams }: { searchParams: S
     );
   }
 
-  // Por defecto, 12 meses desde el mes actual (como el mockup): el plan del año siguiente se pide y se crea si hace falta.
-  const extended = q.meses !== "dic" && s.month > 1;
-  const next = extended ? await loadPlan(s, s.year + 1) : null;
   const months = horizon(s.year, s.month, extended);
   const plan1: YearPlan = { lines: plan.lines, cells: plan.cells };
   const plan2: YearPlan | null = next ? { lines: next.lines, cells: next.cells } : null;
@@ -53,7 +59,7 @@ export default async function ProyeccionPage({ searchParams }: { searchParams: S
   const savingLineIds = [...plan.lines, ...(next?.lines ?? [])].filter((l) => savingCats.has(l.categoryId)).map((l) => l.id);
   const known: LineKey[] = [...plan.lines, ...(next?.lines ?? [])];
 
-  const rows = must(await s.supabase.from("forecast_scenarios").select("id, name, config").order("created_at"));
+  const rows = must(rowsRes);
   // Líneas apagadas que ya no están en el plan (otro año): se leen para buscarlas por nombre y categoría.
   const missing = [...new Set(rows.flatMap((r) => offIdsOf(r.config)))].filter((id) => /^[0-9a-f-]{36}$/i.test(id) && !known.some((k) => k.id === id));
   const oldRows = missing.length ? must(await s.supabase.from("plan_lines").select("id, name, category_id, kind").in("id", missing)) : [];

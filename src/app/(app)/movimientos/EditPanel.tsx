@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fill } from "@/i18n";
 import { Icon } from "@/components/ui/Icon";
@@ -22,7 +21,6 @@ type Props = {
 /** Editar un movimiento: panel lateral en escritorio, hoja inferior en móvil (el mismo formulario; lo cambia el CSS). */
 export function EditPanel({ row, categories, accounts, linesByYear, recurring, ctx, onClose, goals, goal }: Props) {
   const { t, c, fmt, locale } = ctx;
-  const router = useRouter();
   const toast = useToast();
   const second = row.parts[1];
   const [d, setD] = useState({
@@ -79,14 +77,12 @@ export function EditPanel({ row, categories, accounts, linesByYear, recurring, c
       toast(c ? fill(t.edit.goalMilestone, { pct: c.pct, name: c.name })
         : g.data.role === "in" ? fill(t.edit.goalSavedIn, { name: g.data.name }) : g.data.role === "out" ? t.edit.goalSavedOut : t.edit.goalSavedNone, g.points);
       onClose();
-      router.refresh();
       return;
     }
     setBusy(false);
     const cat = categories.find((x) => x.id === d.cat)?.name ?? lines.find((l) => l.id === d.line)?.name ?? "";
     toast(r.data.ruled ? fill(t.edit.savedRule, { raw: bankText, cat }) : t.edit.saved);
     onClose();
-    router.refresh();
   };
 
   const confirmHint = async () => {
@@ -97,7 +93,6 @@ export function EditPanel({ row, categories, accounts, linesByYear, recurring, c
     if (!r.ok) return setError(r.error);
     toast(fill(t.edit.linked, { name: r.data.name }));
     onClose();
-    router.refresh();
   };
 
   const remove = async () => {
@@ -105,7 +100,6 @@ export function EditPanel({ row, categories, accounts, linesByYear, recurring, c
     if (!r.ok) return setError(r.error);
     toast(t.edit.removed);
     onClose();
-    router.refresh();
   };
 
   return (

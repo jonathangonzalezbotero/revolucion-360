@@ -1,5 +1,4 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useToast } from "@/components/ui/client";
 import type { Result } from "@/server/action";
@@ -12,7 +11,6 @@ const Alert = ({ text }: { text: string }) => (text ? <p role="alert" className=
 
 /** Acción del servidor con aviso y refresco. */
 function useAct() {
-  const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -22,7 +20,6 @@ function useAct() {
     if (!r.ok) return setError(r.error);
     if (msg) toast(msg(r.data));
     onOk?.();
-    router.refresh();
   });
   return { pending, error, act };
 }

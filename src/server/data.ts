@@ -28,7 +28,8 @@ export async function fetchAll<T>(page: (from: number, to: number) => PromiseLik
 
 export type CategoryKind = "income" | "expense" | "debt" | "saving" | "goal";
 export type Category = { id: string; name: string; kind: CategoryKind; color: string; isBasic: boolean; sort: number };
-export type Line = PlanLine & { sort: number };
+/** `fixed` (Tipo de gasto elegido a mano) y `passive` (ingreso pasivo) llegan con la línea (`select("*")`): no hace falta otra consulta. */
+export type Line = PlanLine & { sort: number; fixed?: boolean | null; passive?: boolean };
 export type PlanData = {
   year: number; categories: Category[]; lines: Line[]; cells: PlanCell[];
   /** Marcas COMPLETAS ("lineId:mes"): el mes entero, o todos los pagos de un concepto semanal/quincenal. */
@@ -46,10 +47,11 @@ export const loadCategories = cache(async (s: Session): Promise<Category[]> => {
   return data.map((c) => ({ id: c.id, name: c.name, kind: c.kind as CategoryKind, color: c.color, isBasic: c.is_basic, sort: c.sort }));
 });
 
-type LineRow = { id: string; name: string; kind: string; category_id: string; year: number; frequency: string; amount_cents: number; first_pay_date: string | null; sort: number; debt_id: string | null; goal_id: string | null; investment_id: string | null };
+type LineRow = { id: string; name: string; kind: string; category_id: string; year: number; frequency: string; amount_cents: number; first_pay_date: string | null; sort: number; debt_id: string | null; goal_id: string | null; investment_id: string | null; fixed?: boolean | null; passive?: boolean | null };
 const toLine = (l: LineRow): Line => ({
   id: l.id, name: l.name, kind: l.kind as Line["kind"], categoryId: l.category_id, year: l.year, frequency: l.frequency as Frequency,
   amountCents: l.amount_cents, firstPayDate: l.first_pay_date, sort: l.sort, debtId: l.debt_id, goalId: l.goal_id, investmentId: l.investment_id,
+  fixed: typeof l.fixed === "boolean" ? l.fixed : null, passive: l.passive === true,
 });
 const loadLines = async (s: Session, year: number) =>
   fetchAll<LineRow>((a, b) => s.supabase.from("plan_lines").select("*").eq("year", year).is("archived_at", null).order("sort").order("created_at").range(a, b));
@@ -118,8 +120,9 @@ export async function ensurePlanYear(s: Session, year: number): Promise<boolean>
 
 /** Plan anual completo de un año: categorías, líneas, celdas y marcas de "Pagado · a mano". Crea el año nuevo si hace falta. */
 export const loadPlan = cache(async (s: Session, year: number): Promise<PlanData> => {
-  const categories = await loadCategories(s);
-  let lines = await loadLines(s, year);
+  // Categorías y líneas a la vez: cada ronda a la base es un viaje de ida y vuelta.
+  const [categories, firstLines] = await Promise.all([loadCategories(s), loadLines(s, year)]);
+  let lines = firstLines;
   if (lines.length === 0 && (year === s.year || year === s.year + 1) && (await ensurePlanYear(s, year))) lines = await loadLines(s, year);
   const ids = lines.map((l) => l.id);
   const [cells, marks, closes] = ids.length
@@ -207,6 +210,14 @@ export const loadTx = cache(async (s: Session, from: ISODate, to: ISODate): Prom
     .order("date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b) as unknown as PromiseLike<{ data: TxRow[] | null; error: { message: string } | null }>);
   return rows.map(toTx);
 });
+/**
+ * Movimientos del año unidos a una línea del plan (sin eliminados). Una sola consulta por petición, compartida por la
+ * regla de fijos (`loadFixedInput`) y los abonos de la rejilla del Plan.
+ */
+export type LinkedTxRow = { id: string; plan_line_id: string | null; date: string; amount_cents: number; description: string; parent_id: string | null; kind: string; is_split: boolean };
+export const loadLinkedTx = cache(async (s: Session, year: number): Promise<LinkedTxRow[]> =>
+  fetchAll<LinkedTxRow>((a, b) => s.supabase.from("transactions").select("id, plan_line_id, date, amount_cents, description, parent_id, kind, is_split")
+    .is("deleted_at", null).not("plan_line_id", "is", null).gte("date", `${year}-01-01`).lte("date", `${year}-12-31`).order("date").order("id").range(a, b)));
 export const monthRange = (year: number, month: number): [ISODate, ISODate] => [iso(year, month, 1), iso(year, month, daysInMonth(year, month))];
 /** Movimientos que cuentan como ingreso o gasto: ni transferencias ni padres divididos. */
 export const counts = (t: Tx) => t.kind === "normal" && !t.isSplit;

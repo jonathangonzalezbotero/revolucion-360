@@ -95,3 +95,15 @@ export function Ring({ value, size = 34, children, track = "var(--amarillo-borde
     </span>
   );
 }
+
+/**
+ * Esqueleto de un bloque mientras carga (fallback de `<Suspense>`). Nunca un gráfico vacío: la forma del bloque, sin datos.
+ * `blocks`: alto en px de cada barra gris, en orden. `label`: texto para el lector de pantalla (`s.t.actions.loading`).
+ */
+export function Skeleton({ blocks, label }: { blocks: number[]; label: string }) {
+  return (
+    <div aria-busy="true" aria-label={label} role="status" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {blocks.map((h, i) => <div key={i} aria-hidden="true" style={{ height: h, borderRadius: 14, background: "var(--linea-2)" }} />)}
+    </div>
+  );
+}

@@ -13,7 +13,7 @@ export const COMMON = {
       retos: "Retos", retosActive: "Tienes un reto activo", retosPending: "Falta marcar hoy", masPending: "Más · falta marcar tu reto de hoy",
     },
     closeCta: { title: "Cierra {month}", sub: "5 minutos · quedan {days} días", subLast: "5 minutos · hoy es el último día", done: "{month}, cerrado" },
-    actions: { save: "Guardar", cancel: "Cancelar", add: "Agregar", edit: "Editar", remove: "Eliminar", close: "Cerrar", back: "Volver", next: "Siguiente", done: "Listo", confirm: "Confirmar", see: "Ver", saving: "Guardando…", retry: "Intentar de nuevo" },
+    actions: { save: "Guardar", cancel: "Cancelar", add: "Agregar", edit: "Editar", remove: "Eliminar", close: "Cerrar", back: "Volver", next: "Siguiente", done: "Listo", confirm: "Confirmar", see: "Ver", saving: "Guardando…", retry: "Intentar de nuevo", loading: "Cargando…" },
     status: { paid: "Pagado", paidManual: "Pagado · a mano", pending: "Pendiente", review: "Por revisar", edited: "Editado", transfer: "Transferencia", partial: "Pago parcial", over: "Pagaste de más" },
     readOnly: {
       title: "Tu cuenta está en solo lectura", body: "Tus datos siguen aquí y puedes exportarlos cuando quieras. Para volver a editar, reactiva tu cuenta.", cta: "Reactivar mi cuenta",
@@ -34,7 +34,7 @@ export const COMMON = {
       retos: "Challenges", retosActive: "You have an active challenge", retosPending: "Not marked today", masPending: "More · today's challenge isn't marked yet",
     },
     closeCta: { title: "Close {month}", sub: "5 minutes · {days} days left", subLast: "5 minutes · today is the last day", done: "{month}, closed" },
-    actions: { save: "Save", cancel: "Cancel", add: "Add", edit: "Edit", remove: "Delete", close: "Close", back: "Back", next: "Next", done: "Done", confirm: "Confirm", see: "View", saving: "Saving…", retry: "Try again" },
+    actions: { save: "Save", cancel: "Cancel", add: "Add", edit: "Edit", remove: "Delete", close: "Close", back: "Back", next: "Next", done: "Done", confirm: "Confirm", see: "View", saving: "Saving…", retry: "Try again", loading: "Loading…" },
     status: { paid: "Paid", paidManual: "Paid · by hand", pending: "Pending", review: "To review", edited: "Edited", transfer: "Transfer", partial: "Partly paid", over: "Overpaid" },
     readOnly: {
       title: "Your account is read-only", body: "Your data is still here and you can export it any time. Reactivate your account to edit again.", cta: "Reactivate my account",

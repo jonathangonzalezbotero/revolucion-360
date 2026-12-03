@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { daysInMonth, parts } from "@/lib/engine";
 import type { Session } from "./session";
 
@@ -9,7 +10,8 @@ export type ClosureTarget = { year: number; month: number; daysLeft: number; ove
  * - el mes anterior si no se cerró (y el usuario ya existía ese mes) → atrasado
  * - si no, el mes en curso durante sus últimos 10 días
  */
-export async function closureTarget(s: Session): Promise<ClosureTarget | null> {
+/** Una vez por petición (React `cache`): la página, `FlowTabs` e Inicio lo comparten sin otra consulta. */
+export const closureTarget = cache(async (s: Session): Promise<ClosureTarget | null> => {
   if (s.config.menu.cierre !== "on") return null;
   const { d } = parts(s.today);
   const prev = s.month === 1 ? { year: s.year - 1, month: 12 } : { year: s.year, month: s.month - 1 };
@@ -23,7 +25,7 @@ export async function closureTarget(s: Session): Promise<ClosureTarget | null> {
   const daysLeft = dim - d;
   if (daysLeft <= 9 && !closed(s.year, s.month)) return { year: s.year, month: s.month, daysLeft, overdue: false, progress: d / dim };
   return null;
-}
+});
 
 export async function isMonthClosed(s: Session, year: number, month: number): Promise<boolean> {
   const { data } = await s.supabase.from("month_closures").select("reopened_at").eq("year", year).eq("month", month).maybeSingle();

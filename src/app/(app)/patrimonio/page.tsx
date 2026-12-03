@@ -4,7 +4,7 @@ import { Empty, Money, PageHeader } from "@/components/ui/basics";
 import { type IconName } from "@/components/ui/Icon";
 import { fill } from "@/i18n";
 import { formatMoney, libertad, monthName } from "@/lib/engine";
-import { loadMonthView } from "@/server/data";
+import { loadMonthView, loadPlan } from "@/server/data";
 import { loadPatrimonio } from "@/server/patrimonio";
 import { requireUser } from "@/server/session";
 import { loadRetoSignal } from "../retos/server";
@@ -51,14 +51,22 @@ export default async function PatrimonioPage() {
   const tone = changeTone(p.changeCents);
   const since = p.changeFrom ? monthName(p.changeFrom.month, locale) : "";
 
+  // Lo que sigue es independiente entre sí: una sola ronda (cada bloque con su condición de siempre).
+  const [goalsData, libertadData, retos] = await Promise.all([
+    menu.metas !== "off"
+      ? Promise.all([
+          u.supabase.from("goals").select("id, account_id, account_mode").is("archived_at", null).is("completed_at", null),
+          u.supabase.from("goal_entries").select("goal_id, amount_cents"),
+        ])
+      : null,
+    menu.inversiones !== "off" ? Promise.all([loadMonthView(u, u.year, u.month), loadPlan(u, u.year)]) : null,
+    retosState(menu) === "off" ? null : loadRetoSignal(u),
+  ]);
+
   // Metas activas: ahorrado (cuenta propia = saldo; si no, aportes).
   let goalsLine = m.goalsNone;
-  if (menu.metas !== "off") {
-    const raw = u.supabase;
-    const [gr, er] = await Promise.all([
-      raw.from("goals").select("id, account_id, account_mode").is("archived_at", null).is("completed_at", null),
-      raw.from("goal_entries").select("goal_id, amount_cents"),
-    ]);
+  if (goalsData) {
+    const [gr, er] = goalsData;
     if (gr.error || er.error) throw new Error("db: metas");
     const goals = (gr.data as unknown as { id: string; account_id: string | null; account_mode: string | null }[]).map((g) => ({ id: g.id, accountId: g.account_id, own: g.account_mode === "own" }));
     if (goals.length) {
@@ -69,11 +77,9 @@ export default async function PatrimonioPage() {
 
   // Libertad: cobertura de gastos con lo invertido + rentas del mes (aporte 0: solo el % de hoy).
   let libertadLine = m.libertadNone;
-  if (menu.inversiones !== "off") {
-    const view = await loadMonthView(u, u.year, u.month);
-    const pr = await u.supabase.from("plan_lines").select("id").eq("year", u.year).eq("kind", "income").eq("passive", true).is("archived_at", null);
-    if (pr.error) throw new Error("db: pasivos");
-    const passive = new Set(pr.data.map((r) => r.id));
+  if (libertadData) {
+    const [view, yearPlan] = libertadData;
+    const passive = new Set(yearPlan.lines.filter((l) => l.kind === "income" && l.passive === true).map((l) => l.id));
     const rents = view.groups.flatMap((g) => g.lines).filter((l) => passive.has(l.line.id)).reduce((a, l) => a + l.plannedCents, 0);
     // Gastos de vivir: sin ahorro, inversión ni aportes a metas (los pasivos no tienen que cubrir tu propio ahorro).
     const living = Math.max(0, view.plan.expense - view.groups.filter((g) => g.category.kind === "saving" || g.category.kind === "goal").reduce((a, g) => a + g.plannedCents, 0));
@@ -86,7 +92,6 @@ export default async function PatrimonioPage() {
   const add = (key: string, state: string, icon: IconName, title: string, href: string, text: string) => { if (state !== "off") parts.push({ key, href, icon, title, text, state: state === "soon" ? "soon" : "on" }); };
   add("cuentas", menu.cuentas, "wallet", m.accounts, "/cuentas", fill(cardless === 1 ? m.accountsOne : m.accountsLine, { amount: formatMoney(p.accountsCents, fmt), n: cardless }));
   add("metas", menu.metas, "target", m.goals, "/metas", goalsLine);
-  const retos = retosState(menu) === "off" ? null : await loadRetoSignal(u);
   add("retos", retosState(menu), "flame", m.retos, "/retos", !retos || retos.active === 0 ? m.retosNone : retos.active === 1 ? m.retosOne : fill(m.retosMany, { n: retos.active }));
   add("deudas", menu.deudas, "card", m.debts, "/deudas", p.debtsCents > 0 ? fill(m.debtsLine, { amount: formatMoney(p.debtsCents, fmt) }) : m.debtsNone);
   add("inversiones", menu.inversiones, "trend", m.investments, "/inversiones", p.investmentsCents > 0 ? fill(m.investmentsLine, { amount: formatMoney(p.investmentsCents, fmt) }) : m.investmentsNone);

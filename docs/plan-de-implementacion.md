@@ -216,6 +216,15 @@ Migración `20261125000042_abonos_modo_vigilar.sql` (sin aplicar; la app funcion
 - Migraciones 043, 044 y 045 aplicadas en producción el 1 dic 2026.
 - Para después: WhatsApp, conexión con el banco, IA en el perfil.
 
+## Rendimiento de la navegación y base en Sídney (decidido por Jonathan, 3 dic 2026)
+- **Base de datos en Sídney:** el proyecto original de Supabase se creó por error en Singapur (`ap-southeast-1`) mientras Vercel corre en Sídney (`syd1`): cada consulta cruzaba Sídney↔Singapur. Se creó un proyecto nuevo, "360" (`fegkevazoexcjgbdqxri`, `ap-southeast-2`), **vacío** (los datos del anterior eran de prueba) y se aplicaron las 33 migraciones. El de Singapur queda pausado; no se borra sin decisión de Jonathan.
+- **Nada visible cambia:** mismos textos, números y diseño; solo el tiempo de carga.
+- **Consultas en paralelo:** cada pantalla pide lo independiente en una sola ronda (`Promise.all`); los cargadores compartidos se resuelven una vez por petición. De 7–18 rondas en fila a 2–4.
+- **Escrituras al pintar se quedan** (recurrentes vencidos en Gastos, aportes a metas, patrimonio del mes), en su mismo orden.
+- **Pantallas por partes solo en las pesadas** (Plan, Gastos, Inicio, Cierre): primero el encabezado y las pestañas, luego cada bloque con un esqueleto gris mientras carga.
+- **Volver atrás es instantáneo por 30 s** (`staleTimes.dynamic = 30`): una pantalla vista hace menos de 30 s se muestra con lo que ya tenía. Lo guardado con una acción siempre se ve; lo escrito al pintar puede tardar hasta 30 s en verse en otra pantalla.
+- Se quitan los `router.refresh()` que repetían todo el render después de una acción que ya revalida la pantalla.
+
 ## Alcance por fases
 Se construye todo lo diseñado, pero en 4 fases: cada una termina con algo usable por personas reales y con un criterio claro para pasar a la siguiente.
 Fase 0 · Preparación (sin código de producto)

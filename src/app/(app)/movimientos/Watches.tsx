@@ -1,5 +1,4 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { fill } from "@/i18n";
 import { Icon } from "@/components/ui/Icon";
@@ -18,7 +17,6 @@ export type WatchItem = { id: string; name: string; pattern: string; tag: string
 export function Watches({ items, max, ctx }: { items: WatchItem[]; max: number; ctx: Ctx }) {
   const { t, fmt, canEdit } = ctx;
   const w = t.watch;
-  const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ name: "", pattern: "", tag: "" });
@@ -36,13 +34,11 @@ export function Watches({ items, max, ctx }: { items: WatchItem[]; max: number; 
     toast(fill(w.added, { name: f.name || f.pattern || `#${f.tag.replace(/^#+/, "")}` }));
     setF({ name: "", pattern: "", tag: "" });
     setOpen(false);
-    router.refresh();
   };
   const remove = async (item: WatchItem) => {
     const r = await removeWatch({ id: item.id });
     if (!r.ok) return toast(r.error);
     toast(fill(w.removed, { name: item.name }));
-    router.refresh();
   };
   const money = (c: number) => formatMoney(c, fmt);
 

@@ -1,5 +1,4 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { fill } from "@/i18n";
 import { Empty } from "@/components/ui/basics";
@@ -24,7 +23,6 @@ export type RecItem = {
  */
 export function Recurring({ items, categories, accounts, linesByYear, goals, ctx }: { items: RecItem[]; categories: Cat[]; accounts: Acc[]; linesByYear: Record<string, LineOpt[]>; goals: GoalOpt[]; ctx: Ctx }) {
   const { t, c, fmt, locale } = ctx;
-  const router = useRouter();
   const toast = useToast();
   const blank = { desc: "", amount: "", dir: "out" as "in" | "out", acc: accounts[0]?.id ?? "", cat: "", line: "", frequency: "monthly" as RecFrequency, first: ctx.today, goal: "" };
   const [open, setOpen] = useState(false);
@@ -68,19 +66,16 @@ export function Recurring({ items, categories, accounts, linesByYear, goals, ctx
     setOpen(false);
     setEditing(null);
     setF(blank);
-    router.refresh();
   };
   const toggle = async (r: RecItem) => {
     const res = await setRecurringActive({ id: r.id, active: !r.active });
     if (!res.ok) return toast(res.error);
     toast(r.active ? t.rec.pausedOk : t.rec.resumedOk);
-    router.refresh();
   };
   const remove = async (r: RecItem) => {
     const res = await deleteRecurring({ id: r.id });
     if (!res.ok) return toast(res.error);
     toast(t.rec.removed);
-    router.refresh();
   };
 
   return (

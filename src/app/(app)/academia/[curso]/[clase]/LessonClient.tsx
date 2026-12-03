@@ -1,7 +1,6 @@
 "use client";
 // Lo que se toca en una clase: completar, leer más y calificar.
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { fill } from "@/i18n";
 import { ConfirmButton, useToast } from "@/components/ui/client";
@@ -14,7 +13,6 @@ type T = Pick<AcadMessages, "complete" | "completing" | "nextClass" | "backToCou
 /** "Completar y continuar": marca la clase como vista y, ya vista, lleva a la siguiente. */
 export function CompleteButton({ lessonId, slug, done, canEdit, nextId, t }: { lessonId: string; slug: string; done: boolean; canEdit: boolean; nextId: string | null; t: T }) {
   const toast = useToast();
-  const router = useRouter();
   const [pending, start] = useTransition();
   const [state, setState] = useState<{ done: boolean; nextId: string | null }>({ done, nextId });
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +29,6 @@ export function CompleteButton({ lessonId, slug, done, canEdit, nextId, t }: { l
         if (!r.ok) { setError(r.error); return; }
         setState({ done: true, nextId: r.data.nextId });
         toast(r.data.text, r.points);
-        router.refresh();
       })}>{pending ? t.completing : t.complete}</button>
       {error ? <span role="alert" className="xs" style={{ color: "var(--rojo)", alignSelf: "center" }}>{error}</span> : null}
     </>
@@ -88,7 +85,6 @@ type CT = Pick<AcadMessages, "comments" | "commentLabel" | "commentPh" | "send" 
 /** Comentarios de la clase: listar, comentar (si puede escribir) y borrar los propios con doble confirmación. */
 export function Comments({ lessonId, items, canWrite, initial, t }: { lessonId: string; items: CommentItem[]; canWrite: boolean; initial: string; t: CT }) {
   const toast = useToast();
-  const router = useRouter();
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -99,7 +95,6 @@ export function Comments({ lessonId, items, canWrite, initial, t }: { lessonId: 
     if (!r.ok) { setError(r.error); return; }
     setBody("");
     toast(t.commentAdded);
-    router.refresh();
   });
   const avatar = (letter: string, mine: boolean) => (
     <span aria-hidden="true" style={{ width: 38, height: 38, borderRadius: "50%", background: mine ? "var(--amarillo-pastel)" : "var(--linea-2)", color: "var(--tinta)", fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>{letter}</span>
@@ -139,7 +134,6 @@ export function Comments({ lessonId, items, canWrite, initial, t }: { lessonId: 
                     const r = await deleteComment(c.id);
                     if (!r.ok) { toast(r.error); return; }
                     toast(t.commentDeleted);
-                    router.refresh();
                   }} />
                 </div>
               ) : null}

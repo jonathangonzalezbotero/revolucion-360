@@ -5,12 +5,13 @@ export const M = {
     meta: "Arma tu plan",
     logoAlt: "Revolución 360 · Revolución del Dinero",
     title: "Arma tu plan", titleLong: "Arma tu plan · unos 6 minutos", stepsLabel: "Pasos", stepOf: "Paso {n} de {total}",
-    steps: { accounts: "Tus cuentas", debts: "Tus deudas", investments: "Tus inversiones", goals: "Tus metas", income: "Tus ingresos", home: "Dónde vives", basics: "Lo básico", family: "Tu familia", plan: "Tu plan" },
+    steps: { accounts: "Tus cuentas/cajitas", debts: "Tus deudas", investments: "Tus inversiones", goals: "Tus metas", income: "Tus ingresos", home: "Dónde vives", basics: "Lo básico", family: "Tu familia", plan: "Tu plan" },
     short: { accounts: "Cuentas", debts: "Deudas", investments: "Inversiones", goals: "Metas", income: "Ingresos", home: "Vivienda", basics: "Básicos", family: "Familia", plan: "Tu plan" },
     parts: { one: "Parte 1 · Tu patrimonio", two: "Parte 2 · Tu flujo de caja" },
     skip: "Saltar este paso", existingTitle: "Ya lo tienes", existingNote: "Lo que ya existe no se toca: aquí solo agregas lo nuevo.",
     accounts: {
-      title: "Tus cuentas", text: "Primero lo que tienes y lo que debes. Así cada gasto del plan queda unido a su cuenta, meta o deuda.",
+      title: "Tus cuentas/\u200Bcajitas", // \u200B: deja partir la línea después de "/" en celulares angostos
+      text: "Primero lo que tienes y lo que debes. Así cada gasto del plan queda unido a su cuenta, meta o deuda.",
       name: "Nombre de la cuenta", namePh: "Ej. Ubank, billetera", type: "Tipo", balance: "Saldo de hoy", balanceCard: "Lo que debes hoy",
       kinds: { bank: "Banco", savings: "Ahorro", card: "Tarjeta", cash: "Efectivo", business: "Empresa" },
       hints: {

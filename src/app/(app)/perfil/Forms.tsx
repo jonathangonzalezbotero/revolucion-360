@@ -10,8 +10,8 @@ import { CHANNELS, CLOSE_DAYS, CURRENCIES, isCurrency, PAY_FREQUENCIES, TERM_KEY
 import type { PerfilMessages } from "./messages";
 import css from "./perfil.module.css";
 
-/** Ejecuta una acción del servidor, muestra el error o el aviso, y refresca la pantalla. */
-export function useAct() {
+/** Ejecuta una acción del servidor y muestra el error o el aviso. `refresh: false` cuando la acción ya revalida /perfil (todas las de Forms). */
+export function useAct({ refresh = true }: { refresh?: boolean } = {}) {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
@@ -22,7 +22,7 @@ export function useAct() {
     if (!r.ok) return setError(r.error);
     onOk?.(r.data);
     if (msg) toast(msg, r.points);
-    router.refresh();
+    if (refresh) router.refresh();
   });
   return { pending, error, setError, act };
 }
@@ -31,7 +31,7 @@ export const Alert = ({ text }: { text: string }) => (text ? <p role="alert" cla
 
 // ───────── Racha: usar el comodín (se avisa antes; el usuario decide) ─────────
 export function WildcardButton({ week, m }: { week: string; m: PerfilMessages }) {
-  const { error, act } = useAct();
+  const { error, act } = useAct({ refresh: false });
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
       <ConfirmButton className="btn btn-yellow" label={m.streak.use} confirmLabel={m.streak.confirm} onConfirm={() => act(() => spendWildcard(week), undefined, m.streak.used)} />
@@ -44,7 +44,7 @@ export function WildcardButton({ week, m }: { week: string; m: PerfilMessages })
 export function PersonalForm({ m, name, lastName, phone, email, verified, pendingEmail, initial }: { m: PerfilMessages; name: string; lastName: string; phone: string; email: string; verified: boolean; pendingEmail: string | null; initial: string }) {
   const [f, setF] = useState({ name, lastName, phone, email });
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const { pending, error, act } = useAct();
+  const { pending, error, act } = useAct({ refresh: false });
   return (
     <form className={css.section} onSubmit={(e) => { e.preventDefault(); act(() => savePersonal(f), (d) => setSentTo(d.emailSent), m.saved); }}>
       <span aria-hidden="true" className={css.avatar}>{initial}</span>
@@ -70,7 +70,7 @@ export function PersonalForm({ m, name, lastName, phone, email, verified, pendin
 type Country = { code: string; name: string; currency: string; timezone: string; payFrequency: string };
 export function RegionForm({ m, countries, timezones, initial }: { m: PerfilMessages; countries: Country[]; timezones: string[]; initial: { country: string; currency: string; timezone: string; locale: "es" | "en"; payFrequency: PayFrequency } }) {
   const [f, setF] = useState(initial);
-  const { pending, error, act } = useAct();
+  const { pending, error, act } = useAct({ refresh: false });
   const currencies = isCurrency(f.currency) ? CURRENCIES : [f.currency, ...CURRENCIES];
   const zones = timezones.includes(f.timezone) ? timezones : [f.timezone, ...timezones];
   const pickCountry = (code: string) => {
@@ -114,7 +114,7 @@ type Cat = { id: string; name: string; original: string | null; isBasic: boolean
 export function NamesForm({ m, countryTerms, terms, categories, canEdit }: { m: PerfilMessages; countryTerms: Record<TermKey, string>; terms: Record<string, string>; categories: Cat[]; canEdit: boolean }) {
   const [t, setT] = useState<Record<TermKey, string>>(() => Object.fromEntries(TERM_KEYS.map((k) => [k, terms[k] ?? ""])) as Record<TermKey, string>);
   const [cats, setCats] = useState(categories);
-  const { pending, error, act } = useAct();
+  const { pending, error, act } = useAct({ refresh: false });
   const changedCats = cats.filter((c) => { const o = categories.find((x) => x.id === c.id); return o && (o.name !== c.name.trim() || o.isBasic !== c.isBasic); });
   const save = () => act(async () => {
     const r = await saveTerms(t);
@@ -172,7 +172,7 @@ export function PrefsForm({ m, initial, habit: habitInitial, marketing }: { m: P
   const [p, setP] = useState(initial);
   const [habit, setHabit] = useState(habitInitial);
   const [news, setNews] = useState(marketing?.email ?? false);
-  const { error, act } = useAct();
+  const { error, act } = useAct({ refresh: false });
   const save = (patch: Partial<NotifyPrefs>, next: NotifyPrefs) => { setP(next); act(() => savePrefs(patch), undefined, m.saved); };
   const row = (key: string, t: string, d: string, checked: boolean, onChange: (v: boolean) => void) => (
     <div key={key} className={css.switchRow}>

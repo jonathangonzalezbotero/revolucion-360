@@ -1,5 +1,5 @@
 import "server-only";
-import { fetchAll, loadCategories, loadMonthView, loadPlan, must, type MonthLine, type MonthView } from "@/server/data";
+import { fetchAll, loadCategories, loadMonthView, must, type MonthLine, type MonthView } from "@/server/data";
 import type { Cents } from "@/lib/engine";
 import { fixedLineIds } from "@/lib/engine/habito";
 import { assumedFlexible, closedSavings, movMode, netAssumed } from "@/lib/engine/registro";
@@ -25,9 +25,12 @@ export type CloseExtras = {
  * según el plan (`assumedFlexible`); las líneas fijas siguen con Pagado, abonos y movimientos.
  */
 export async function closeData(s: Session, p: Period): Promise<{ view: MonthView; plan: Totals; cats: CatResult[]; unplanned: UnplannedInput[] } & CloseExtras> {
-  const [view, categories, totalsRes] = await Promise.all([
+  const mode = movMode(s.profile.movLevel);
+  // La regla de fijos solo hace falta en modo Mensual y no depende de la vista: se pide en la misma ronda.
+  const [view, categories, totalsRes, fixedInput] = await Promise.all([
     loadMonthView(s, p.year, p.month), loadCategories(s),
     s.supabase.from("month_totals").select("category_id, amount_cents").eq("year", p.year).eq("month", p.month),
+    mode === "mensual" ? loadFixedInput(s, p.year) : Promise.resolve(null),
   ]);
   // Los totales escritos a mano solo mandan en el nivel "totales" (Movimientos solo los lee ahí)
   // "Totales del mes" ya no existe en Movimientos (25 nov 2026): los totales que alguien guardó antes solo cuentan en
@@ -35,11 +38,10 @@ export async function closeData(s: Session, p: Period): Promise<{ view: MonthVie
   const pastMonth = p.year * 12 + p.month < s.year * 12 + s.month;
   const totals = new Map(s.profile.movLevel === "totals" && pastMonth ? must(totalsRes).map((r) => [r.category_id, r.amount_cents]) : []);
   const lines = view.groups.flatMap((g) => g.lines);
-  const mode = movMode(s.profile.movLevel);
   const unplanned = view.unplanned.map((t) => ({ categoryId: t.categoryId, amountCents: t.amountCents }));
   let skipped = new Map<string, Cents>(), assumed = new Map<string, Cents>();
-  if (mode === "mensual" && lines.length) {
-    const fixed = fixedLineIds(await loadFixedInput(s, await loadPlan(s, p.year)));
+  if (mode === "mensual" && lines.length && fixedInput) {
+    const fixed = fixedLineIds(fixedInput);
     skipped = assumedFlexible(lines.map((l) => ({ id: l.line.id, kind: l.line.kind, status: l.status, plannedCents: l.plannedCents, linkedCount: l.txIds.length })), fixed, mode);
     // Lo registrado sin unir en la misma categoría ya lo suma `categoryReal`: el supuesto solo pone lo que falta para llegar al plan.
     assumed = netAssumed(lines.filter((l) => skipped.has(l.line.id)).map((l) => ({ lineId: l.line.id, categoryId: l.line.categoryId, cents: skipped.get(l.line.id)! })), unplanned);

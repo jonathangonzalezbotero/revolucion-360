@@ -36,13 +36,14 @@ export default async function MetasPage({ searchParams }: { searchParams: Search
   }
 
   // Transferencias a la cuenta de la meta (también las que llegaron por CSV, recurrentes o Cuentas) y lo elegido en Movimientos.
-  const crossed = await syncGoalLinks(s);
-
+  // syncGoalLinks escribe goal_entries: solo la lectura de goal_entries espera a que termine; lo demás va en paralelo con ella.
   const db = raw(s);
-  const [goalsRes, entries, linesRes, accountsRes, closuresRes, decidedRes] = await Promise.all([
+  const synced = syncGoalLinks(s);
+  const [crossed, goalsRes, entries, linesRes, accountsRes, closuresRes, decidedRes] = await Promise.all([
+    synced,
     db.from("goals").select("id, name, kind, why, target_cents, target_date, is_emergency_fund, completed_at, account_id, account_mode, account_linked_on").is("archived_at", null).order("created_at"),
-    fetchAll<EntryRow>((a, b) =>
-      db.from("goal_entries").select("id, goal_id, date, amount_cents, note, kind, transaction_id").order("date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b)),
+    synced.then(() => fetchAll<EntryRow>((a, b) =>
+      db.from("goal_entries").select("id, goal_id, date, amount_cents, note, kind, transaction_id").order("date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b))),
     s.supabase.from("plan_lines").select("goal_id, amount_cents, frequency").eq("year", s.year).is("archived_at", null).not("goal_id", "is", null).order("created_at"),
     s.supabase.from("accounts").select("id, name, archived_at, balance_cents").order("sort").order("created_at"),
     s.supabase.from("month_closures").select("year, month, reopened_at, snapshot").is("reopened_at", null).order("year", { ascending: false }).order("month", { ascending: false }).limit(1),

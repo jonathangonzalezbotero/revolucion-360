@@ -35,8 +35,9 @@ export default async function AcademiaPage() {
   }
 
   const game = s.config.gamification;
-  const [cat, diagInput] = await Promise.all([loadCatalog(s), loadDiagnosticInput(s, s.year, s.month)]);
-  const gam = game ? await loadGamification(s, cat, diagInput) : null;
+  // Las consultas de logros no dependen del catálogo ni del diagnóstico: arrancan en la misma ronda.
+  const [cat, diagInput, gamData] = await Promise.all([loadCatalog(s), loadDiagnosticInput(s, s.year, s.month), game ? loadGamificationData(s) : null]);
+  const gam = gamData ? buildGamification(s, cat, diagInput, gamData) : null;
 
   const usable = cat.courses.filter((c) => c.lessons.length > 0);
   const hero = usable.find((c) => c.progress.done > 0 && !c.progress.complete) ?? usable.find((c) => c.progress.done === 0) ?? null;
@@ -177,9 +178,9 @@ function Reco({ cv, m, indicator, points }: { cv: CourseView; m: AcadMessages; i
 }
 
 // ───────── Logros: puntos, nivel, racha e insignias (datos reales) ─────────
-type Gam = Awaited<ReturnType<typeof loadGamification>>;
+type Gam = ReturnType<typeof buildGamification>;
 
-async function loadGamification(s: Session, cat: Catalog, diag: { emergencyFundCents: number; basicExpensesCents: number }) {
+async function loadGamificationData(s: Session) {
   const [points, weeks, badgesRes, closuresRes, planRes, debtsRes, goalsRes, invCount] = await Promise.all([
     totalPoints(s),
     fetchAll<{ week_start: string; wildcard: boolean }>((a, b) => s.supabase.from("activity_weeks").select("week_start, wildcard").eq("user_id", s.userId).order("week_start").range(a, b)),
@@ -190,6 +191,12 @@ async function loadGamification(s: Session, cat: Catalog, diag: { emergencyFundC
     s.supabase.from("goals").select("id, target_cents, completed_at, goal_entries(amount_cents)").is("archived_at", null),
     countAssets(s.supabase, s.userId),
   ]);
+  return { points, weeks, badgesRes, closuresRes, planRes, debtsRes, goalsRes, invCount };
+}
+type GamData = Awaited<ReturnType<typeof loadGamificationData>>;
+
+function buildGamification(s: Session, cat: Catalog, diag: { emergencyFundCents: number; basicExpensesCents: number }, data: GamData) {
+  const { points, weeks, badgesRes, closuresRes, planRes, debtsRes, goalsRes, invCount } = data;
   for (const r of [planRes, debtsRes]) if (r.error) throw new Error(`db: ${r.error.message}`);
   const earned = new Map(must(badgesRes).map((b) => [b.badge, b.earned_at]));
   const closed = must(closuresRes).map((c) => `${c.year}-${String(c.month).padStart(2, "0")}`);

@@ -110,12 +110,17 @@ export async function generateDueRecurring(s: Session): Promise<number> {
   const due = must(await s.supabase.from("recurring").select("*").eq("active", true).lte("next_date", s.today).order("next_date"));
   if (due.length === 0) return 0;
   const pad = s.config.matching.duplicateDays;
-  const existing = (await txBetween(s, addDays(due[0].next_date, -pad), addDays(s.today, pad))).filter((t) => !t.parentId);
   // `select("*")`: antes de aplicar la migración 040 la columna no existe y simplemente no viene.
   const goalOf = (r: (typeof due)[number]) => (r as { goal_id?: string | null }).goal_id ?? null;
-  const goals = due.some(goalOf)
-    ? must(await s.supabase.from("goals").select("id, completed_at, account_mode").is("archived_at", null)).filter(goalTakesTxs).map((g) => ({ id: g.id, active: !g.completed_at }))
-    : [];
+  // Movimientos parecidos y metas no dependen entre sí: una sola ronda.
+  const [existingAll, goalRows] = await Promise.all([
+    txBetween(s, addDays(due[0].next_date, -pad), addDays(s.today, pad)),
+    due.some(goalOf)
+      ? s.supabase.from("goals").select("id, completed_at, account_mode").is("archived_at", null).then(must)
+      : Promise.resolve(null),
+  ]);
+  const existing = existingAll.filter((t) => !t.parentId);
+  const goals = goalRows ? goalRows.filter(goalTakesTxs).map((g) => ({ id: g.id, active: !g.completed_at })) : [];
   let created = 0;
   for (const r of due) {
     const freq = r.frequency as RecFrequency;

@@ -1,5 +1,4 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { fill } from "@/i18n";
 import { Empty } from "@/components/ui/basics";
 import { ConfirmButton, useToast } from "@/components/ui/client";
@@ -13,13 +12,11 @@ export type RuleItem = { id: string; pattern: string; category: string | null; l
 /** Reglas: se crean al editar un movimiento ("Hacer lo mismo con los próximos…"). Aquí se ven y se quitan. */
 export function Rules({ items, ctx }: { items: RuleItem[]; ctx: Ctx }) {
   const { t } = ctx;
-  const router = useRouter();
   const toast = useToast();
   const remove = async (r: RuleItem) => {
     const res = await deleteRule({ id: r.id });
     if (!res.ok) return toast(res.error);
     toast(t.rules.removed);
-    router.refresh();
   };
   return (
     <section id="reglas" aria-labelledby="rules-h" className={`${css.card} ${css.recCard}`}>

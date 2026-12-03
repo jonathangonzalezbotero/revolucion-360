@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // App autenticada y por usuario: todo se renderiza por petición.
   images: { formats: ["image/avif", "image/webp"] },
+  // Volver a una pantalla vista hace menos de 30 s la muestra al instante (Jonathan, 3 dic 2026). Lo que se guarda con una
+  // acción que llama `revalidatePath` (todas las que pasan por `run` con `revalidate`) vacía esta caché del navegador. Lo que
+  // se escribe al pintar (recurrentes, aportes a metas, patrimonio del mes) puede tardar hasta 30 s en verse en otra pantalla.
+  experimental: { staleTimes: { dynamic: 30 } },
   async headers() {
     return [
       {

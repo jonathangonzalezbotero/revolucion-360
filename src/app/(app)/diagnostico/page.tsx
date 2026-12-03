@@ -32,13 +32,24 @@ const EMERGENCY_MONTHS = 3;
 export default async function DiagnosticoPage() {
   const s = await requireUser();
   const m = M[s.locale];
-  // Mes del diagnóstico: el último cierre (no reabierto) si existe; si no, el mes en curso.
-  const last = must(await s.supabase.from("month_closures").select("year, month").is("reopened_at", null).order("year", { ascending: false }).order("month", { ascending: false }).limit(1))[0];
-  const year = last?.year ?? s.year, month = last?.month ?? s.month;
-  const [input, plan, countriesRes] = await Promise.all([
-    loadDiagnosticInput(s, year, month), loadPlan(s, year),
+  // Imán de clientes: depende solo de la sesión, así que el curso fijo sale en la primera ronda (solo si hay slug fijo).
+  const student = s.entitlement.state === "alumno" || s.entitlement.state === "fundador";
+  const lead = s.config.diagCta.lead, stu = s.config.diagCta.student;
+  const step = studentStep({ student, mode: stu.mode, course: stu.course });
+  const COURSE_COLS = "slug, number, title, description, cover_url";
+  // Lo que depende del último cierre se encadena a él; lo demás (países, curso fijo) va en paralelo.
+  const [[last, input, plan], countriesRes, fixedRows] = await Promise.all([
+    s.supabase.from("month_closures").select("year, month").is("reopened_at", null).order("year", { ascending: false }).order("month", { ascending: false }).limit(1)
+      .then(async (res) => {
+        const row = must(res)[0];
+        const [inp, pl] = await Promise.all([loadDiagnosticInput(s, row?.year ?? s.year, row?.month ?? s.month), loadPlan(s, row?.year ?? s.year)]);
+        return [row, inp, pl] as const;
+      }),
     s.supabase.from("countries").select("code, benchmarks").in("code", [s.profile.country, "OTHER"]),
+    step.fixedSlug ? s.supabase.from("courses").select(COURSE_COLS).eq("status", "published").eq("slug", step.fixedSlug).limit(1) : Promise.resolve(null),
   ]);
+  // Mes del diagnóstico: el último cierre (no reabierto) si existe; si no, el mes en curso.
+  const year = last?.year ?? s.year, month = last?.month ?? s.month;
   const fundMarked = input.hasEmergencyFund;
   const countries = must(countriesRes);
   const b = benchmarksFrom((countries.find((c) => c.code === s.profile.country) ?? countries.find((c) => c.code === "OTHER"))?.benchmarks);
@@ -101,15 +112,8 @@ export default async function DiagnosticoPage() {
     : focusKey === "none" ? (s.config.menu.cierre === "on" ? "/cierre" : "/plan") : "/plan";
   const summary = m.summary[focusKey];
 
-  // Imán de clientes: alumno → su curso (según /admin/menu: automático, fijo o nada); si no, la clase gratuita.
-  const student = s.entitlement.state === "alumno" || s.entitlement.state === "fundador";
-  const lead = s.config.diagCta.lead, stu = s.config.diagCta.student;
-  const step = studentStep({ student, mode: stu.mode, course: stu.course });
-  const COURSE_COLS = "slug, number, title, description, cover_url";
   // Curso fijo: solo si sigue publicado; si no, se cae al automático.
-  const fixedCourse = step.fixedSlug
-    ? must(await s.supabase.from("courses").select(COURSE_COLS).eq("status", "published").eq("slug", step.fixedSlug).limit(1))[0] ?? null
-    : null;
+  const fixedCourse = fixedRows ? must(fixedRows)[0] ?? null : null;
   const course = fixedCourse ?? (step.show && pr
     ? must(await s.supabase.from("courses").select(COURSE_COLS).eq("status", "published").eq("priority", pr).order("sort").limit(1))[0] ?? null
     : null);

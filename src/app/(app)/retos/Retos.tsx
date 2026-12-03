@@ -1,6 +1,5 @@
 "use client";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { fill } from "@/i18n";
 import { Switch, useToast } from "@/components/ui/client";
@@ -18,14 +17,12 @@ export function Retos({ data, m, canEdit, focus = "" }: { data: RetosData; m: Re
   const [tab, setTab] = useState<Tab>("act");
   const [pending, start] = useTransition();
   const toast = useToast();
-  const router = useRouter();
 
   const go = (fn: () => Promise<Result<{ text: string }>>, after?: () => void) => start(async () => {
     const r = await fn();
     if (!r.ok) { toast(r.error); return; }
     toast(r.data.text, r.points, ILLU.celRacha);
     after?.();
-    router.refresh();
   });
 
   return (

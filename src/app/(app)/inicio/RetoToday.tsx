@@ -1,7 +1,6 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { fill } from "@/i18n";
 import { useToast } from "@/components/ui/client";
@@ -21,12 +20,10 @@ type T = (typeof M)["es"]["reto"];
 export function RetoToday({ r, t, rm, canEdit }: { r: ActiveView; t: T; rm: RetosMessages; canEdit: boolean }) {
   const [pending, start] = useTransition();
   const toast = useToast();
-  const router = useRouter();
   const mark = (done: boolean) => start(async () => {
     const res = await checkIn({ memberId: r.memberId, done });
     if (!res.ok) { toast(res.error); return; }
     toast(res.data.text, res.points, ILLU.celRacha);
-    router.refresh();
   });
   const cols = Math.min(r.dots.length, 30), colsM = Math.min(r.dots.length, 15);
   const ask = r.mode === "ask" && canEdit;

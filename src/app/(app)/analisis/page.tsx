@@ -33,15 +33,27 @@ export default async function AnalisisPage({ searchParams }: { searchParams: Sea
   }
 
   // Años con movimientos (del primero al actual), nunca fijos en el código.
-  const first = must(await s.supabase.from("transactions").select("date").is("deleted_at", null).order("date").limit(1));
+  // `year` se valida contra el primer movimiento; para no esperarlo, los movimientos, el plan y la vigilancia del año pedido
+  // salen en la misma ronda que esa primera fecha. Si la validación cambia el año (año pedido anterior al primer movimiento), se repiten con el real.
+  const comercios = s.config.flags.comercios;
+  const askedYear = Number(q.anio);
+  const askedMonth = Number(q.mes);
+  const guess = Number.isInteger(askedYear) && askedYear >= s.year - 9 && askedYear <= s.year ? askedYear : s.year;
+  const [firstRows, guessTx, guessPlan, watchedRows] = await Promise.all([
+    s.supabase.from("transactions").select("date").is("deleted_at", null).order("date").limit(1),
+    loadTx(s, `${guess}-01-01`, `${guess}-12-31`),
+    // El plan solo si hay movimientos (como antes): pedirlo puede copiar el plan del año (`ensurePlanYear`).
+    loadTx(s, `${guess}-01-01`, `${guess}-12-31`).then((tx) => (tx.some(counts) ? loadPlan(s, guess) : null)),
+    comercios ? s.supabase.from("watched_merchants").select("*").order("created_at") : Promise.resolve({ data: [], error: null }),
+  ]);
+  const first = must(firstRows);
   const minYear = Math.max(s.year - 9, first.length ? Number(first[0].date.slice(0, 4)) : s.year);
   const years = Array.from({ length: s.year - Math.min(minYear, s.year) + 1 }, (_, i) => Math.min(minYear, s.year) + i);
-  const askedYear = Number(q.anio);
   const year = years.includes(askedYear) ? askedYear : s.year;
-  const askedMonth = Number(q.mes);
   const month = Number.isInteger(askedMonth) && askedMonth >= 1 && askedMonth <= 12 ? askedMonth : null;
 
-  const all = (await loadTx(s, `${year}-01-01`, `${year}-12-31`)).filter(counts);
+  const [yearTx, plan] = year === guess ? [guessTx, guessPlan] : await Promise.all([loadTx(s, `${year}-01-01`, `${year}-12-31`), loadTx(s, `${year}-01-01`, `${year}-12-31`).then((tx) => (tx.some(counts) ? loadPlan(s, year) : null))]);
+  const all = yearTx.filter(counts);
   const txs: TxA[] = all.map((t) => ({ date: t.date, amountCents: t.amountCents, description: t.description, rawDescription: t.rawDescription, categoryId: t.categoryId, planLineId: t.planLineId, tags: t.tags }));
   const period = inMonth(txs, month);
   const periodName = month ? `${monthName(month, s.locale).toLowerCase()} ${year}` : String(year);
@@ -54,7 +66,7 @@ export default async function AnalisisPage({ searchParams }: { searchParams: Sea
     </PageHeader>
   );
 
-  if (txs.length === 0) {
+  if (txs.length === 0 || !plan) { // sin movimientos que cuenten no se pide el plan
     return (
       <main className="page">
         {header}
@@ -64,11 +76,6 @@ export default async function AnalisisPage({ searchParams }: { searchParams: Sea
     );
   }
 
-  const comercios = s.config.flags.comercios;
-  const [plan, watchedRows] = await Promise.all([
-    loadPlan(s, year),
-    comercios ? s.supabase.from("watched_merchants").select("*").order("created_at") : Promise.resolve({ data: [], error: null }),
-  ]);
   // select("*"): `tag` es de la migración 20261125000042 (sin aplicar); mientras no exista, no llega y la vigilancia es solo por palabra.
   const watched = must(watchedRows) as { id: string; name: string; pattern: string; limit_cents: number | null; tag?: string | null }[];
   const cat = new Map(plan.categories.map((c) => [c.id, c]));

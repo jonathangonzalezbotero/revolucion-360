@@ -106,7 +106,6 @@ export function Detail({ header, months, children, rows, categories, accounts, l
     setDup(null);
     toast(r.data.repeated ? t.panel.savedRec : t.panel.saved, r.points);
     if (r.data.suggestion && r.data.id) setSuggest({ txId: r.data.id, ...r.data.suggestion });
-    router.refresh();
     return true;
   };
 
@@ -116,7 +115,6 @@ export function Detail({ header, months, children, rows, categories, accounts, l
     setSuggest(null);
     if (!r.ok) return toast(r.error);
     toast(fill(t.edit.linked, { name: r.data.name }));
-    router.refresh();
   };
 
   const stateLabel: Record<StateFilter, string> = { "": t.filters.allStates, revisar: t.filters.toReview, plan: t.filters.inPlan, transfer: t.filters.transfers, manual: t.filters.manual };

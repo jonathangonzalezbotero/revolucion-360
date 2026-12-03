@@ -104,13 +104,18 @@ const TX_COLS = "id, account_id, date, amount_cents, kind, transfer_pair_id, del
 export async function syncGoalLinks(s: Session): Promise<Crossed[]> {
   if (!s.canEdit) return [];
   const db = raw(s);
-  const goalsRaw = must(await db.from("goals").select("id, account_id, account_mode, account_linked_on, archived_at, completed_at")) as
+  // Metas, aportes ya creados y movimientos con "Aporte a…/Pagado con…" no dependen entre sí: una sola ronda a la base.
+  const [goalsRes, existingRaw, roleTxs] = await Promise.all([
+    db.from("goals").select("id, account_id, account_mode, account_linked_on, archived_at, completed_at"),
+    fetchAll<{ id: string; transaction_id: string; goal_id: string; amount_cents: number; kind: string; date: string }>((a, b) =>
+      db.from("goal_entries").select("id, transaction_id, goal_id, amount_cents, kind, date").not("transaction_id", "is", null).order("id").range(a, b)),
+    fetchAll<TxRow>((a, b) => db.from("transactions").select(TX_COLS).not("goal_role", "is", null).order("id").range(a, b)),
+  ]);
+  const goalsRaw = must(goalsRes) as
     { id: string; account_id: string | null; account_mode: string | null; account_linked_on: string | null; archived_at: string | null; completed_at: string | null }[];
   const ended = (g: { archived_at: string | null; completed_at: string | null }) => [g.archived_at, g.completed_at].filter((d): d is string => !!d).map((d) => d.slice(0, 10)).sort()[0] ?? null;
   // Una meta `own` no recibe aportes automáticos: su avance ya es el saldo de su cuenta (se trata como si no tuviera cuenta aquí).
   const goals: SyncGoal[] = goalsRaw.map((g) => ({ id: g.id, accountId: g.account_mode === "own" ? null : g.account_id, linkedOn: g.account_linked_on, archived: !!g.archived_at, completed: !!g.completed_at, endedOn: ended(g) }));
-  const existingRaw = await fetchAll<{ id: string; transaction_id: string; goal_id: string; amount_cents: number; kind: string; date: string }>((a, b) =>
-    db.from("goal_entries").select("id, transaction_id, goal_id, amount_cents, kind, date").not("transaction_id", "is", null).order("id").range(a, b));
   const existing: LinkedEntry[] = existingRaw.map((e) => ({ id: e.id, transactionId: e.transaction_id, goalId: e.goal_id, amountCents: e.amount_cents, kind: e.kind, date: e.date }));
 
   const txs = new Map<string, TxRow>();
@@ -121,9 +126,10 @@ export async function syncGoalLinks(s: Session): Promise<Crossed[]> {
     add(await fetchAll<TxRow>((a, b) => db.from("transactions").select(TX_COLS).eq("kind", "transfer").gt("amount_cents", 0).in("account_id", accounts)
       .gte("date", win.from).lte("date", win.to).is("deleted_at", null).order("id").range(a, b)));
   }
-  add(await fetchAll<TxRow>((a, b) => db.from("transactions").select(TX_COLS).not("goal_role", "is", null).order("id").range(a, b)));
+  add(roleTxs);
   const missing = [...new Set(existing.map((e) => e.transactionId))].filter((id) => !txs.has(id));
-  for (let i = 0; i < missing.length; i += 150) add(must(await db.from("transactions").select(TX_COLS).in("id", missing.slice(i, i + 150))) as TxRow[]);
+  const chunks = Array.from({ length: Math.ceil(missing.length / 150) }, (_, k) => missing.slice(k * 150, k * 150 + 150));
+  (await Promise.all(chunks.map((ids) => db.from("transactions").select(TX_COLS).in("id", ids)))).forEach((r) => add(must(r) as TxRow[]));
 
   const list: SyncTx[] = [...txs.values()].map((t) => ({
     id: t.id, accountId: t.account_id, date: t.date, amountCents: t.amount_cents, kind: t.kind, pairId: t.transfer_pair_id,
