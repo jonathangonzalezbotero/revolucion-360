@@ -2,10 +2,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { fill } from "@/i18n";
-import { parseMoney, type Cents, type Frequency } from "@/lib/engine";
+import { parseMoney, type Cents, type Frequency, type MarkProgress } from "@/lib/engine";
 import { fail, ok, run, type Result } from "@/server/action";
 import { loadCategories, must, type Category, type CategoryKind } from "@/server/data";
-import { archiveLine, createLine, setCell, setLineFixed, setMark, updateLine, type LinePatch } from "@/server/plan-write";
+import { archiveLine, changePaidCount, createLine, setCell, setLineFixed, setMark, updateLine, type LinePatch } from "@/server/plan-write";
 import { firstStep, touchWeek } from "@/server/rewards";
 import type { Session } from "@/server/session";
 import { lineShape, linkTarget, passiveFor, parseCell, sideOf, type LinkTarget, type SavedLine } from "./lib";
@@ -273,6 +273,32 @@ export async function toggleMark(input: { lineId: string; month: number; paid: b
     await setMark(s, p.data.lineId, p.data.month, p.data.paid);
     if (p.data.paid) await touchWeek(s);
     return ok(undefined);
+  });
+}
+
+// ───────── Pagos por fecha (3 dic 2026) ─────────
+// Un concepto semanal o quincenal tiene varios pagos en el mes: se marca cada uno. `markNextPayment` marca el siguiente (+1) o
+// deshace el último (−1); `setPaidCount` deja exactamente n marcados (marcar el pago k marca los k primeros). Devuelven el avance
+// que quedó. Sin la migración 20261203000046 cualquier marca es el mes entero (como `toggleMark`).
+// `atLeast: k` = "el pago k está pagado": deja max(marcados, k), nunca baja ni marca de más (pestañas viejas, doble tap).
+export async function markNextPayment(input: { lineId: string; month: number; delta?: 1 | -1; atLeast?: number }): Promise<Result<MarkProgress>> {
+  return run({ revalidate: MONTH }, async (s) => {
+    const p = z.object({ lineId: Id, month: Month, delta: z.union([z.literal(1), z.literal(-1)]).optional(), atLeast: z.number().int().min(1).max(6).optional() }).safeParse(input);
+    if (!p.success || (p.data.delta === undefined && p.data.atLeast === undefined)) return fail(s.t.errors.generic);
+    const r = await changePaidCount(s, p.data.lineId, p.data.month, p.data.atLeast !== undefined ? { atLeast: p.data.atLeast } : { delta: p.data.delta! });
+    if (!r) return fail(s.t.errors.notFound);
+    if (p.data.atLeast !== undefined || p.data.delta === 1) await touchWeek(s);
+    return ok(r);
+  });
+}
+export async function setPaidCount(input: { lineId: string; month: number; n: number; atLeast?: boolean }): Promise<Result<MarkProgress>> {
+  return run({ revalidate: MONTH }, async (s) => {
+    const p = z.object({ lineId: Id, month: Month, n: z.number().int().min(0).max(6), atLeast: z.boolean().optional() }).safeParse(input);
+    if (!p.success) return fail(s.t.errors.generic);
+    const r = await changePaidCount(s, p.data.lineId, p.data.month, p.data.atLeast ? { atLeast: p.data.n } : { set: p.data.n });
+    if (!r) return fail(s.t.errors.notFound);
+    if (p.data.n > 0) await touchWeek(s);
+    return ok(r);
   });
 }
 

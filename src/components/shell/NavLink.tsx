@@ -48,6 +48,17 @@ export function TabLink({ href, icon, label, match, tour, dot, dotLabel }: { hre
   );
 }
 
+/** Botón central redondo de la barra inferior ("Hoy" o "+"). Activo (aria-current + aro oscuro) cuando estás en su pantalla. */
+export function CenterLink({ href, icon, label, className }: { href: string; icon: IconName; label: string; className: string }) {
+  const active = isActive(usePathname(), href);
+  return (
+    <Link href={href} data-tour="registrar" aria-label={label} aria-current={active ? "page" : undefined} className={className}
+      style={active ? { boxShadow: "0 0 0 4px var(--papel-2), 0 0 0 6px var(--amarillo-oscuro), 0 6px 14px rgba(20, 22, 18, .18)" } : undefined}>
+      <Icon name={icon} size={26} stroke={2.2} />
+    </Link>
+  );
+}
+
 /** Botón redondo de ícono (notificaciones, ayuda). */
 export function IconLink({ href, icon, label, dot }: { href: string; icon: IconName; label: string; dot?: boolean }) {
   const active = isActive(usePathname(), href);

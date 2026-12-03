@@ -53,6 +53,7 @@ export const M = {
       needCode: "Escribe los 6 dígitos, o toca “Ahora no”.",
     },
     done: {
+      modeNote: "Empiezas en modo Mensual. Lo puedes cambiar en tu perfil.",
       title: "¡Listo, {name}! Tu espacio está creado.", titleNoName: "¡Listo! Tu espacio está creado.", titleMobile: "¡Listo, {name}!", titleMobileNoName: "¡Listo!",
       text: "Guardamos lo que quieres lograr. Ahora armamos tu plan del año con unas preguntas simples.",
       textNoGoals: "Ahora armamos tu plan del año con unas preguntas simples.",
@@ -116,6 +117,7 @@ export const M = {
       needCode: "Type the 6 digits, or tap “Not now”.",
     },
     done: {
+      modeNote: "You start in Monthly mode. You can change it in your profile.",
       title: "Done, {name}! Your space is ready.", titleNoName: "Done! Your space is ready.", titleMobile: "Done, {name}!", titleMobileNoName: "Done!",
       text: "We saved what you want to achieve. Now let's build your plan for the year with a few simple questions.",
       textNoGoals: "Now let's build your plan for the year with a few simple questions.",

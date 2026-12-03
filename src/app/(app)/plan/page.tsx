@@ -4,8 +4,10 @@ import { fill } from "@/i18n";
 import { Empty, PageHeader } from "@/components/ui/basics";
 import { fixedReasons, type FixedReason } from "@/lib/engine/habito";
 import { fetchAll, loadAccounts, loadPlan, must } from "@/server/data";
+import { closureTarget } from "@/server/closure";
 import { requireUser } from "@/server/session";
-import { abonosByLine, clampYear, linkedByMonth, marksByLine, monthState, toCellState, type LineLite, type LinkOptions } from "./lib";
+import { FlowTabs } from "@/components/shell/FlowTabs";
+import { abonosByLine, clampYear, linkedByMonth, marksByLine, paidByLine, monthState, toCellState, type LineLite, type LinkOptions } from "./lib";
 import { M } from "./messages";
 import { loadFixedInput } from "../repaso/data";
 import { PlanGrid } from "./PlanGrid";
@@ -25,7 +27,8 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   if (plan.lines.length === 0) {
     return (
       <main className="page">
-        <PageHeader title={fill(m.title, { year })} eyebrow={m.eyebrow} />
+        <FlowTabs s={s} active="plan" />
+        <PageHeader title={fill(m.title, { year })} />
         <Empty icon="plan" title={fill(m.empty.title, { year })} text={year === s.year ? m.empty.text : m.empty.other}>
           <div className="row wrap">
             {year !== s.year ? <Link href="/plan" className="btn btn-secondary btn-sm">{fill(m.empty.back, { year: s.year })}</Link> : null}
@@ -63,6 +66,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         .gte("date", `${year}-01-01`).lte("date", `${year}-12-31`).order("date").order("id").range(a, b)),
     loadAccounts(s),
   ]);
+  const target = await closureTarget(s);
   const abonos = abonosByLine(abonoRows.filter((t) => t.plan_line_id && t.kind === "normal" && !t.is_split)
     .map((t) => ({ id: t.id, lineId: t.plan_line_id!, date: t.date, amountCents: t.amount_cents, description: t.description, parentId: t.parent_id })), year);
   const links: LinkOptions = {
@@ -73,10 +77,11 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 
   return (
     <main className="page" style={{ maxWidth: 1280 }}>
+      <FlowTabs s={s} active="plan" pending={!!target} />
       <PlanGrid key={year} year={year} curYear={s.year} defaultMonth={year === s.year ? s.month : 1} canEdit={s.canEdit} startMonth={startMonth} nextExists={(next?.count ?? 0) > 0}
         states={Array.from({ length: 12 }, (_, i) => monthState(year, i + 1, s.year, s.month))}
         categories={plan.categories} lines={lines} auto={auto} cells={toCellState(lines, plan.cells)} fmt={s.fmt} locale={s.locale} m={m}
-        linked={linked} marks={marksByLine(lines.map((l) => l.id), plan.marks)} linkedCount={linkedCount} links={links}
+        linked={linked} marks={marksByLine(lines.map((l) => l.id), plan.marks)} paid={paidByLine(lines.map((l) => l.id), plan.paidCounts)} perPayment={plan.perPayment} linkedCount={linkedCount} links={links}
         closes={marksByLine(lines.map((l) => l.id), plan.closes ?? [])} abonos={abonos} today={s.today} accounts={accounts.map((a) => ({ id: a.id, name: a.name }))}
         t={{ cancel: s.t.actions.cancel, saving: s.t.actions.saving, close: s.t.actions.close, errName: s.t.errors.name, errAmount: s.t.errors.amount, errDate: s.t.errors.date }} />
     </main>

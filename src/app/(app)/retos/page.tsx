@@ -8,7 +8,7 @@ import { loadRetos } from "./server";
 
 export const metadata: Metadata = { title: "Retos" };
 
-/** Retos (menú: junto a Inicio en escritorio, primero en "Más" en el celular; Inicio › "Ver reto ›"): Activos, Disponibles y Terminados, y la tabla del grupo si el reto la tiene. */
+/** Retos (menú: en Patrimonio, después de Metas, decidido 3 dic 2026; también Inicio › "Ver reto ›" y la invitación del Cierre): Activos, Disponibles y Terminados, y la tabla del grupo si el reto la tiene. */
 export default async function RetosPage({ searchParams }: { searchParams: Promise<{ reto?: string | string[] }> }) {
   const s = await requireUser();
   const m = M[s.locale];

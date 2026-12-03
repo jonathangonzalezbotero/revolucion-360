@@ -1,0 +1,7 @@
+/* Pestañas de Hoy: mismo estilo que las de Flujo de caja (flow-tabs.module.css), pero son botones de la misma página. */
+.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--linea); margin-bottom: 16px; max-width: 100%; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { flex: none; font: inherit; background: transparent; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; font-size: 14px; font-weight: 500; color: var(--gris-2); white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab:hover { color: var(--tinta); }
+.tab[aria-selected=true] { color: var(--tinta); font-weight: 600; border-bottom-color: var(--amarillo); }
+.tab:focus-visible { outline: 2px solid var(--tinta); outline-offset: -2px; }

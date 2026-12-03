@@ -37,7 +37,8 @@ export const loadFixedInput = cache(async (s: Session, plan: PlanData): Promise<
   const linked: LinkedTx[] = linkedRows.filter((t) => t.plan_line_id && t.kind === "normal" && !t.is_split).map((t) => ({ lineId: t.plan_line_id!, date: t.date, amountCents: t.amount_cents }));
   const recurringLineIds = must(recRes).map((r) => r.plan_line_id).filter((x): x is string => !!x);
   const overrides = fixedOverrides(lineRows as { id: string; fixed?: boolean | null }[]);
-  return { lines: plan.lines, categories: plan.categories, cells: plan.cells, marks: plan.marks, recurringLineIds, linked, overrides };
+  // Una marca a medias (1 de 3 pagos) también dice "esto se paga": cuenta igual que una completa para la regla de fijos.
+  return { lines: plan.lines, categories: plan.categories, cells: plan.cells, marks: [...plan.marks, ...plan.paidCounts.keys()], recurringLineIds, linked, overrides };
 });
 
 export const loadHabit = cache(async (s: Session): Promise<HabitView> => {

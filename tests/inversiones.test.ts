@@ -5,7 +5,7 @@ import {
   portfolioTotals, qtyFor, recurringDue, sortOps, tickerOf, tracksUnits, type AssetOp, type AssetState,
 } from "@/lib/engine/inversiones";
 import { parseMoney } from "@/lib/engine";
-import { belongingByDefault, centsInputText, formatAvgPrice, splitBelongings, formatUnitPrice, priceInputText, resultText } from "@/app/(app)/inversiones/lib";
+import { initialBuy, isPresetPlatform, belongingByDefault, centsInputText, formatAvgPrice, splitBelongings, formatUnitPrice, priceInputText, resultText } from "@/app/(app)/inversiones/lib";
 
 const d = (s: string) => {
   const v = parseDecimal(s);
@@ -305,5 +305,40 @@ describe("inversiones: bienes (casa, carro) aparte de lo invertido", () => {
   it("el tipo Propiedad prende el interruptor solo", () => {
     expect(belongingByDefault("property")).toBe(true);
     expect(belongingByDefault("etf")).toBe(false);
+  });
+});
+
+describe("inversiones: compra inicial de un activo por saldo", () => {
+  const base = { byUnits: false, opsCount: 0, amountCents: 1_300_00, createdAt: "2026-11-20T03:00:00.000Z", today: "2026-12-03" };
+  it("sin operaciones crea la compra en la fecha de creación", () => {
+    expect(initialBuy(base)).toEqual({ ok: true, date: "2026-11-20", amountCents: 1_300_00 });
+  });
+  it("con operaciones no crea nada: lo puesto sale de ellas", () => {
+    expect(initialBuy({ ...base, opsCount: 1 })).toEqual({ ok: false, reason: "ops" });
+  });
+  it("por unidades no aplica", () => {
+    expect(initialBuy({ ...base, byUnits: true })).toEqual({ ok: false, reason: "units" });
+  });
+  it("monto vacío, cero o inválido se rechaza", () => {
+    for (const amountCents of [null, 0, -5]) expect(initialBuy({ ...base, amountCents })).toEqual({ ok: false, reason: "amount" });
+  });
+  it("la fecha nunca es futura y sin fecha de creación usa hoy", () => {
+    expect(initialBuy({ ...base, createdAt: "2027-01-01T00:00:00Z" })).toMatchObject({ date: "2026-12-03" });
+    expect(initialBuy({ ...base, createdAt: null })).toMatchObject({ date: "2026-12-03" });
+  });
+  it("saldo del mismo día: la compra va un día antes y el valor no se infla", () => {
+    const r = initialBuy({ ...base, createdAt: "2026-12-03T01:00:00Z", timezone: "Australia/Sydney", priceDate: "2026-12-03" });
+    expect(r).toMatchObject({ ok: true, date: "2026-12-02" });
+    if (!r.ok) throw new Error("x");
+    const h = computeHolding({ byUnits: false, balanceCents: 10_000_00, priceDate: "2026-12-03", ops: [{ id: "a", date: r.date, kind: "buy", qty: null, amountCents: r.amountCents, createdAt: "2026-12-03T01:00:00Z" }] } as never);
+    expect(h.valueCents).toBe(10_000_00);
+  });
+  it("sin fecha de saldo usa la fecha de creación en la zona del usuario", () => {
+    expect(initialBuy({ ...base, createdAt: "2026-11-20T20:00:00Z", timezone: "Australia/Sydney" })).toMatchObject({ date: "2026-11-21" });
+    expect(initialBuy({ ...base, priceDate: null })).toMatchObject({ date: "2026-11-20" });
+  });
+  it("reconoce las plataformas rápidas", () => {
+    expect(isPresetPlatform("Stake")).toBe(true);
+    expect(isPresetPlatform("eToro")).toBe(false);
   });
 });

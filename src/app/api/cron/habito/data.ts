@@ -1,5 +1,5 @@
 import "server-only";
-import { lineMonthStatus, parts, type ISODate } from "@/lib/engine";
+import { lineMonthStatus, parts, progressOf, splitMarks, type ISODate } from "@/lib/engine";
 import {
   dailyAllowance, fixedLineIds, fixedOverrides, fixedSlots, flexibleBudget, flexibleSpend, upcomingPayments,
   type Allowance, type DuePayment, type HabitCategory, type HabitLine, type HabitTx, type LinkedTx,
@@ -23,7 +23,26 @@ async function all<T>(q: (from: number, to: number) => PromiseLike<{ data: T[] |
   }
 }
 
-export type HabitPlan = { lines: HabitLine[]; cells: PlanCell[]; fixed: Set<string>; paid: Set<string>; categories: HabitCategory[]; monthTx: HabitTx[]; linkedMonth: LinkedTx[]; planNet: number };
+export type HabitPlan = {
+  lines: HabitLine[]; cells: PlanCell[]; fixed: Set<string>; paid: Set<string>; categories: HabitCategory[]; monthTx: HabitTx[]; linkedMonth: LinkedTx[]; planNet: number;
+  /** Pagos por fecha: "lineId:mes" → pagos ya marcados de un semanal/quincenal que va a medias. Vacío sin la migración 20261203000046. */
+  partial?: Map<string, number>;
+};
+
+/** Marcas del plan con `paid_count` (migración 20261203000046). Sin la columna se leen como antes: todas son el mes entero. */
+async function loadMarkRows(db: Admin, userId: string, ids: string[]): Promise<{ lineId: string; month: number; paidCount: number | null }[]> {
+  const out: { lineId: string; month: number; paidCount: number | null }[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const r = await db.from("plan_marks").select("line_id, month, paid_count").eq("user_id", userId).in("line_id", ids).order("line_id").order("month").range(from, from + PAGE - 1);
+    if (r.error) {
+      if (r.error.code !== "42703" && r.error.code !== "PGRST204") throw new Error(`db: ${r.error.message}`);
+      const old = await all<{ line_id: string; month: number }>((a, b) => db.from("plan_marks").select("line_id, month").eq("user_id", userId).in("line_id", ids).order("line_id").order("month").range(a, b));
+      return old.map((k) => ({ lineId: k.line_id, month: k.month, paidCount: null }));
+    }
+    for (const k of r.data ?? []) out.push({ lineId: k.line_id, month: k.month, paidCount: k.paid_count ?? null });
+    if ((r.data ?? []).length < PAGE) return out;
+  }
+}
 
 /** Plan del año, qué es fijo y qué está pagado. null si no tiene plan este año. */
 export async function loadHabitPlan(db: Admin, userId: string, today: ISODate): Promise<HabitPlan | null> {
@@ -41,7 +60,7 @@ export async function loadHabitPlan(db: Admin, userId: string, today: ISODate): 
   const [cats, cells, marks, rec, txs] = await Promise.all([
     all<{ id: string; kind: string }>((a, b) => db.from("categories").select("id, kind").eq("user_id", userId).order("id").range(a, b)),
     all<{ line_id: string; month: number; amount_cents: number; manual: boolean }>((a, b) => db.from("plan_cells").select("line_id, month, amount_cents, manual").eq("user_id", userId).in("line_id", ids).order("line_id").order("month").range(a, b)),
-    all<{ line_id: string; month: number }>((a, b) => db.from("plan_marks").select("line_id, month").eq("user_id", userId).in("line_id", ids).order("line_id").order("month").range(a, b)),
+    loadMarkRows(db, userId, ids),
     all<{ plan_line_id: string | null }>((a, b) => db.from("recurring").select("plan_line_id").eq("user_id", userId).eq("active", true).not("plan_line_id", "is", null).order("id").range(a, b)),
     // Movimientos del año: los unidos a una línea (para saber qué es fijo y qué está pagado) y los del mes (gasto del día a día).
     all<{ date: string; amount_cents: number; category_id: string | null; plan_line_id: string | null; kind: string; is_split: boolean }>((a, b) =>
@@ -57,11 +76,11 @@ export async function loadHabitPlan(db: Admin, userId: string, today: ISODate): 
   const planCells: PlanCell[] = cells.map((c) => ({ lineId: c.line_id, month: c.month, amountCents: c.amount_cents, manual: c.manual }));
   const allTx: HabitTx[] = txs.map((t) => ({ date: t.date, amountCents: t.amount_cents, categoryId: t.category_id, planLineId: t.plan_line_id, kind: t.kind === "transfer" ? "transfer" : "normal", isSplit: t.is_split }));
   const linked: LinkedTx[] = allTx.filter((t) => t.planLineId && t.kind === "normal" && !t.isSplit).map((t) => ({ lineId: t.planLineId!, date: t.date, amountCents: t.amountCents }));
-  const markKeys = marks.map((k) => `${k.line_id}:${k.month}`);
+  const markKeys = marks.map((k) => `${k.lineId}:${k.month}`);
   const fixed = fixedLineIds({ lines, categories, cells: planCells, marks: markKeys, recurringLineIds: rec.map((r) => r.plan_line_id!).filter(Boolean), linked, overrides: fixedOverrides(linesRows) });
 
   // Pagado por línea y mes, con la misma regla que el detalle del mes (`lineMonthStatus`).
-  const markSet = new Set(markKeys);
+  const { complete: markSet, partial } = splitMarks(marks, lines);
   const cellBy = new Map(planCells.map((c) => [`${c.lineId}:${c.month}`, c.amountCents]));
   const linkedBy = new Map<string, number[]>();
   for (const t of linked) { const k = `${t.lineId}:${parts(t.date).m}`; linkedBy.set(k, [...(linkedBy.get(k) ?? []), t.amountCents]); }
@@ -70,7 +89,7 @@ export async function loadHabitPlan(db: Admin, userId: string, today: ISODate): 
   for (const l of lines) {
     for (const mm of [m, m === 12 ? 12 : m + 1]) {
       const k = `${l.id}:${mm}`;
-      const st = lineMonthStatus(cellBy.get(k) ?? 0, linkedBy.get(k) ?? [], markSet.has(k), closeSet.has(k));
+      const st = lineMonthStatus(cellBy.get(k) ?? 0, linkedBy.get(k) ?? [], markSet.has(k), closeSet.has(k), progressOf(l, mm, markSet, partial));
       if (st.status === "paid" || st.status === "paid_manual" || st.status === "over") paid.add(k);
     }
     const v = cellBy.get(`${l.id}:${m}`) ?? 0;
@@ -78,7 +97,7 @@ export async function loadHabitPlan(db: Admin, userId: string, today: ISODate): 
   }
   const monthTx = allTx.filter((t) => parts(t.date).m === m);
   const linkedMonth = linked.filter((t) => parts(t.date).m === m);
-  return { lines, cells: planCells, fixed, paid, categories, monthTx, linkedMonth, planNet: income - expense };
+  return { lines, cells: planCells, fixed, paid, categories, monthTx, linkedMonth, planNet: income - expense, partial };
 }
 
 /** Lo que le queda del día a día (misma regla que "Disponible del mes" en Inicio; el aviso diario usa `remainingCents`). */
@@ -92,5 +111,5 @@ export function allowanceOf(p: HabitPlan, today: ISODate): Allowance {
 /** Pagos fijos con fecha de verdad que caen mañana y siguen sin pagar. */
 /** Pagos fijos de HOY sin marcar (decidido 1 dic 2026: el aviso "¿Pagado?" sale el día del pago y lleva a Inicio). */
 export function dueToday(p: HabitPlan, today: ISODate): DuePayment[] {
-  return upcomingPayments({ lines: p.lines, cells: p.cells, fixed: p.fixed, paid: p.paid, from: today, to: today, explicitOnly: true });
+  return upcomingPayments({ lines: p.lines, cells: p.cells, fixed: p.fixed, paid: p.paid, from: today, to: today, explicitOnly: true, partial: p.partial });
 }

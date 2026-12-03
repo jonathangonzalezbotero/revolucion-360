@@ -1,14 +1,10 @@
-import { addDays, cellMap, cellOf, daysInMonth, iso, payDatesInMonth, type Cents, type ISODate, type PlanCell, type PlanLine } from "@/lib/engine";
+import { addDays, cellMap, cellOf, daysInMonth, iso, payDatesInMonth, paymentShares, type Cents, type ISODate, type PlanCell, type PlanLine } from "@/lib/engine";
 
 type LineLite = Pick<PlanLine, "id" | "name" | "kind" | "categoryId" | "year" | "frequency" | "firstPayDate">;
 type CatLite = { id: string; kind: string };
 
-/** Reparte el monto del mes entre sus pagos en centavos enteros: el último se lleva el resto. */
-export function paymentShares(monthCents: Cents, count: number): Cents[] {
-  if (count <= 1) return [monthCents];
-  const per = Math.floor(monthCents / count);
-  return Array.from({ length: count }, (_, i) => (i === count - 1 ? monthCents - per * (count - 1) : per));
-}
+/** Vive en el motor (`@/lib/engine`, pagos por fecha); se re-exporta para quien ya lo importaba de aquí. */
+export { paymentShares };
 
 /**
  * Lo que llega en UN pago de una línea de ingreso (no el total del mes): el pago de hoy, o el último ya pasado del mes.

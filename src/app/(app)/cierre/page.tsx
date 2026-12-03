@@ -8,14 +8,17 @@ import { cellMap, cellOf, expectedBalance, formatDate, formatMoney, monthName } 
 import { closureTarget } from "@/server/closure";
 import { loadAccounts, loadPlan, loadTx, must } from "@/server/data";
 import { requireUser } from "@/server/session";
+import { FlowTabs } from "@/components/shell/FlowTabs";
 import { Cierre, type CierreProps } from "./Cierre";
-import { cardShown, deviations, nextPeriod, parsePeriod, pendingOptions, periodOfDate, readSnapshot, realTotals, type Period } from "./lib";
+import { cardShown, deviations, nextPeriod, parsePeriod, pendingOptions, periodOfDate, readSnapshot, realTotals, topSpending, type Period } from "./lib";
 import { M } from "./messages";
 import { assetName, assetValue, closeAssets, closeData, closeDebts } from "./server";
 import { formatUnitPrice, toState } from "../inversiones/lib";
 import { computeHolding, decFromDb, decToDb } from "@/lib/engine/inversiones";
 import { leftoverFor, raw } from "../metas/server";
 import { movMode } from "@/lib/engine/registro";
+import { loadRetoSignal, loadRetos } from "../retos/server";
+import { pickReto } from "../retos/lib";
 
 export const metadata: Metadata = { title: "Cierre de mes" };
 
@@ -29,6 +32,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
   if (s.config.menu.cierre !== "on") {
     return (
       <main className="page">
+        <FlowTabs s={s} active="cierre" />
         <PageHeader title={m.title} />
         <Empty icon="check" title={m.soonTitle} text={m.soonText}><Link href="/inicio" className="btn btn-secondary btn-sm">{m.goHome}</Link></Empty>
       </main>
@@ -119,6 +123,26 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
     month: r.month, label: monthName(r.month, s.locale), reopened: !!r.reopened_at, href: `/cierre?anio=${r.year}&mes=${r.month}`, current: r.month === period.month,
   }));
 
+  // Invitación a un reto: solo con Metas/Retos prendido, si puede escribir, sin reto activo y para el mes recién cerrado
+  // (no al mirar un cierre viejo). Retos es un extra: si falla, el Cierre se muestra sin la invitación.
+  const fresh = next.year * 12 + next.month >= s.year * 12 + s.month;
+  // Se pasó en una categoría → un reto de esa categoría (y se nombra); si no hay, uno general sin nombrar la categoría.
+  const spend = topSpending(data.cats);
+  let reto: CierreProps["reto"] = null;
+  if (fresh && s.canEdit && s.config.menu.metas === "on") {
+    try {
+      const sig = await loadRetoSignal(s);
+      const rd = sig.active === 0 ? await loadRetos(s, { board: false }) : null;
+      const pick = rd ? pickReto(rd.available, spend.topOver?.name ?? null) : null;
+      if (pick) {
+        const a = pick.reto;
+        reto = { challengeId: a.challengeId, title: a.title, how: a.how, img: a.img, prize: a.prize, matched: pick.matched };
+      }
+    } catch (e) {
+      console.error("[cierre] reto", e instanceof Error ? e.message.slice(0, 80) : "error");
+    }
+  }
+
   const props: CierreProps = {
     period, name, nextName, lower, nextLower, canEdit: s.canEdit, fmt: s.fmt, locale: s.locale, m, actions: s.t.actions,
     closed: row && !row.reopened_at ? { closedOn: closedSnap?.closedOn ? formatDate(closedSnap.closedOn, s.locale) : null, snapshot: closedSnap } : null,
@@ -126,14 +150,16 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
     hasPlan: thisPlan.lines.length > 0,
     pending, over, review: reviewRes.count ?? 0, unplanned: view.unplanned.length, assumed: data.assumed, saved: data.saved,
     compare: { plan: data.plan, real, devs: deviations(data.cats) },
+    spend,
     adjust: { year: next.year, month: next.month, income: nextIncome, lines: nextLines },
-    balances, investments, list, leftover, debtsCents,
+    balances, investments, list, leftover, debtsCents, reto,
     prevNetworth: prevNw ? { month: prevNw.month, totalCents: prevNw.total_cents, label: monthName(prevNw.month, s.locale) } : null,
     links: { review: s.config.menu.movimientos === "on" ? "/movimientos?ver=revisar" : null, monthPlan: planMonthHref(period, s.year), nextPlan: planMonthHref(next, s.year), cuentas: "/cuentas" },
   };
 
   return (
     <main className="page">
+      <FlowTabs s={s} active="cierre" pending={!!target} />
       <PageHeader title={m.title} eyebrow={<><span className="only-desktop">{fill(m.eyebrow, { month: name, year: period.year })}</span><span className="only-mobile">{fill(m.eyebrowShort, { month: name })}</span></>}>
         <span className="only-mobile"><Link href="/inicio" className="btn btn-secondary" aria-label={m.close} style={{ width: 44, height: 44, padding: 0 }}><Icon name="x" size={20} /></Link></span>
       </PageHeader>

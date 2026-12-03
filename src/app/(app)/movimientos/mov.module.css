@@ -13,20 +13,20 @@
 /* Cada hijo directo de <main> anima su entrada (globals.css, "rise") y eso lo vuelve su propio contexto de apilamiento:
    sin esto, el cuadro de filtros (que va después) tapa el menú "Más opciones". Queda por debajo de la barra móvil (40) y los avisos. */
 .head { display: flex; flex-direction: column; gap: 12px; position: relative; z-index: 5; }
-.filters { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
-.filterRow { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.filters { padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.filterRow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .filterRow[hidden] { display: none; }
 .fcat { flex: 0 1 220px; }
-.fsearchWrap { flex: 1 1 220px; }
-.moreBtn { font-size: 13px; font-weight: 600; height: 42px; padding: 0 14px; border: 1.5px dashed var(--linea-punteada); border-radius: var(--r-md); background: var(--blanco); color: var(--tinta); white-space: nowrap; }
+.fsearchWrap { flex: 1 1 180px; }
+.moreBtn { font-size: 13px; font-weight: 600; height: 40px; padding: 0 14px; border: 1.5px dashed var(--linea-punteada); border-radius: var(--r-md); background: var(--blanco); color: var(--tinta); white-space: nowrap; }
 .moreBtn[aria-expanded=true] { border-style: solid; border-color: var(--tinta); }
 
 /* botones de arriba: uno principal y los secundarios al lado */
-.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.addBtn { min-height: 48px; padding: 0 22px; font-size: 15px; }
-.secBtn { font-size: 13px; }
+.actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-left: auto; }
+.addBtn { min-height: 36px; height: 36px; padding: 0 16px; font-size: 14px; border-radius: var(--r-pill); }
+.secBtn { font-size: 13px; min-height: 36px; height: 36px; padding: 0 12px; border-radius: var(--r-pill); }
 .menuWrap { position: relative; }
-.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 260px; background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--r-xl); box-shadow: var(--sombra-tarjeta); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 260px; max-width: calc(100vw - 32px); background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--r-xl); box-shadow: var(--sombra-tarjeta); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
 .menu > button, .menu > a { text-align: left; border: 0; background: transparent; color: var(--tinta); border-radius: var(--r-md); padding: 10px 12px; min-height: 44px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; font-size: 14px; }
 .menu > button:hover, .menu > a:hover { background: var(--papel-3); }
 .menu > button[aria-pressed=true] { background: var(--amarillo-suave); }
@@ -84,17 +84,14 @@ select.in { padding: 0 8px; }
 .mini { font-size: 12px; font-weight: 600; min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--linea); background: var(--blanco); color: var(--tinta); }
 
 @media (max-width: 899px) {
+  .head > :global(.page-header) { flex-wrap: nowrap; align-items: center; gap: 8px; }
+  .head > :global(.page-header) > div:first-child { min-width: 0; }
+  .head > :global(.page-header) > div:last-child { flex: none; }
   .fmonth { display: none; }
-  .mobileBar { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .mobileBar > .addBtn { grid-column: 1 / -1; min-height: 52px; font-size: 16px; }
-  .mobileBar .secBtn { width: 100%; padding: 0 8px; min-height: 44px; white-space: normal; line-height: 1.2; }
-  /* en el teléfono el menú se ancla a la fila de botones completa (el botón puede no quedar en la última columna) */
-  .mobileBar { position: relative; }
-  .mobileBar .menuWrap { position: static; }
-  .mobileBar .menu { left: 0; right: 0; min-width: 0; }
   .filterRow { gap: 10px; }
-  .fcat, .fsearchWrap { flex: 1 1 140px; }
-  .moreBtn { height: 44px; flex: 1 1 100%; }
+  .fcat { flex: 1 1 140px; }
+  .fsearchWrap { flex: 1 1 0; }
+  .moreBtn { height: 44px; flex: none; }
   .dirSeg > :global(.seg) > button { min-height: 44px; }
   .disclosure { min-height: 44px; }
   .fsel, .fsearch { height: 44px; width: 100%; }

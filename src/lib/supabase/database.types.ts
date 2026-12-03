@@ -1159,14 +1159,14 @@ isOneToOne: false
                   ]
                 },"plan_marks": {
                   Row: {
-                    "line_id": string,"marked_at": string,"month": number,"user_id": string
+                    "line_id": string,"marked_at": string,"month": number,"paid_count": number | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "line_id": string,"marked_at"?: string,"month": number,"user_id": string
+                    "line_id": string,"marked_at"?: string,"month": number,"paid_count"?: number | null,"user_id": string
                   }
                   Update: {
-                    "line_id"?: string,"marked_at"?: string,"month"?: number,"user_id"?: string
+                    "line_id"?: string,"marked_at"?: string,"month"?: number,"paid_count"?: number | null,"user_id"?: string
                   }
                   Relationships: [
                     {

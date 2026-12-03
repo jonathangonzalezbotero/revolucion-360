@@ -8,7 +8,7 @@ import { Switch, useToast } from "@/components/ui/client";
 import { formatDate, type ISODate } from "@/lib/engine";
 import {
   ACTIONS, adminStatus, AUDIENCES, IMAGES, imageSrc, MEASURES, pctOf, POINT_CAP, targetOf,
-  type Action, type Audience, type ImageKey, type Measure,
+  type Action, type Audience, type ImageKey, type Measure, categoryWords, splitCategoryWords,
 } from "@/app/(app)/retos/lib";
 import shared from "../_shared/admin.module.css";
 import { AdminHeader } from "../_shared/ui";
@@ -20,26 +20,31 @@ export type ChallengeItem = {
   id: string; title: string; description: string; image: string; measure: Measure; action: Action | null; wildcards: number; days: number;
   starts_on: ISODate | null; audience: Audience; group_id: string | null; invite_code: string | null; points: number; badge_name: string | null;
   show_board: boolean; status: "draft" | "published"; target: number; joined: number; done: number; left: number;
+  /** Palabras de categoría (migración 047; [] si aún no está). */
+  categories: string[];
 };
 type Group = { id: string; name: string };
 type Form = {
   id: string | null; status: "draft" | "published"; title: string; description: string; image: ImageKey; measure: Measure; action: Action;
   wildcards: string; days: string; startsOn: string; audience: Audience; groupId: string; inviteCode: string; points: string; badgeName: string; showBoard: boolean;
+  /** Categorías sugeridas elegidas (sin tildes ni mayúsculas) y palabras extra escritas a mano. */
+  picked: string[]; extra: string;
 };
-type Props = { m: AdminRetosMessages; locale: Locale; today: ISODate; items: ChallengeItem[]; groups: Group[]; creator: string };
+type Props = { m: AdminRetosMessages; locale: Locale; today: ISODate; items: ChallengeItem[]; groups: Group[]; creator: string; catOptions: string[] };
 
 const NEW: Form = {
   id: null, status: "draft", title: "", description: "", image: "meta-emergencia", measure: "checkin", action: "expense",
-  wildcards: "1", days: "30", startsOn: "", audience: "all", groupId: "", inviteCode: "", points: "30", badgeName: "", showBoard: false,
+  wildcards: "1", days: "30", startsOn: "", audience: "all", groupId: "", inviteCode: "", points: "30", badgeName: "", showBoard: false, picked: [], extra: "",
 };
-const toForm = (c: ChallengeItem): Form => ({
+const toForm = (c: ChallengeItem, catOptions: string[]): Form => ({
   id: c.id, status: c.status, title: c.title, description: c.description, image: (IMAGES as readonly string[]).includes(c.image) ? (c.image as ImageKey) : "meta-emergencia",
   measure: c.measure, action: c.action ?? "expense", wildcards: String(c.wildcards), days: String(c.days), startsOn: c.starts_on ?? "",
   audience: c.audience, groupId: c.group_id ?? "", inviteCode: c.invite_code ?? "", points: String(c.points), badgeName: c.badge_name ?? "", showBoard: c.show_board,
+  ...splitCategoryWords(c.categories, catOptions),
 });
 const int = (v: string) => (/^\d+$/.test(v.trim()) ? Number(v.trim()) : NaN);
 
-export function AdminRetosView({ m, locale, today, items, groups, creator }: Props) {
+export function AdminRetosView({ m, locale, today, items, groups, creator, catOptions }: Props) {
   const [sel, setSel] = useState<string | null>(items[0]?.id ?? null);
   const current = items.find((c) => c.id === sel) ?? null;
   const groupName = new Map(groups.map((g) => [g.id, g.name]));
@@ -89,13 +94,13 @@ export function AdminRetosView({ m, locale, today, items, groups, creator }: Pro
         ) : <Empty icon="target" title={m.empty} text={m.emptySub} />}
       </section>
 
-      <Editor key={current?.id ?? "new"} m={m} locale={locale} start={current ? toForm(current) : NEW} groups={groups} creator={creator}
+      <Editor key={current?.id ?? "new"} m={m} locale={locale} start={current ? toForm(current, catOptions) : NEW} groups={groups} creator={creator} catOptions={catOptions}
         onSaved={(id) => setSel(id)} />
     </>
   );
 }
 
-function Editor({ m, locale, start, groups, creator, onSaved }: { m: AdminRetosMessages; locale: Locale; start: Form; groups: Group[]; creator: string; onSaved: (id: string) => void }) {
+function Editor({ m, locale, start, groups, creator, catOptions, onSaved }: { m: AdminRetosMessages; locale: Locale; start: Form; groups: Group[]; creator: string; catOptions: string[]; onSaved: (id: string) => void }) {
   const [f, setF] = useState<Form>(start);
   const [error, setError] = useState("");
   const [pending, go] = useTransition();
@@ -114,7 +119,7 @@ function Editor({ m, locale, start, groups, creator, onSaved }: { m: AdminRetosM
       id: f.id, title: f.title, description: f.description, image: f.image, measure: f.measure, action: isApp ? f.action : null,
       wildcards: Number.isFinite(int(f.wildcards)) ? int(f.wildcards) : 0, days: Number.isFinite(days) ? days : 0, startsOn: f.startsOn || null,
       audience: f.audience, groupId: f.groupId || null, inviteCode: f.inviteCode.trim() || null, points: Number.isFinite(int(f.points)) ? int(f.points) : -1,
-      badgeName: f.badgeName.trim() || null, showBoard: f.showBoard, publish,
+      badgeName: f.badgeName.trim() || null, showBoard: f.showBoard, categories: categoryWords([...f.picked, f.extra].join(",")), publish,
     });
     if (!r.ok) { setError(r.error); return; }
     setF((x) => ({ ...x, id: r.data.id, status: publish || x.status === "published" ? "published" : "draft" })); // otro clic antes de recargar no crea otro
@@ -137,6 +142,38 @@ function Editor({ m, locale, start, groups, creator, onSaved }: { m: AdminRetosM
         <h2 id="rt-ed">{f.id ? m.edit : m.newTitle}</h2>
         <div className="field"><label htmlFor="rt-t">{m.fTitle}</label><input id="rt-t" className="input" maxLength={80} value={f.title} onChange={(e) => set("title", e.target.value)} /></div>
         <div className="field"><label htmlFor="rt-d">{m.fDesc}</label><input id="rt-d" className="input" maxLength={240} value={f.description} onChange={(e) => set("description", e.target.value)} /></div>
+        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }} aria-describedby="rt-cat-h">
+          <legend style={{ padding: 0 }}>{m.fCats}</legend>
+          {catOptions.length ? (() => {
+            const keyOf = (name: string) => categoryWords(name)[0] ?? name;
+            const left = catOptions.filter((n) => !f.picked.includes(keyOf(n)));
+            return (
+              <>
+                {left.length ? (
+                  <select id="rt-cat-pick" className="input" aria-label={m.fCatsPick} value="" onChange={(e) => { if (e.target.value) set("picked", [...f.picked, e.target.value]); }}>
+                    <option value="">{m.fCatsPick}</option>
+                    {left.map((n) => <option key={n} value={keyOf(n)}>{n}</option>)}
+                  </select>
+                ) : null}
+                {f.picked.length ? (
+                  <div className={`${shared.chips} ${css.catChips}`}>
+                    {f.picked.map((k) => {
+                      const name = catOptions.find((n) => keyOf(n) === k) ?? k;
+                      return (
+                        <span key={k} className={shared.chip}>{name}
+                          <button type="button" className={shared.chipX} aria-label={fill(m.fCatsRemove, { name })} onClick={() => set("picked", f.picked.filter((x) => x !== k))}>✕</button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </>
+            );
+          })() : null}
+          <label htmlFor="rt-cat" className="xs muted">{m.fCatsExtra}</label>
+          <input id="rt-cat" className="input" maxLength={300} placeholder={m.fCatsPh} value={f.extra} onChange={(e) => set("extra", e.target.value)} />
+          <span id="rt-cat-h" className={css.hint}>{m.fCatsHint}</span>
+        </fieldset>
         <div className="field">
           <span className="label" id="rt-img">{m.fImg}</span>
           <div role="radiogroup" aria-labelledby="rt-img" className={css.imgs}>

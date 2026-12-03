@@ -3,12 +3,15 @@ import { useEffect, useState } from "react";
 import { fill } from "@/i18n";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/client";
-import { toggleMark } from "../plan/actions";
+import { markNextPayment, toggleMark } from "../plan/actions";
 import { hideKey, isHiddenToday } from "./lib";
 import type { M } from "./messages";
 
 type T = (typeof M)["es"]["paidAsk"];
-export type ToPayItem = { lineId: string; name: string; amount: string; amountCents: number };
+/** `total` > 1: semanal o quincenal con pagos por fecha; "Sí" marca su siguiente pago, no el mes entero. */
+export type ToPayItem = { lineId: string; name: string; amount: string; amountCents: number; total?: number; index?: number };
+/** Resuelto en esta visita, por línea y pago: en un semanal, al marcar un pago vuelve a preguntar por el siguiente. */
+const payKey = (i: ToPayItem) => `${i.lineId}:${i.index ?? 1}`;
 
 /** "¿Pagado?": una fila por línea de gasto que vence hoy (o ya venció este mes) y sigue sin pagar. Solo con permiso de editar. */
 export function ToPay({ items, month, today, t }: { items: ToPayItem[]; month: number; today: string; t: T }) {
@@ -25,10 +28,10 @@ export function ToPay({ items, month, today, t }: { items: ToPayItem[]; month: n
 
   const yes = async (i: ToPayItem) => {
     setBusy(i.lineId);
-    const r = await toggleMark({ lineId: i.lineId, month, paid: true });
+    const r = (i.total ?? 1) > 1 ? await markNextPayment({ lineId: i.lineId, month, atLeast: i.index ?? 1 }) : await toggleMark({ lineId: i.lineId, month, paid: true });
     setBusy(null);
     if (!r.ok) { toast(r.error); return; }
-    setDone((x) => new Set(x).add(i.lineId));
+    setDone((x) => new Set(x).add(payKey(i)));
     toast(fill(t.marked, { name: i.name }), r.points);
   };
   const no = (i: ToPayItem) => {
@@ -38,7 +41,7 @@ export function ToPay({ items, month, today, t }: { items: ToPayItem[]; month: n
 
   return (
     <>
-      {items.filter((i) => !done.has(i.lineId) && !hidden.has(i.lineId)).map((i) => (
+      {items.filter((i) => !done.has(payKey(i)) && !hidden.has(i.lineId)).map((i) => (
         <div key={i.lineId} style={{ flexWrap: "wrap" }}>
           <span className="icon-box"><Icon name="receipt" size={19} /></span>
           <span style={{ flex: "1 1 200px", display: "flex", flexDirection: "column", gap: 2 }}>

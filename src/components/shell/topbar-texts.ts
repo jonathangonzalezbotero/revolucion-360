@@ -8,7 +8,7 @@ export function topBarTexts(s: Session): { titles: Record<string, string>; m: To
   const n = NAV_M[s.locale];
   return {
     titles: {
-      inicio: t.nav.inicio, flujo: n.flujo, patrimonio: n.patrimonio, academia: t.nav.academia, retos: t.nav.retos, registrar: n.registroTitle, perfil: t.nav.perfil,
+      inicio: t.nav.inicio, hoy: n.hoy, flujo: n.flujo, patrimonio: n.patrimonio, academia: t.nav.academia, retos: t.nav.retos, registrar: n.registroTitle, perfil: t.nav.perfil,
       notificaciones: t.nav.notificaciones, suscripcion: t.nav.suscripcion, ayuda: t.nav.ayuda, admin: t.nav.admin, diagnostico: t.nav.diagnostico,
       asistente: n.asistente, tuCuenta: n.tuCuenta, plan: t.nav.plan, movimientos: t.nav.movimientos, curso: n.curso,
     },

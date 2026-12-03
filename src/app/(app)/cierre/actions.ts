@@ -4,7 +4,7 @@ import { fill } from "@/i18n";
 import { cellMap, cellOf, parseMoney } from "@/lib/engine";
 import { fail, ok, run, type Result } from "@/server/action";
 import { loadMonthView, loadPlan, must } from "@/server/data";
-import { setCell, setMark } from "@/server/plan-write";
+import { changePaidCount, setCell, setMark } from "@/server/plan-write";
 import { award, touchWeek, track, tryBadge } from "@/server/rewards";
 import { crmEvent } from "@/server/crm";
 import { isMonthClosed } from "@/server/closure";
@@ -41,7 +41,8 @@ async function cellBefore(s: Session, lineId: string, month: number): Promise<Ce
   const row = must(await s.supabase.from("plan_cells").select("amount_cents, manual").eq("line_id", lineId).eq("month", month).maybeSingle());
   return { lineId, month, cents: row?.amount_cents ?? 0, manual: row?.manual ?? false, existed: !!row };
 }
-export type Undo = { kind: "mark"; lineId: string; month: number } | { kind: "cells"; cells: CellBefore[] };
+/** `paid`: pagos por fecha que iban marcados a medias (1 de 3) antes de "Pasar" o "No aplica"; deshacer los deja igual. */
+export type Undo = { kind: "mark"; lineId: string; month: number; paid?: number } | { kind: "cells"; cells: CellBefore[]; paid?: number };
 
 /** Paso 1: "Ya la pagué" · "Pasar al mes siguiente" · "No aplica". Devuelve cómo deshacerlo. */
 export async function resolvePending(input: unknown): Promise<Result<Undo>> {
@@ -57,7 +58,8 @@ export async function resolvePending(input: unknown): Promise<Result<Undo>> {
       if (ml.txIds.length > 0) return fail(s.t.errors.generic); // con movimientos unidos la marca a mano no cuenta
       await setMark(s, ml.line.id, period.month, true);
       await touchWeek(s); // como en el Detalle del mes: marcar un pago cuenta para la semana
-      return ok({ kind: "mark", lineId: ml.line.id, month: period.month });
+      // `paid`: pagos por fecha que iban marcados a medias; deshacer los restaura en vez de borrar todo.
+      return ok({ kind: "mark", lineId: ml.line.id, month: period.month, paid: ml.progress?.done || undefined });
     }
     const next = p.data.opt === "move" ? await nextLineOf(s, period, { id: ml.line.id, name: ml.line.name, categoryId: ml.line.categoryId }) : null;
     if (p.data.opt === "move" && !next) return fail(s.t.errors.notFound);
@@ -65,6 +67,11 @@ export async function resolvePending(input: unknown): Promise<Result<Undo>> {
     const w = pendingWrites(p.data.opt, ml.realCents, ml.missingCents, next?.cents ?? 0);
     await setCell(s, ml.line.id, period.month, w.thisMonth);
     if (next && w.nextMonth !== null) await setCell(s, next.id, next.month, w.nextMonth);
+    // Pagos por fecha: con algunos pagos marcados, la celda queda en lo ya pagado → ese mes queda completo (el mes entero).
+    if (ml.progress && ml.progress.done > 0 && w.thisMonth > 0) {
+      await setMark(s, ml.line.id, period.month, true);
+      return ok({ kind: "cells", cells: before, paid: ml.progress.done });
+    }
     return ok({ kind: "cells", cells: before });
   });
 }
@@ -75,7 +82,7 @@ export async function undoPending(input: unknown): Promise<Result> {
     const Cell = z.object({ lineId: Id, month: Month, cents: z.number().int().min(0), manual: z.boolean(), existed: z.boolean() });
     const p = z.object({
       year: Year, month: Month,
-      undo: z.discriminatedUnion("kind", [z.object({ kind: z.literal("mark"), lineId: Id, month: Month }), z.object({ kind: z.literal("cells"), cells: z.array(Cell).min(1).max(2) })]),
+      undo: z.discriminatedUnion("kind", [z.object({ kind: z.literal("mark"), lineId: Id, month: Month, paid: z.number().int().min(1).max(6).optional() }), z.object({ kind: z.literal("cells"), cells: z.array(Cell).min(1).max(2), paid: z.number().int().min(1).max(6).optional() })]),
     }).safeParse(input);
     if (!p.success) return fail(s.t.errors.generic);
     const period = periodOf(s, p.data.year, p.data.month);
@@ -85,13 +92,15 @@ export async function undoPending(input: unknown): Promise<Result> {
     const owned = must(await s.supabase.from("plan_lines").select("id").in("id", ids).is("archived_at", null));
     if (owned.length !== ids.length) return fail(s.t.errors.notFound);
     if (u.kind === "mark") {
-      await setMark(s, u.lineId, u.month, false);
+      if (u.paid) await changePaidCount(s, u.lineId, u.month, { set: u.paid });
+      else await setMark(s, u.lineId, u.month, false);
       return ok(undefined);
     }
     for (const c of u.cells) {
       if (c.existed) must(await s.supabase.from("plan_cells").upsert({ line_id: c.lineId, user_id: s.userId, month: c.month, amount_cents: c.cents, manual: c.manual }, { onConflict: "line_id,month" }).select("month"));
       else must(await s.supabase.from("plan_cells").delete().eq("line_id", c.lineId).eq("month", c.month).select("month"));
     }
+    if (u.paid) await changePaidCount(s, u.cells[0].lineId, u.cells[0].month, { set: u.paid });
     return ok(undefined);
   });
 }

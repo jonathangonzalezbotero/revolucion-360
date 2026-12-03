@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_BENCHMARKS, diagnose, priority } from "@/lib/engine";
 import {
   adjustedNet, balanceGap, buildSnapshot, cardShown, cardSigned, categoryReal, changedCells, closureStreak, deviations, moneyInput,
-  livePatrimonio, networthChange, networthLine, networthRow, nextPeriod, parsePeriod, pendingOptions, pendingWrites, periodOfDate, readSnapshot, realTotals, reminderDate, ymRef, type CatInput,
+  livePatrimonio, networthChange, networthLine, networthRow, nextPeriod, parsePeriod, pendingOptions, pendingWrites, periodOfDate, readSnapshot, realTotals, reminderDate, topSpending, ymRef, type CatInput,
 } from "@/app/(app)/cierre/lib";
 import { benchmarksFrom, canDiagnose, joinNames, levelCounts, levelTone, monthsText, pctText, referenceVars, studentStep, valueText, withFundState } from "@/app/(app)/diagnostico/lib";
 import { M as DM } from "@/app/(app)/diagnostico/messages";
@@ -240,5 +240,22 @@ describe("cierre · patrimonio del mes", () => {
   it("la fila de networth_months es del mes que se cierra, no del calendario", () => {
     expect(networthRow("u1", { year: 2026, month: 11 }, { totalCents: 4_825_000, haveCents: 5_000_000, oweCents: 175_000 }))
       .toEqual({ user_id: "u1", year: 2026, month: 11, total_cents: 4_825_000, have_cents: 5_000_000, owe_cents: 175_000 });
+  });
+});
+
+describe("cierre · en qué se te fue la plata", () => {
+  const res = (id: string, name: string, kind: CatInput["kind"], plannedCents: number, realCents: number) => ({ id, name, kind, plannedCents, realCents });
+  it("top 5 de gasto por plata real, con % del total y la mayor desviación", () => {
+    const list = [res("i", "Ingresos", "income", 100, 900_000), res("a", "A", "expense", 100_000, 100_000), res("b", "B", "expense", 40_000, 52_000), res("c", "C", "expense", 10_000, 30_000),
+      res("d", "D", "expense", 5_000, 4_000), res("e", "E", "expense", 9_000, 9_000), res("f", "F", "expense", 1_000, 1_000), res("s", "Ahorro", "saving", 0, 500_000), res("z", "Z", "expense", 5_000, 0)];
+    const { rows, topOver } = topSpending(list);
+    expect(rows.map((r) => r.id)).toEqual(["a", "b", "c", "e", "d"]);
+    expect(rows[0].pct).toBe(Math.round((100_000 / 196_000) * 100));
+    expect(topOver?.id).toBe("c");
+    expect(topOver?.diffCents).toBe(20_000);
+  });
+  it("sin gastos o sin sobrepaso no hay barras vacías ni destacado", () => {
+    expect(topSpending([res("i", "Ingresos", "income", 0, 5)])).toEqual({ rows: [], topOver: null });
+    expect(topSpending([res("a", "A", "expense", 100, 100)]).topOver).toBeNull();
   });
 });

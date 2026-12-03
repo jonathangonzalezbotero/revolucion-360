@@ -1,6 +1,6 @@
 // Cálculos propios del Plan anual y del Detalle del mes. Funciones puras (sirven en el servidor, en el cliente y en las pruebas).
 import {
-  cellMap, cellOf, iso, isoWeekday, lineMonthStatus, monthAmounts, payDatesInMonth,
+  cellMap, cellOf, iso, isoWeekday, markablePayments, monthShort, lineMonthStatus, monthAmounts, paidShareCents, payDatesInMonth, paymentShares,
   type Cents, type Frequency, type ISODate, type LineStatus, type PlanCell, type PlanLine,
 } from "@/lib/engine";
 import type { Category, CategoryKind } from "@/server/data";
@@ -216,6 +216,27 @@ export function marksByLine(lineIds: string[], marks: Iterable<string>): MarkSta
   const set = new Set(marks);
   return Object.fromEntries(lineIds.map((id) => [id, Array.from({ length: 12 }, (_, i) => set.has(`${id}:${i + 1}`))]));
 }
+/** Pagos por fecha: por línea, cuántos pagos van marcados en cada mes cuando van a medias (0 = ninguno o el mes entero). */
+export type PaidState = Record<string, number[]>;
+/** Pagos a medias "lineId:mes" → cuántos → por línea, los 12 meses. */
+export function paidByLine(lineIds: string[], partial: ReadonlyMap<string, number>): PaidState {
+  return Object.fromEntries(lineIds.map((id) => [id, Array.from({ length: 12 }, (_, i) => partial.get(`${id}:${i + 1}`) ?? 0)]));
+}
+/** Cambia los pagos a medias de un mes sin tocar las demás filas. */
+export function patchPaid(state: PaidState, lineId: string, month: number, done: number): PaidState {
+  const row = (state[lineId] ?? Array<number>(12).fill(0)).slice();
+  row[month - 1] = done;
+  return { ...state, [lineId]: row };
+}
+/**
+ * Avance de la marca de una celda: `marked` = mes entero, `paid` = pagos a medias. `perPayment` = false (sin la migración)
+ * deja todo como un solo pago.
+ */
+export function cellProgress(line: Pick<LineLite, "frequency" | "firstPayDate" | "year">, month: number, marked: boolean, paid: number, perPayment: boolean): { done: number; total: number } {
+  const total = perPayment ? markablePayments(line, month) : 1;
+  return { done: marked ? total : perPayment ? Math.min(total, Math.max(0, paid)) : 0, total };
+}
+
 /** Marca o desmarca un mes sin tocar las demás filas (las que no cambian conservan su identidad). */
 export function patchMark(state: MarkState, lineId: string, month: number, on: boolean): MarkState {
   const row = (state[lineId] ?? Array<boolean>(12).fill(false)).slice();
@@ -226,8 +247,8 @@ export function patchMark(state: MarkState, lineId: string, month: number, on: b
  * Estado de una celda del año: la misma regla del Detalle del mes (un movimiento unido reemplaza la marca a mano).
  * `closed` = "Dar por cerrado con $X": un parcial cuenta como pagado.
  */
-export const cellStatus = (plannedCents: Cents, linkedCents: Cents | null, marked: boolean, closed = false): LineStatus =>
-  lineMonthStatus(plannedCents, linkedCents === null ? [] : [linkedCents], marked, closed).status;
+export const cellStatus = (plannedCents: Cents, linkedCents: Cents | null, marked: boolean, closed = false, progress?: { done: number; total: number }): LineStatus =>
+  lineMonthStatus(plannedCents, linkedCents === null ? [] : [linkedCents], marked, closed, progress).status;
 /** ¿La celda está "dada por cerrada"? Solo cuenta si hay abonos y no cubren lo planeado (la misma regla de `lineMonthStatus`). */
 export const isClosedCell = (plannedCents: Cents, linkedCents: Cents | null, closed: boolean): boolean =>
   !!lineMonthStatus(plannedCents, linkedCents === null ? [] : [linkedCents], false, closed).closed;
@@ -291,4 +312,63 @@ export const sideOf = (kind: CategoryKind): "income" | "expense" => (kind === "i
 /** ¿Un toque en `hitZone` (data-azone del elemento tocado, o null si cayó fuera de toda fila) debe cerrar la fila activa `active`? */
 export function shouldCloseActive(active: string | null, hitZone: string | null): boolean {
   return active !== null && hitZone !== active;
+}
+
+// ───────── Móvil: el mes en una sola pantalla ─────────
+export type ProjectionWarning = { month: number; missingCents: Cents };
+/**
+ * Aviso de proyección: el primer mes FUTURO del año (después del mes en curso) cuyo flujo planeado (entra − sale) es negativo.
+ * Solo mira el flujo de ese mes, no el saldo de las cuentas. Los meses "Antes de empezar" (`counted: false`) no cuentan.
+ * Un año pasado nunca avisa; un año por venir los mira todos.
+ */
+export function projectionWarning(months: { net: Cents; counted?: boolean }[], year: number, curYear: number, curMonth: number): ProjectionWarning | null {
+  const first = year < curYear ? 13 : year === curYear ? curMonth + 1 : 1;
+  for (let m = first; m <= 12; m++) {
+    const x = months[m - 1];
+    if (x && x.counted !== false && x.net < 0) return { month: m, missingCents: -x.net };
+  }
+  return null;
+}
+
+/**
+ * Lo que falta marcar de un gasto del mes: todo si está pendiente, lo que falta si va con abonos, 0 si ya está pagado.
+ * Pagos por fecha: con `progress` (2 de 4 pagos marcados) solo falta lo de los pagos sin marcar.
+ */
+export function missingToMark(plannedCents: Cents, status: LineStatus, missingCents: Cents, progress?: { done: number; total: number }): Cents {
+  if (status === "partial") return missingCents;
+  if (status !== "pending") return 0;
+  const planned = Math.max(0, plannedCents);
+  if (!progress || progress.done <= 0 || progress.total <= 1) return planned;
+  if (progress.done >= progress.total) return 0;
+  return planned - paidShareCents(planned, progress);
+}
+
+/**
+ * Subtítulo de un concepto con varios pagos marcados a medias: "1 de 3 recibidos · $2,719 cada uno" (gasto: "pagados").
+ * `tpl` trae `{done}`, `{total}` y `{each}`; `each` = lo que vale un pago (el primero; el último se lleva el resto de centavos).
+ */
+export function paymentsLabel(kind: "income" | "expense", p: { done: number; total: number }, monthCents: Cents, fmt: (c: Cents) => string, tpl: { income: string; expense: string }): string {
+  const each = paymentShares(Math.max(0, monthCents), Math.max(1, p.total))[0];
+  return (kind === "income" ? tpl.income : tpl.expense).replace("{done}", String(p.done)).replace("{total}", String(p.total)).replace("{each}", fmt(each));
+}
+/** "Ponle fecha ›": gasto FIJO con monto este mes, sin fecha de pago en el mes y sin pagar (montos "custom" no tienen un día fijo). */
+export const needsPayDate = (line: Pick<LineLite, "kind" | "fixed" | "frequency">, amountCents: Cents, hasDate: boolean, paidOrPartial: boolean): boolean =>
+  line.kind === "expense" && line.fixed === true && line.frequency !== "custom" && amountCents > 0 && !hasDate && !paidOrPartial;
+
+/**
+ * Fechas de pago de una línea dentro del mes, en texto corto ("3 dic", "3, 17 y 31 dic"; en: "Dec 3", "Dec 3, 17 and 31").
+ * null si el mes no tiene fecha de pago (sin fecha, pago único en otro mes, etc.).
+ */
+export function payDatesText(line: Pick<LineLite, "frequency" | "firstPayDate">, year: number, month: number, locale: string): string | null {
+  if (!line.firstPayDate) return null;
+  const days = payDatesInMonth(line.frequency, line.firstPayDate, year, month).map((d) => Number(d.slice(8, 10)));
+  if (days.length === 0) return null;
+  const en = locale === "en", mon = monthShort(month, locale);
+  const list = days.length === 1 ? String(days[0]) : `${days.slice(0, -1).join(", ")} ${en ? "and" : "y"} ${days[days.length - 1]}`;
+  return en ? `${mon} ${list}` : `${list} ${mon.toLowerCase()}`;
+}
+/** Subtítulo de un concepto: "Llega el 3 dic" (ingreso) o "Vence el 5 dic" (gasto). `tpl` trae `{dates}`. null si no hay fecha. */
+export function payDateLabel(line: Pick<LineLite, "kind" | "frequency" | "firstPayDate">, year: number, month: number, locale: string, tpl: { arrives: string; due: string }): string | null {
+  const dates = payDatesText(line, year, month, locale);
+  return dates === null ? null : (line.kind === "income" ? tpl.arrives : tpl.due).replace("{dates}", dates);
 }

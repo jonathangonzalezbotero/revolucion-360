@@ -4,7 +4,7 @@ export const M = {
   es: {
     title: "Control de gastos", eyebrow: "Lo que entra y sale cada mes · {accounts} y lo que agregues a mano", eyebrowNone: "Lo que entra y sale cada mes",
     actions: {
-      expense: "+ Gasto", csv: "Importar CSV", transfer: "Transferencia", more: "Más opciones", hide: "Ocultar",
+      expense: "+ Gasto", csv: "Importar CSV", more: "Más opciones", hide: "Ocultar",
       rules: "{n} reglas", ruleOne: "1 regla", recs: "{n} recurrentes", recOne: "1 recurrente",
       merchants: "Análisis por comercio", merchantsSub: "En qué comercios se te va la plata",
     },
@@ -12,7 +12,7 @@ export const M = {
     months: { label: "Mes", prev: "Mes anterior", next: "Mes siguiente", wholeYear: "Todo el año", allYear: "Todo {year}", any: "Todas las fechas", year: "Año" },
     filters: {
       account: "Cuenta", allAccounts: "Todas", state: "Estado", allStates: "Todos", toReview: "Por revisar", inPlan: "Coinciden con tu plan", transfers: "Transferencias", manual: "Manuales",
-      search: "Buscar", searchPh: "Descripción o comercio", category: "Categoría", allCats: "Todas las categorías", more: "Más filtros", moreN: "Más filtros ({n})",
+      search: "Buscar", searchPh: "Descripción o comercio", category: "Categoría", allCats: "Todas las categorías", more: "Filtros", moreN: "Filtros ({n})",
       line: "Solo los pagos de \"{name}\"", clearLine: "Quitar",
     },
     list: {
@@ -86,7 +86,7 @@ export const M = {
   en: {
     title: "Spending tracker", eyebrow: "What comes in and goes out each month · {accounts} and what you add by hand", eyebrowNone: "What comes in and goes out each month",
     actions: {
-      expense: "+ Expense", csv: "Import CSV", transfer: "Transfer", more: "More options", hide: "Hide",
+      expense: "+ Expense", csv: "Import CSV", more: "More options", hide: "Hide",
       rules: "{n} rules", ruleOne: "1 rule", recs: "{n} recurring", recOne: "1 recurring",
       merchants: "Spending by merchant", merchantsSub: "Which merchants your money goes to",
     },
@@ -94,7 +94,7 @@ export const M = {
     months: { label: "Month", prev: "Previous month", next: "Next month", wholeYear: "Whole year", allYear: "All of {year}", any: "All dates", year: "Year" },
     filters: {
       account: "Account", allAccounts: "All", state: "Status", allStates: "All", toReview: "To review", inPlan: "Match your plan", transfers: "Transfers", manual: "By hand",
-      search: "Search", searchPh: "Description or merchant", category: "Category", allCats: "All categories", more: "More filters", moreN: "More filters ({n})",
+      search: "Search", searchPh: "Description or merchant", category: "Category", allCats: "All categories", more: "Filters", moreN: "Filters ({n})",
       line: "Only payments for \"{name}\"", clearLine: "Clear",
     },
     list: {

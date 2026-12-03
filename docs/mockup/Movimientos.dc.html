@@ -53,13 +53,14 @@ main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),
   <main style="flex: 999 1 560px; min-width: 0; padding: 40px 40px 72px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; max-width: 1280px">
     <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
       <div style="display: flex; flex-direction: column; gap: 4px">
-        <span style="font-size: 14px; color: #5F6359">Ubank, NAB y lo que agregues a mano</span>
+        <span style="font-size: 14px; color: #5F6359">Lo que entra y sale cada mes</span>
         <h1 style="margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.03em">Control de gastos</h1>
       </div>
       <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; position: relative">
         <button type="button" onClick="{{ openGasto }}" aria-expanded="{{ panelOpen }}" style="font: inherit; font-size: 16px; font-weight: 600; min-height: 52px; padding: 0 26px; border: 0; background: #141612; color: #FFFFFF; border-radius: 14px; cursor: pointer">+ Gasto</button>
         <a href="Importar.dc.html" style="text-decoration: none; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 16px; border: 1px solid #E6E4DC; background: #FFFFFF; color: #141612; border-radius: 12px; display: flex; align-items: center">Importar CSV</a>
         <button type="button" onClick="{{ openTransfer }}" style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 16px; border: 1px solid #E6E4DC; background: #FFFFFF; color: #141612; border-radius: 12px; cursor: pointer">Transferencia</button>
+        <button type="button" style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 16px; border: 1px solid #E6E4DC; border-radius: 12px; background: #FFFFFF; color: #141612; cursor: pointer; white-space: nowrap">+ Vigilar un gasto</button>
         <button type="button" onClick="{{ togMore }}" aria-expanded="{{ moreOpen }}" aria-controls="mas-opc" style="font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #3A3D36; border-radius: 12px; cursor: pointer">Más opciones ▾</button>
         <sc-if value="{{ more }}" hint-placeholder-val="{{ false }}">
           <div id="mas-opc" style="position: absolute; right: 0; top: 58px; z-index: 5; min-width: 240px; background: #FFFFFF; border: 1px solid #E6E4DC; border-radius: 14px; box-shadow: 0 10px 30px rgba(20,22,18,.12); padding: 6px; display: flex; flex-direction: column">
@@ -74,12 +75,7 @@ main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),
     <div style="display: flex; flex-direction: column; gap: 20px">
     <div style="background: #FFFFFF; border-radius: 14px; padding: 16px 18px; border: 1px solid #E6E4DC; display: flex; flex-direction: column; gap: 14px">
       <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
-        <div style="display: flex; flex-direction: column; gap: 6px">
-          <label for="f-mes" style="font-size: 12px; font-weight: 500; color: #5F6359">Mes</label>
-          <select id="f-mes" value="{{ mes }}" onChange="{{ pickMes }}" style="font: inherit; font-size: 14px; font-weight: 600; height: 44px; padding: 0 12px; border: 1px solid #E6E4DC; border-radius: 10px; background: #FFFFFF; color: #141612; min-width: 170px">
-            <sc-for list="{{ mesOpts }}" as="o" hint-placeholder-count="13"><option value="{{ o.v }}">{{ o.label }}</option></sc-for>
-          </select>
-        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span id="f-mes-l" style="font-size: 12px; font-weight: 500; color: #5F6359">Mes</span><div style="display: flex; align-items: center; gap: 8px"><div role="group" aria-labelledby="f-mes-l" style="flex: 1; min-width: 230px; display: flex; align-items: center; justify-content: space-between; gap: 2px; background: #FFFFFF; border: 1px solid #E6E4DC; border-radius: 12px; padding: 2px; box-sizing: border-box; min-height: 48px"><button type="button" onClick="{{ prevMes }}" aria-label="Mes anterior" aria-disabled="{{ prevDis }}" style="font: inherit; flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: #141612; font-size: 22px; line-height: 1; cursor: pointer; opacity: {{ prevOp }}">‹</button><span class="num" aria-live="polite" style="font-size: 15px; font-weight: 600; text-align: center">{{ mesName }}</span><button type="button" onClick="{{ nextMes }}" aria-label="Mes siguiente" aria-disabled="{{ nextDis }}" style="font: inherit; flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: #141612; font-size: 22px; line-height: 1; cursor: pointer; opacity: {{ nextOp }}">›</button></div><button type="button" onClick="{{ allYear }}" aria-pressed="{{ allOn }}" style="font: inherit; flex: none; font-size: 13px; font-weight: 600; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid {{ allBd }}; background: {{ allBg }}; color: {{ allFg }}; cursor: pointer; white-space: nowrap">Todo el año</button></div></div>
         <div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px">
           <label for="f-buscar" style="font-size: 12px; font-weight: 500; color: #5F6359">Buscar</label>
           <input id="f-buscar" type="search" placeholder="Descripción o comercio" style="font: inherit; font-size: 14px; height: 44px; padding: 0 12px; border: 1px solid #E6E4DC; border-radius: 10px; background: #FFFFFF; box-sizing: border-box; width: 100%">
@@ -122,7 +118,7 @@ main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),
       <section style="flex: 999 1 520px; min-width: 0; background: #FFFFFF; border-radius: 14px; border: 1px solid #E6E4DC; overflow: hidden">
         <div style="display: flex; justify-content: space-between; align-items: center; padding: 18px 22px 8px">
           <h2 style="margin: 0; font-size: 15px; font-weight: 600">{{ mesLabel }}</h2>
-          <span class="num" style="font-size: 13px; color: #5F6359">{{ count }} movimientos · toca uno para editarlo</span>
+          <span class="num" style="font-size: 13px; color: #5F6359">{{ countTxt }}</span>
         </div>
         <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
           <div style="padding: 56px 24px; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center">
@@ -130,6 +126,7 @@ main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),
             <span style="font-size: 13px; color: #5F6359">Importa un CSV o agrega uno a mano.</span>
           </div>
         </sc-if>
+        <sc-if value="{{ isFuture }}" hint-placeholder-val="{{ false }}"><div style="padding: 18px 22px 6px; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 16px; font-weight: 600">{{ futName }} todavía no llega</strong><span style="font-size: 13px; color: #5F6359; line-height: 1.5">Aquí verás tus movimientos cuando lleguen. Mientras tanto, esto es lo que ya está programado.</span></div><h3 style="margin: 0; padding: 12px 22px 4px; font-size: 11px; font-weight: 600; color: #5F6359; text-transform: uppercase; letter-spacing: .06em">Pagos programados</h3><ul style="list-style: none; margin: 0; padding: 0 10px 10px"><sc-for list="{{ sched }}" as="p" hint-placeholder-count="2"><li style="display: flex; align-items: center; gap: 12px; padding: 10px 8px; min-height: 56px"><span aria-hidden="true" style="width: 38px; height: 38px; border-radius: 12px; flex: none; background: #EFEDE6; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px">{{ p.initial }}</span><div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 14px; font-weight: 600">{{ p.name }}</span><span style="font-size: 12px; color: #5F6359">{{ p.date }} · Programado</span></div><span class="num" style="font-size: 14px; font-weight: 600">{{ p.amt }}</span></li></sc-for></ul></sc-if>
         <sc-for list="{{ days }}" as="day" hint-placeholder-count="5">
         <h3 style="margin: 0; padding: 12px 22px 4px; display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: #5F6359; text-transform: uppercase; letter-spacing: .06em"><span>{{ day.label }}</span><span class="num">{{ day.n }}</span></h3>
         <ul style="list-style: none; margin: 0; padding: 0 10px 6px">
@@ -244,21 +241,22 @@ main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),
         <div style="border: 1px solid #E6E4DC; border-radius: 14px; padding: 12px 14px; display: flex; justify-content: space-between; gap: 8px"><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 14px">Sueldo</strong><span style="font-size: 12px; color: #5F6359">[FRECUENCIA] · [DÍA]</span></span><strong class="num" style="font-size: 14px; color: #141612">+$5,418</strong></div>
       </div>
     </section>
+    <div style="display: flex; flex-direction: column; gap: 8px; max-width: 560px"><span style="font-size: 12px; font-weight: 500; color: #5F6359; padding: 0 4px">Así se ve un mes que todavía no llega: toca › hasta Enero 2027</span><section aria-label="Ejemplo de mes futuro" style="background: #FFFFFF; border-radius: 14px; padding: 6px 8px; border: 1px solid #E6E4DC"><h2 style="margin: 0; padding: 10px 8px 2px; font-size: 13px; font-weight: 600; color: #5F6359">Enero 2027</h2><div style="padding: 10px 8px 6px; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 16px; font-weight: 600">Enero todavía no llega</strong><span style="font-size: 13px; color: #5F6359; line-height: 1.5">Aquí verás tus movimientos cuando lleguen. Mientras tanto, esto es lo que ya está programado.</span></div><h3 style="margin: 0; padding: 12px 8px 4px; font-size: 11px; font-weight: 600; color: #5F6359; text-transform: uppercase; letter-spacing: .06em">Pagos programados</h3><ul style="list-style: none; margin: 0; padding: 0 0 6px"><li style="display: flex; align-items: center; gap: 12px; padding: 10px 8px; min-height: 56px"><span aria-hidden="true" style="width: 38px; height: 38px; border-radius: 12px; flex: none; background: #EFEDE6; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px">N</span><div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 14px; font-weight: 600">Netflix</span><span style="font-size: 12px; color: #5F6359">3 ene · Programado</span></div><span class="num" style="font-size: 14px; font-weight: 600">-$18</span></li><li style="display: flex; align-items: center; gap: 12px; padding: 10px 8px; min-height: 56px"><span aria-hidden="true" style="width: 38px; height: 38px; border-radius: 12px; flex: none; background: #EFEDE6; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px">G</span><div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 14px; font-weight: 600">Gimnasio</span><span style="font-size: 12px; color: #5F6359">15 ene · Programado</span></div><span class="num" style="font-size: 14px; font-weight: 600">-$45</span></li></ul></section></div>
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2070}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2450}}'>
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { mes: '10', cat: 'todas', panel: true, tab: 'manual', tipo: 'gasto', acc: 'ubank', edit: null, draft: null, confirmDel: false, split: false, rule: true, toast: '',
+  constructor(props) { super(props); this.state = { mes: 11, cat: 'todas', panel: true, tab: 'manual', tipo: 'gasto', acc: 'ubank', edit: null, draft: null, confirmDel: false, split: false, rule: true, toast: '',
       list: [
-        { desc: 'Sueldo', cat: 'Ingresos', st: 'ok', amt: '+$5,418', acc: 'Ubank', date: '2026-11-21', line: 'Sueldo', src: 'CSV de Ubank', raw: 'SALARY EASY AUSSIE PTY' },
-        { desc: 'Home', cat: 'Hogar y básicos', st: 'ok', amt: '-$1,330', acc: 'Ubank', date: '2026-11-03', line: 'Home', src: 'CSV de Ubank', raw: 'RENT PAYMENT REF 2231' },
-        { desc: 'Groceries', cat: 'Hogar y básicos', st: 'ok', amt: '-$400', acc: 'NAB', date: '2026-11-15', line: 'Groceries', src: 'A mano', raw: '' },
-        { desc: 'Inner Circle', cat: 'Deudas', st: 'ok', amt: '-$700', acc: 'Ubank', date: '2026-11-05', line: 'Inner Circle', src: 'CSV de Ubank', raw: 'DD INNER CIRCLE FIN' },
-        { desc: 'Aporte a Easy Aussie', cat: 'Negocio', st: 'ok', amt: '-$400', acc: 'Ubank', date: '2026-11-10', line: 'Aportes a Easy Aussie', src: 'A mano', raw: '' },
-        { desc: 'Vuelo a Colombia', cat: 'Metas', st: 'man', amt: '[MONTO]', acc: 'NAB', date: '2026-11-12', line: 'Viaje a Colombia', src: 'A mano', raw: '' },
-        { desc: 'Pago tarjeta NAB', cat: 'Entre mis cuentas', st: 'tr', amt: '[MONTO]', acc: 'Ubank → NAB', date: '2026-11-20', line: '', src: 'CSV de Ubank', raw: 'TRANSFER TO NAB CARD' },
-        { desc: '[DESCRIPCIÓN DEL BANCO]', cat: 'Sin categoría', st: 'rev', amt: '[MONTO]', acc: 'NAB', date: '2026-11-18', line: '', src: 'CSV de NAB', raw: '[DESCRIPCIÓN DEL BANCO]' }
+        { desc: 'Sueldo', cat: 'Ingresos', st: 'ok', amt: '+$5,418', acc: 'Ubank', date: '2026-12-02', line: 'Sueldo', src: 'CSV de Ubank', raw: 'SALARY EASY AUSSIE PTY' },
+        { desc: 'Home', cat: 'Hogar y básicos', st: 'ok', amt: '-$1,330', acc: 'Ubank', date: '2026-12-01', line: 'Home', src: 'CSV de Ubank', raw: 'RENT PAYMENT REF 2231' },
+        { desc: 'Groceries', cat: 'Hogar y básicos', st: 'ok', amt: '-$400', acc: 'NAB', date: '2026-12-02', line: 'Groceries', src: 'A mano', raw: '' },
+        { desc: 'Inner Circle', cat: 'Deudas', st: 'ok', amt: '-$700', acc: 'Ubank', date: '2026-12-01', line: 'Inner Circle', src: 'CSV de Ubank', raw: 'DD INNER CIRCLE FIN' },
+        { desc: 'Aporte a Easy Aussie', cat: 'Negocio', st: 'ok', amt: '-$400', acc: 'Ubank', date: '2026-12-01', line: 'Aportes a Easy Aussie', src: 'A mano', raw: '' },
+        { desc: 'Vuelo a Colombia', cat: 'Metas', st: 'man', amt: '[MONTO]', acc: 'NAB', date: '2026-12-02', line: 'Viaje a Colombia', src: 'A mano', raw: '' },
+        { desc: 'Pago tarjeta NAB', cat: 'Entre mis cuentas', st: 'tr', amt: '[MONTO]', acc: 'Ubank → NAB', date: '2026-12-01', line: '', src: 'CSV de Ubank', raw: 'TRANSFER TO NAB CARD' },
+        { desc: '[DESCRIPCIÓN DEL BANCO]', cat: 'Sin categoría', st: 'rev', amt: '[MONTO]', acc: 'NAB', date: '2026-12-02', line: '', src: 'CSV de NAB', raw: '[DESCRIPCIÓN DEL BANCO]' }
       ] }; }
   renderVals() {
     const s = this.state;
@@ -269,7 +267,12 @@ class Component extends DCLogic {
       'Estilo de vida': ['#3E8C7A', '#E5F1ED'], 'Familia y remesas': ['#8A6A0B', '#FBF3DC'], 'Entre mis cuentas': ['#2D5C8A', '#E3ECF6'], 'Sin categoría': ['#8A4B12', '#FBEBD8']
     };
     const ST = { ok: ['Coincide con tu plan', '#E3F1E8', '#1E5A3F'], tr: ['Transferencia', '#E3ECF6', '#24496E'], rev: ['Por revisar', '#FBEBD8', '#8A4B12'], man: ['Manual', '#EFEDE6', '#3A3D36'], ed: ['Editado', '#FFF8D6', '#5C4A00'] };
-    const inMonth = s.mes === '10' || s.mes === 'all';
+    const MSs = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+    const mesNum = s.mes, future = mesNum > 11;
+    const mesName = mesNum < 0 ? 'Todo 2026' : MF[mesNum % 12] + ' ' + (2026 + Math.floor(mesNum / 12));
+    const sched = future ? [['Netflix', 3, 18], ['Gimnasio', 15, 45]].map(([n, dd, v]) => ({ initial: n.charAt(0), name: n, date: dd + ' ' + MSs[mesNum % 12], amt: '-$' + v })) : [];
+    const inMonth = s.mes === 11 || s.mes === -1;
+    const MF2 = MF;
     const rows = (inMonth ? s.list.map((r, i) => Object.assign({ i }, r)) : []).filter((r) => s.cat === 'todas' || r.cat === s.cat).map((r) => ({
       iso: r.date, desc: r.desc, cat: r.cat, amt: r.amt, acc: r.acc, initial: r.desc.replace('[', '').charAt(0),
       date: r.date.slice(8) + '/' + r.date.slice(5, 7),
@@ -300,8 +303,7 @@ class Component extends DCLogic {
       const on = s.cat === k;
       return { name: k === 'todas' ? 'Todas las categorías' : k, color: k === 'todas' ? '#141612' : C[k][0], pressed: String(on), bg: on ? '#141612' : '#FFFFFF', fg: on ? '#FFFFFF' : '#3A3D36', border: on ? '#141612' : '#E6E4DC', pick: () => this.setState({ cat: k }) };
     });
-    const mesOpts = [{ v: 'all', label: 'Todo 2026' }].concat(MF.map((m, i) => ({ v: String(i), label: m + ' 2026' })));
-    const tipos = [['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['transfer', 'Transferencia']].map(([id, label]) => {
+        const tipos = [['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['transfer', 'Transferencia']].map(([id, label]) => {
       const on = s.tipo === id;
       return { label, checked: String(on), border: on ? '#141612' : '#E6E4DC', bg: on ? '#E3F1E8' : '#FFFFFF', fg: on ? '#1E5A3F' : '#3A3D36', pick: () => this.setState({ tipo: id }) };
     });
@@ -330,10 +332,13 @@ class Component extends DCLogic {
       days, openGasto: openPanel('gasto'), openTransfer: openPanel('transfer'),
       more: !!s.more, moreOpen: String(!!s.more), togMore: () => this.setState({ more: !s.more }),
       filters: !!s.filters, filtersOpen: String(!!s.filters), filtersLabel: s.filters ? 'Menos filtros' : 'Más filtros', togFilters: () => this.setState({ filters: !s.filters }),
-      nav, rows, cats, mesOpts, tipos, accs,
-      mes: s.mes, mesLabel: s.mes === 'all' ? 'Todo 2026' : MF[Number(s.mes)] + ' 2026',
-      count: rows.length, empty: rows.length === 0,
-      pickMes: (e) => this.setState({ mes: e.target.value }),
+      nav, rows, cats, tipos, accs,
+      mes: s.mes, mesName, isFuture: future, futName: MF[Math.max(mesNum, 0) % 12], sched, countTxt: future ? '' : rows.length + ' movimientos · toca uno para editarlo',
+      prevMes: () => this.setState({ mes: mesNum < 0 ? 11 : Math.max(0, mesNum - 1) }), nextMes: () => this.setState({ mes: mesNum < 0 ? 11 : Math.min(23, mesNum + 1) }),
+      prevDis: String(mesNum === 0), nextDis: String(mesNum === 23), prevOp: mesNum === 0 ? '.35' : '1', nextOp: mesNum === 23 ? '.35' : '1',
+      allYear: () => this.setState({ mes: -1 }), allOn: String(mesNum < 0), allBg: mesNum < 0 ? '#141612' : '#FFFFFF', allFg: mesNum < 0 ? '#FFFFFF' : '#141612', allBd: mesNum < 0 ? '#141612' : '#E6E4DC',
+      mesLabel: mesName,
+      count: rows.length, empty: rows.length === 0 && !future,
       showPanel: s.panel && (s.edit === null || s.edit === undefined), panelOpen: String(s.panel),
       isEdit: !!ed, d, lineOpts: LINES.map((x) => ({ v: x, label: x || 'Ninguna' })), catOpts: Object.keys(C),
       setDesc: setD('desc'), setAmt: setD('amt'), setDate: setD('date'), setAcc: setD('acc'), setCat: setD('cat'), setLine: setD('line'), goalOpts: [['', 'Ninguna'], ['in:Viaje a Colombia', 'Aporte a Viaje a Colombia'], ['out:Viaje a Colombia', 'Pagado con Viaje a Colombia'], ['in:Fondo de emergencia', 'Aporte a Fondo de emergencia'], ['out:Fondo de emergencia', 'Pagado con Fondo de emergencia'], ['in:Invertir en el S&P500', 'Aporte a Invertir en el S&P500']].map(([v, label]) => ({ v, label })), setGoal: setD('goal'), goalOut: String(d.goal || '').indexOf('out:') === 0, setNote: setD('note'),

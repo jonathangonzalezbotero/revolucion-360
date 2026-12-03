@@ -62,7 +62,7 @@ export default async function RepasoPage() {
   const overDayToDay = habit.allowance.state === "over";
 
   // ── Lo que se paga en los próximos 7 días (desde hoy) ──
-  const due = upcomingPayments({ lines: habit.lines, cells: habit.plan.cells, fixed: habit.fixed, paid: habit.paid, from: s.today, to: addDays(s.today, 6) }).slice(0, 8);
+  const due = upcomingPayments({ lines: habit.lines, cells: habit.plan.cells, fixed: habit.fixed, paid: habit.paid, from: s.today, to: addDays(s.today, 6), partial: habit.plan.perPayment ? habit.plan.paidCounts : undefined }).slice(0, 8);
 
   // ── Clase de la semana: la siguiente del curso que va (o del primero sin empezar), como en Academia ──
   const usable = (catalog?.courses ?? []).filter((c) => c.lessons.length > 0 && !c.course.upcoming);

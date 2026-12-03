@@ -40,6 +40,13 @@ export const M = {
 
     emptyTitle: "Aún no registras activos", emptyText: "Agrega lo que tienes: un ETF, una cripto, un fondo o tu {retirement}. Después registras tus compras y escribes el precio de hoy.", emptyCta: "Agregar un activo",
 
+    putEdit: "Cambiar lo que has puesto", putTitle: "¿Cuánto has puesto en total?", putHint: "Lo que pusiste desde que lo tienes. Con eso calculamos tu resultado.", putSave: "Guardar",
+    putFromOps: "Lo que pusiste sale de tus operaciones. Para sumar más, agrega una compra.", putAddOp: "+ Operación",
+    nudge: "¿Cuánto has puesto? Así calculamos tu resultado ›", tPut: "Listo, ya calculamos tu resultado.",
+    platOther: "Otra", platOtherPh: "Nombre de la plataforma",
+    editHint: "Aquí cambias el nombre, el tipo, la plataforma, si es un bien y el saldo de hoy. Lo que has puesto se cambia con operaciones.",
+    editPrice: "Precio de hoy (por unidad)", editBalance: "Saldo de hoy",
+    errHasOps: "Ya tiene operaciones: agrega una compra con + Operación.",
     tCreated: "Activo agregado.", tSaved: "Cambios guardados.", tArchived: "Activo archivado.", tRestored: "Activo restaurado.", tPrice: "Valor actualizado.",
     tOp: { buy: "Compra registrada.", sell: "Venta registrada.", dividend: "Dividendo registrado." }, tOpBalance: { buy: "Aporte registrado.", sell: "Retiro registrado.", dividend: "Dividendo registrado." },
     tOpRemoved: "Operación quitada.",
@@ -85,6 +92,13 @@ export const M = {
 
     emptyTitle: "You haven't added assets yet", emptyText: "Add what you own: an ETF, a crypto, a fund or your {retirement}. Then log your buys and type today's price.", emptyCta: "Add an asset",
 
+    putEdit: "Change what you've put in", putTitle: "How much have you put in, in total?", putHint: "What you've put in since you've held it. We use it to work out your result.", putSave: "Save",
+    putFromOps: "What you put in comes from your transactions. To add more, log a buy.", putAddOp: "+ Transaction",
+    nudge: "How much have you put in? That's how we work out your result ›", tPut: "Done, we worked out your result.",
+    platOther: "Other", platOtherPh: "Platform name",
+    editHint: "Here you change the name, type, platform, whether it's a belonging, and today's balance. What you've put in changes through transactions.",
+    editPrice: "Today's price (per unit)", editBalance: "Today's balance",
+    errHasOps: "It already has transactions: log a buy with + Transaction.",
     tCreated: "Asset added.", tSaved: "Changes saved.", tArchived: "Asset archived.", tRestored: "Asset restored.", tPrice: "Value updated.",
     tOp: { buy: "Buy logged.", sell: "Sell logged.", dividend: "Dividend logged." }, tOpBalance: { buy: "Contribution logged.", sell: "Withdrawal logged.", dividend: "Dividend logged." },
     tOpRemoved: "Transaction removed.",

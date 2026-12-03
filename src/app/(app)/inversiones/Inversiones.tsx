@@ -6,8 +6,8 @@ import { ConfirmButton, useToast } from "@/components/ui/client";
 import { formatMoney, type Cents, type ISODate, type MoneyFormat } from "@/lib/engine";
 import { ASSET_KINDS, type AssetKind, type Group, type OpKind, type Totals } from "@/lib/engine/inversiones";
 import type { Result } from "@/server/action";
-import { addOperation, createAsset, removeOperation, setAssetArchived, setAssetPrice, updateAsset } from "./actions";
-import { belongingByDefault, resultText, resultTone, splitBelongings } from "./lib";
+import { addOperation, createAsset, removeOperation, setAssetArchived, setAssetPrice, setInitialInvested, updateAsset } from "./actions";
+import { PLATFORMS, belongingByDefault, isPresetPlatform, resultText, resultTone, splitBelongings, pricePatch } from "./lib";
 import type { InversionesMessages } from "./messages";
 import css from "./inversiones.module.css";
 import { ILLU } from "@/lib/images";
@@ -203,11 +203,11 @@ function NewAsset({ p, run, pending, onClose, onSaved }: { p: Props; run: Run; p
         <h2 id="inv-new" className={css.formTitle}>{m.newTitle}</h2>
         <span className="small muted" style={{ lineHeight: 1.5 }}>{fill(m.newSub, { retirement: p.retirement })}</span>
       </div>
-      <div className={css.grid3}>
+      <div className={css.grid2}>
         <div className="field"><label htmlFor="inv-n">{m.name}</label><input id="inv-n" className={css.input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={m.namePh} maxLength={80} required /></div>
         <div className="field"><label htmlFor="inv-k">{m.type}</label><KindSelect id="inv-k" p={p} value={f.kind} onChange={(kind) => setF({ ...f, kind, belonging: belongingByDefault(kind) ? true : f.belonging })} /></div>
-        <div className="field"><label htmlFor="inv-p">{m.platform}</label><input id="inv-p" className={css.input} value={f.platform} onChange={(e) => setF({ ...f, platform: e.target.value })} placeholder={m.platformPh} maxLength={80} /></div>
       </div>
+      <PlatformPicker id="inv-p" m={m} value={f.platform} onChange={(platform) => setF({ ...f, platform })} />
       <BelongingSwitch id="inv-b" m={m} checked={f.belonging} onChange={(belonging) => setF({ ...f, belonging })} />
       {error ? <p role="alert" className="error">{error}</p> : null}
       <div className={css.actions}>
@@ -215,6 +215,23 @@ function NewAsset({ p, run, pending, onClose, onSaved }: { p: Props; run: Run; p
         <button type="submit" className="btn" disabled={pending}>{p.t.add}</button>
       </div>
     </form>
+  );
+}
+
+function PlatformPicker({ id, m, value, onChange }: { id: string; m: InversionesMessages; value: string; onChange: (v: string) => void }) {
+  const [other, setOther] = useState(() => value.trim() !== "" && !isPresetPlatform(value));
+  const showInput = other || (value.trim() !== "" && !isPresetPlatform(value));
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <span id={`${id}-l`} className={css.lbl}>{m.platform}</span>
+      <div role="radiogroup" aria-labelledby={`${id}-l`} className={css.chips}>
+        {PLATFORMS.map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={value.trim() === n} className={css.chip} onClick={() => { setOther(false); onChange(value.trim() === n ? "" : n); }}>{n}</button>
+        ))}
+        <button type="button" role="radio" aria-checked={showInput} className={css.chip} onClick={() => { setOther(true); if (isPresetPlatform(value)) onChange(""); }}>{m.platOther}</button>
+      </div>
+      {showInput ? <input id={id} className={css.input} aria-label={m.platform} value={value} onChange={(e) => onChange(e.target.value)} placeholder={m.platOtherPh} maxLength={80} /> : null}
+    </div>
   );
 }
 
@@ -238,8 +255,9 @@ function KindSelect({ id, p, value, onChange }: { id: string; p: Props; value: A
 function Detail({ a, p, run, pending, toast, sectionRef }: { a: AssetView; p: Props; run: Run; pending: boolean; toast: (t: string, pts?: number) => void; sectionRef: React.RefObject<HTMLElement | null> }) {
   const { m, fmt, canEdit, today } = p;
   const [price, setPrice] = useState(a.priceInput);
-  const [open, setOpen] = useState<"" | "op" | "edit">("");
+  const [open, setOpen] = useState<"" | "op" | "edit" | "put">("");
   const [op, setOp] = useState({ kind: "buy" as OpKind, date: today, qty: "", price: "" });
+  const [putText, setPutText] = useState("");
   const [error, setError] = useState("");
   const money = (c: Cents) => formatMoney(c, fmt);
   const kindNames = a.byUnits ? m.opKinds : m.opKindsBalance;
@@ -263,7 +281,7 @@ function Detail({ a, p, run, pending, toast, sectionRef }: { a: AssetView; p: Pr
         <>
           <dl className={css.facts}>
             <div><dt>{m.has}</dt><dd className="num">{a.qtyText ?? m.balance}</dd>{a.avgText ? <dd className={`num ${css.sub}`}>{fill(m.avg, { price: a.avgText })}</dd> : null}</div>
-            <div><dt>{m.put}</dt><dd className="num">{money(a.costCents)}</dd></div>
+            <div><dt>{m.put}</dt><dd className="num">{money(a.costCents)}{canEdit && !a.byUnits ? <button type="button" className={css.linkBtn} aria-expanded={open === "put"} aria-label={m.putEdit} onClick={() => toggle("put")}>✎</button> : null}</dd></div>
             <div><dt>{m.result}</dt><dd className="num" style={{ color: resultTone(a.gainCents) }}>{resultText(a.gainCents, a.costCents, fmt)}</dd></div>
             <div><dt>{m.div}</dt><dd className="num">{money(a.dividendsCents)}</dd></div>
           </dl>
@@ -287,7 +305,35 @@ function Detail({ a, p, run, pending, toast, sectionRef }: { a: AssetView; p: Pr
             <span className={css.rec}>{fill(m.recurring, { kind: a.byUnits ? m.recBuy : m.recAdd, amount: money(a.recurring.amountCents), line: a.recurring.line })}</span>
           ) : null}
           {a.recNeedsPrice ? <p className={css.warn}>{m.recNeedsPrice}</p> : null}
-          {error && open !== "op" ? <p role="alert" className="error">{error}</p> : null}
+          {canEdit && !a.byUnits && !a.ops.length && open !== "put" ? <button type="button" className={css.nudge} onClick={() => toggle("put")}>{m.nudge}</button> : null}
+          {open === "put" && canEdit && !a.byUnits ? (
+            a.ops.length ? (
+              <div className={css.putBox}>
+                <p className="small">{m.putFromOps}</p>
+                <div className={css.actions}>
+                  <button type="button" className="btn btn-secondary" onClick={() => setOpen("")}>{p.t.cancel}</button>
+                  <button type="button" className="btn" onClick={() => { setOpen("op"); setOp({ ...op, kind: "buy" }); }}>{m.putAddOp}</button>
+                </div>
+              </div>
+            ) : (
+              <form className={css.putBox} onSubmit={(e) => {
+                e.preventDefault(); setError("");
+                run(() => setInitialInvested({ id: a.id, amount: putText }), () => { setOpen(""); setPutText(""); toast(m.tPut); }, setError);
+              }}>
+                <div className="field">
+                  <label htmlFor={`inv-pu-${a.id}`}>{m.putTitle}</label>
+                  <input id={`inv-pu-${a.id}`} className={`${css.input} num`} inputMode="decimal" value={putText} onChange={(e) => setPutText(e.target.value)} placeholder={formatMoney(0, fmt)} required />
+                  <span className="hint">{m.putHint}</span>
+                </div>
+                {error ? <p role="alert" className="error">{error}</p> : null}
+                <div className={css.actions}>
+                  <button type="button" className="btn btn-secondary" onClick={() => setOpen("")}>{p.t.cancel}</button>
+                  <button type="submit" className="btn" disabled={pending}>{m.putSave}</button>
+                </div>
+              </form>
+            )
+          ) : null}
+          {error && open !== "op" && open !== "put" ? <p role="alert" className="error">{error}</p> : null}
 
           <div className={css.opsHead}>
             <h3>{m.ops}</h3>
@@ -357,18 +403,31 @@ function EditAsset({ a, p, run, pending, onClose, onSaved }: { a: AssetView; p: 
   const options = p.lines.filter((l) => !l.takenBy || l.takenBy === a.id);
   // Si su línea ya no está en el plan de este año, el campo arranca en "Ninguna" (y guardar la desliga).
   const [f, setF] = useState({ name: a.name, kind: a.kind, platform: a.platform ?? "", belonging: a.belonging, link: options.some((l) => l.id === a.lineId) ? (a.lineId as string) : "", monthly: "" });
+  const [price, setPrice] = useState(a.priceInput);
   const [error, setError] = useState("");
   return (
     <form aria-labelledby={`inv-e-${a.id}`} className="stack" style={{ gap: 14 }} onSubmit={(e) => {
       e.preventDefault(); setError("");
-      run(() => updateAsset({ id: a.id, ...f }), () => onSaved(m.tSaved), setError);
+      const priceChanged = !!price.trim() && price !== a.priceInput;
+      // Validar el precio antes de guardar: si falla después, updateAsset ya habría creado la línea nueva y un reintento la duplicaría.
+      if (priceChanged && !pricePatch(a.byUnits, price, p.fmt.numberLocale)) { setError(p.m.errAmount); return; }
+      run(async () => {
+        const r = await updateAsset({ id: a.id, ...f });
+        if (!r.ok) return r;
+        // Ya quedó guardado: si lo que sigue falla, el reintento usa la línea creada y no otra.
+        if (f.link === "new") setF((x) => ({ ...x, link: r.data ?? "", monthly: "" }));
+        if (!priceChanged) return r;
+        return setAssetPrice({ id: a.id, price });
+      }, () => onSaved(m.tSaved), setError);
     }}>
       <h3 id={`inv-e-${a.id}`} className={css.lbl}>{fill(m.editTitle, { name: a.name })}</h3>
-      <div className={css.grid3}>
+      <p className="small muted" style={{ lineHeight: 1.5 }}>{m.editHint}</p>
+      <div className={css.grid2}>
         <div className="field"><label htmlFor={`inv-en-${a.id}`}>{m.name}</label><input id={`inv-en-${a.id}`} className={css.input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} required /></div>
         <div className="field"><label htmlFor={`inv-ek-${a.id}`}>{m.type}</label><KindSelect id={`inv-ek-${a.id}`} p={p} value={f.kind} onChange={(kind) => setF({ ...f, kind, belonging: belongingByDefault(kind) ? true : f.belonging })} /></div>
-        <div className="field"><label htmlFor={`inv-ep-${a.id}`}>{m.platform}</label><input id={`inv-ep-${a.id}`} className={css.input} value={f.platform} onChange={(e) => setF({ ...f, platform: e.target.value })} placeholder={m.platformPh} maxLength={80} /></div>
       </div>
+      <PlatformPicker id={`inv-ep-${a.id}`} m={m} value={f.platform} onChange={(platform) => setF({ ...f, platform })} />
+      <div className="field"><label htmlFor={`inv-epr-${a.id}`}>{a.byUnits ? m.editPrice : m.editBalance}</label><input id={`inv-epr-${a.id}`} className={`${css.input} num`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={formatMoney(0, p.fmt)} /></div>
       <BelongingSwitch id={`inv-eb-${a.id}`} m={m} checked={f.belonging} onChange={(belonging) => setF({ ...f, belonging })} />
       {p.planOn ? (
         <div className={css.grid2}>

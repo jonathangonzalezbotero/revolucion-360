@@ -1,0 +1,7 @@
+/* Pestañas chicas de Flujo de caja: una línea, se desplazan de lado si no caben (360 px). */
+.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--linea); margin-bottom: -4px; max-width: 100%; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { flex: none; position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; font-size: 14px; font-weight: 500; color: var(--gris-2); text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab:hover { color: var(--tinta); }
+.tab[aria-current=page] { color: var(--tinta); font-weight: 600; border-bottom-color: var(--amarillo); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amarillo); box-shadow: 0 0 0 1px var(--amarillo-oscuro); flex: none; }

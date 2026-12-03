@@ -3,7 +3,7 @@
 // No se exporta desde ./index (se importa por su ruta: "@/lib/engine/habito").
 import { addDays, daysInMonth, isoWeekday, parts, todayIn, weekStart, type ISODate } from "./dates";
 import type { Cents } from "./money";
-import { cellMap, cellOf, payDatesInMonth, type PlanCell, type PlanLine } from "./plan";
+import { cellMap, cellOf, markablePayments, payDatesInMonth, paymentShares, type PlanCell, type PlanLine } from "./plan";
 
 export type HabitCategoryKind = "income" | "expense" | "debt" | "saving" | "goal";
 export type HabitCategory = { id: string; kind: HabitCategoryKind };
@@ -253,7 +253,8 @@ export function repasoWeek(today: ISODate): { from: ISODate; to: ISODate; curren
   return { from, to: addDays(from, 6), current };
 }
 
-export type DuePayment = { lineId: string; name: string; date: ISODate; amountCents: Cents };
+/** `index` (1 = el primero) y `total`: qué pago del mes es, para marcarlo uno por uno (pagos por fecha). */
+export type DuePayment = { lineId: string; name: string; date: ISODate; amountCents: Cents; index: number; total: number };
 
 /**
  * Pagos fijos que caen entre `from` y `to` (incluidos), en orden de fecha.
@@ -261,8 +262,9 @@ export type DuePayment = { lineId: string; name: string; date: ISODate; amountCe
  * - El monto de cada fecha es el del mes repartido entre sus fechas de pago (redondeado al centavo).
  * - `explicitOnly`: solo líneas con fecha de verdad (semanal/quincenal, o con día elegido). Las mensuales sin fecha caen
  *   el día 1 por convención del motor: sirven para la lista del repaso, no para avisar "mañana se paga".
+ * - `partial` (pagos por fecha): "lineId:mes" → pagos ya marcados de un semanal/quincenal; esos no salen.
  */
-export function upcomingPayments(o: { lines: HabitLine[]; cells: PlanCell[]; fixed: ReadonlySet<string>; paid: ReadonlySet<string>; from: ISODate; to: ISODate; explicitOnly?: boolean }): DuePayment[] {
+export function upcomingPayments(o: { lines: HabitLine[]; cells: PlanCell[]; fixed: ReadonlySet<string>; paid: ReadonlySet<string>; from: ISODate; to: ISODate; explicitOnly?: boolean; partial?: ReadonlyMap<string, number> }): DuePayment[] {
   const map = cellMap(o.cells), out: DuePayment[] = [];
   const months: { y: number; m: number }[] = [];
   for (let d = o.from; d <= o.to; d = addDays(d, 1)) {
@@ -278,8 +280,12 @@ export function upcomingPayments(o: { lines: HabitLine[]; cells: PlanCell[]; fix
       if (planned <= 0) continue;
       const dates = payDatesInMonth(l.frequency, l.firstPayDate, l.year, m);
       if (!dates.length) continue;
-      const each = Math.round(planned / dates.length);
-      for (const date of dates) if (date >= o.from && date <= o.to) out.push({ lineId: l.id, name: l.name, date, amountCents: each });
+      const shares = paymentShares(planned, dates.length);
+      // Solo semanal/quincenal con fecha se marca pago por pago; lo demás es un solo pago (index 1 de 1).
+      const multi = markablePayments(l, m) > 1, done = multi ? (o.partial?.get(`${l.id}:${m}`) ?? 0) : 0;
+      dates.forEach((date, i) => {
+        if (i >= done && date >= o.from && date <= o.to) out.push({ lineId: l.id, name: l.name, date, amountCents: shares[i], index: multi ? i + 1 : 1, total: multi ? dates.length : 1 });
+      });
     }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || b.amountCents - a.amountCents || a.name.localeCompare(b.name));

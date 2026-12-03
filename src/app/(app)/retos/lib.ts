@@ -29,6 +29,8 @@ export const imageSrc = (key: string) => `/ilustraciones/${isImage(key) ? key : 
 export const POINT_CAP: Record<Measure, number> = { checkin: 50, app: 200 };
 export const MAX_DAYS = 120;
 export const MAX_WILDCARDS = 30;
+/** Palabras de categoría por reto (invitación del Cierre). */
+export const MAX_CATEGORY_WORDS = 8;
 
 /** Acciones que se cuentan una vez por día. Clases y cierres se cuentan uno por uno. */
 export const isDaily = (measure: Measure, action: Action | null) => measure === "checkin" || (action !== "lesson" && action !== "closure");
@@ -164,6 +166,8 @@ export const ChallengeInput = z.object({
   points: intIn(0, 1000),
   badgeName: z.string().trim().max(40).nullable().default(null),
   showBoard: z.boolean().default(false),
+  /** Palabras de las categorías donde aplica (para la invitación del Cierre). Vacío = sirve para cualquiera. */
+  categories: z.array(z.string().trim().min(2).max(40)).max(MAX_CATEGORY_WORDS).default([]),
   publish: z.boolean().default(false),
 });
 export type ChallengeInputT = z.infer<typeof ChallengeInput>;
@@ -188,8 +192,54 @@ export function normalizeChallenge(c: ChallengeInputT) {
     audience: c.audience, group_id: c.audience === "group" ? c.groupId : null,
     invite_code: c.audience === "code" ? (c.inviteCode ?? "").toUpperCase() : null,
     points: c.points, badge_name: c.badgeName ? c.badgeName : null, show_board: c.showBoard,
+    categories: categoryWords(c.categories.join(",")),
   };
 }
 
 /** Campos que ya no cambian una vez publicado (cambiarían las reglas de quien ya está adentro). */
 export const LOCKED_WHEN_PUBLISHED = ["measure", "action", "wildcards", "days", "starts_on", "audience", "group_id", "invite_code"] as const;
+
+// ───────── Retos por categoría (decidido 3 dic 2026) ─────────
+// Las categorías son de cada persona (las puede renombrar), así que un reto guarda palabras que se buscan dentro del nombre
+// de la categoría, sin tildes ni mayúsculas: "comida" encuentra "Comida y ocio" y "Comida afuera".
+
+const plain = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** "Comida, delivery ,  restaurantes" → ["comida", "delivery", "restaurantes"] (sin repetidas, mínimo 2 letras, máximo 8). */
+export function categoryWords(text: string): string[] {
+  const out: string[] = [];
+  for (const w of text.split(",").map(plain)) if (w.length >= 2 && w.length <= 40 && !out.includes(w)) out.push(w);
+  return out.slice(0, MAX_CATEGORY_WORDS);
+}
+
+/**
+ * ¿El reto es para esta categoría? Alguna de sus palabras aparece en el nombre, o el nombre aparece en la palabra (sin tildes
+ * ni mayúsculas): "comida y ocio" (elegida en el admin) también sirve si la persona renombró su categoría a "Comida".
+ */
+export const matchesCategory = (words: readonly string[], categoryName: string) => {
+  const name = plain(categoryName);
+  return words.some((raw) => {
+    const w = plain(raw);
+    return (w.length >= 2 && name.includes(w)) || (name.length >= 3 && w.includes(name));
+  });
+};
+
+/** Separa lo guardado en: categorías sugeridas elegidas (chips) y palabras extra (texto). */
+export function splitCategoryWords(saved: readonly string[], options: readonly string[]): { picked: string[]; extra: string } {
+  const opts = new Set(options.map(plain));
+  return { picked: saved.filter((w) => opts.has(plain(w))).map(plain), extra: saved.filter((w) => !opts.has(plain(w))).join(", ") };
+}
+
+/**
+ * Qué reto invitar en el Cierre. Si se pasó en una categoría y hay un reto de esa categoría: ese (`matched`, se nombra la
+ * categoría). Si no: uno general (sin palabras), sin nombrar la categoría, para no invitar a un reto que no tiene que ver.
+ * Si solo hay retos de otras categorías: ninguno.
+ */
+export function pickReto<T extends { categories: readonly string[] }>(available: readonly T[], overName: string | null): { reto: T; matched: boolean } | null {
+  if (overName) {
+    const hit = available.find((r) => r.categories.length > 0 && matchesCategory(r.categories, overName));
+    if (hit) return { reto: hit, matched: true };
+  }
+  const general = available.find((r) => r.categories.length === 0);
+  return general ? { reto: general, matched: false } : null;
+}

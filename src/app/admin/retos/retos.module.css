@@ -34,3 +34,6 @@
   .imgBtn { width: 48px; height: 48px; }
   .buttons > :global(.btn) { min-height: 44px; flex: 1 1 auto; }
 }
+
+/* Categorías elegidas del reto (debajo del selector) */
+.catChips { margin: 6px 0; }

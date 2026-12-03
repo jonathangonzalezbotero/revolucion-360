@@ -62,8 +62,6 @@ export default async function PerfilPage() {
         <RegionForm m={m} timezones={timezoneOptions(tz)}
           countries={countries.map((c) => ({ code: c.code, name: c.name, currency: c.currency, timezone: c.timezone, payFrequency: c.pay_frequency }))}
           initial={{ country: s.profile.country, currency: s.profile.currency, timezone: tz, locale: s.locale, payFrequency: (PAY_FREQUENCIES as readonly string[]).includes(s.profile.payFrequency) ? s.profile.payFrequency as PayFrequency : "monthly" }} />
-        {/* Mensual o Día a día: solo con la cuenta activa (sin activar no hay plan ni movimientos que leer) */}
-        {s.plan !== "free" ? <MovModeForm m={m} initial={movMode(s.profile.movLevel)} /> : null}
       </div>
     ),
     nombres: <NamesForm m={m} countryTerms={countryTerms} terms={s.profile.terms} categories={categories.map((c) => ({ id: c.id, name: c.name, original: c.original_name, isBasic: c.is_basic }))} canEdit={s.canEdit} />,
@@ -86,6 +84,8 @@ export default async function PerfilPage() {
         </div>
         <Link href="/mas" className={`only-mobile ${css.back}`}>{m.backMore}</Link>
       </header>
+      {/* Mensual o Día a día, arriba y visible en todas las pestañas (sin cuenta activa no hay plan que leer) */}
+      {s.plan !== "free" ? <MovModeForm m={m} initial={movMode(s.profile.movLevel)} /> : null}
       <ProfileTabs tabs={tabs} labels={m.tabs} label={m.tabsLabel} gamification={s.config.gamification} panels={panels} />
     </main>
   );

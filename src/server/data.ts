@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import {
-  cellMap, cellOf, daysInMonth, iso, lineMonthStatus,
+  cellMap, cellOf, daysInMonth, iso, lineMonthStatus, progressOf, splitMarks,
   type AccountKind, type AccountLite, type Cents, type Frequency, type ISODate, type LineMonth, type PlanCell, type PlanLine,
 } from "@/lib/engine";
 import { recomputeCells, parts, addDays, diffDays } from "@/lib/engine";
@@ -30,7 +30,13 @@ export type CategoryKind = "income" | "expense" | "debt" | "saving" | "goal";
 export type Category = { id: string; name: string; kind: CategoryKind; color: string; isBasic: boolean; sort: number };
 export type Line = PlanLine & { sort: number };
 export type PlanData = {
-  year: number; categories: Category[]; lines: Line[]; cells: PlanCell[]; marks: Set<string>;
+  year: number; categories: Category[]; lines: Line[]; cells: PlanCell[];
+  /** Marcas COMPLETAS ("lineId:mes"): el mes entero, o todos los pagos de un concepto semanal/quincenal. */
+  marks: Set<string>;
+  /** Pagos por fecha (migración 20261203000046): "lineId:mes" → cuántos pagos van marcados, solo si van a medias (1 de 3). */
+  paidCounts: Map<string, number>;
+  /** ¿Existe `plan_marks.paid_count`? Sin la migración todo se marca por mes entero, como antes. */
+  perPayment: boolean;
   /** "Dar por cerrado con $X" (tabla `plan_closes`, migración 20261125000042), como "lineId:mes". Vacío si la migración aún no está aplicada. */
   closes?: Set<string>;
 };
@@ -119,17 +125,40 @@ export const loadPlan = cache(async (s: Session, year: number): Promise<PlanData
   const [cells, marks, closes] = ids.length
     ? await Promise.all([
         fetchAll<{ line_id: string; month: number; amount_cents: number; manual: boolean }>((a, b) => s.supabase.from("plan_cells").select("line_id, month, amount_cents, manual").in("line_id", ids).order("line_id").order("month").range(a, b)),
-        fetchAll<{ line_id: string; month: number }>((a, b) => s.supabase.from("plan_marks").select("line_id, month").in("line_id", ids).order("line_id").order("month").range(a, b)),
+        loadMarks(s, ids),
         loadCloses(s, ids),
       ])
-    : [[], [], new Set<string>()];
+    : [[], { rows: [], perPayment: true }, new Set<string>()];
+  const planLines = lines.map(toLine);
+  const split = splitMarks(marks.rows, planLines);
   return {
-    year, categories, lines: lines.map(toLine),
+    year, categories, lines: planLines,
     cells: cells.map((c) => ({ lineId: c.line_id, month: c.month, amountCents: c.amount_cents, manual: c.manual })),
-    marks: new Set(marks.map((m) => `${m.line_id}:${m.month}`)),
+    marks: split.complete, paidCounts: split.partial, perPayment: marks.perPayment,
     closes,
   };
 });
+
+/** Error de PostgREST/Postgres cuando una columna no existe (migración sin aplicar). */
+export const missingColumn = (e: { code?: string } | null | undefined) => !!e && (e.code === "42703" || e.code === "PGRST204");
+
+/**
+ * Marcas del plan con `paid_count` (pagos por fecha, migración 20261203000046). Si la columna aún no existe, se leen como
+ * antes (todas = mes entero) y `perPayment` queda en false: nada se rompe mientras la migración no esté aplicada.
+ */
+async function loadMarks(s: Session, ids: string[]): Promise<{ rows: { lineId: string; month: number; paidCount: number | null }[]; perPayment: boolean }> {
+  const out: { lineId: string; month: number; paidCount: number | null }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const r = await s.supabase.from("plan_marks").select("line_id, month, paid_count").in("line_id", ids).order("line_id").order("month").range(from, from + 999);
+    if (r.error) {
+      if (!missingColumn(r.error)) throw new Error(`db: ${r.error.message}`);
+      const old = await fetchAll<{ line_id: string; month: number }>((a, b) => s.supabase.from("plan_marks").select("line_id, month").in("line_id", ids).order("line_id").order("month").range(a, b));
+      return { rows: old.map((m) => ({ lineId: m.line_id, month: m.month, paidCount: null })), perPayment: false };
+    }
+    for (const m of r.data ?? []) out.push({ lineId: m.line_id, month: m.month, paidCount: m.paid_count ?? null });
+    if ((r.data ?? []).length < 1000) return { rows: out, perPayment: true };
+  }
+}
 
 /**
  * Líneas y meses "dados por cerrados" (tabla `plan_closes`, migración 20261125000042, sin tipos generados todavía).
@@ -205,7 +234,8 @@ export const loadMonthView = cache(async (s: Session, year: number, month: numbe
   const groups: MonthGroup[] = plan.categories.map((category) => {
     const lines = plan.lines.filter((l) => l.categoryId === category.id).map((line): MonthLine => {
       const linked = byLine.get(line.id) ?? [];
-      const st = lineMonthStatus(cellOf(map, line.id, month), linked.map((t) => t.amountCents), plan.marks.has(`${line.id}:${month}`), !!plan.closes?.has(`${line.id}:${month}`));
+      const st = lineMonthStatus(cellOf(map, line.id, month), linked.map((t) => t.amountCents), plan.marks.has(`${line.id}:${month}`), !!plan.closes?.has(`${line.id}:${month}`),
+        progressOf(line, month, plan.marks, plan.paidCounts, plan.perPayment));
       return { ...st, line, txIds: linked.map((t) => t.id) };
     });
     return { category, lines, plannedCents: lines.reduce((a, l) => a + l.plannedCents, 0), realCents: lines.reduce((a, l) => a + l.realCents, 0) };

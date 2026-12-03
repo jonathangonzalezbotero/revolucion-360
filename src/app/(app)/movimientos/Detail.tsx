@@ -45,7 +45,8 @@ export function Detail({ header, months, children, rows, categories, accounts, l
   const [filter, setFilter] = useState<Filter>(initial);
   const otherYear = period.year !== Number(ctx.today.slice(0, 4));
   const folded = foldedActive(filter, otherYear && years.length > 1);
-  const [moreFilters, setMoreFilters] = useState(folded > 0);
+  const activeCount = folded + (filter.cat ? 1 : 0);
+  const [moreFilters, setMoreFilters] = useState(false);
   const [add, setAdd] = useState<AddMode | null>(null);
   const [tool, setTool] = useState<Tool | null>(null);
   const [menu, setMenu] = useState(false);
@@ -156,17 +157,13 @@ export function Detail({ header, months, children, rows, categories, accounts, l
     );
   };
 
-  /** Los botones de arriba: uno principal ("+ Gasto") y, al lado, los secundarios. En el teléfono van en su propia fila. */
-  const actions = (mobile: boolean) => (
-    <div className={mobile ? `${css.actions} ${css.mobileBar} only-mobile-grid` : `${css.actions} only-desktop`}>
+  /** Arriba a la derecha, en la fila del título: "+ Gasto" (pastilla chica) y "Más opciones". CSV y Transferencia ya no van aquí (CSV: pantalla vacía; Transferencia: Cuentas). */
+  const actions = (
+    <div className={css.actions}>
       {canWrite ? (
-        <>
-          <button type="button" className={`btn ${css.addBtn}`} aria-pressed={add === "move"} onClick={() => openAdd("move")}>{t.actions.expense}</button>
-          {flags.csv ? <Link href="/movimientos/importar" className={`btn btn-secondary ${css.secBtn}`}>{t.actions.csv}</Link> : null}
-          <button type="button" className={`btn btn-secondary ${css.secBtn}`} aria-pressed={add === "transfer"} onClick={() => openAdd("transfer")}>{t.actions.transfer}</button>
-        </>
+        <button type="button" className={`btn ${css.addBtn}`} aria-pressed={add === "move"} onClick={() => openAdd("move")}>{t.actions.expense}</button>
       ) : null}
-      <div className={css.menuWrap} ref={mobile ? undefined : menuRef} data-mov-menu>
+      <div className={css.menuWrap} ref={menuRef} data-mov-menu>
         <button type="button" className={`btn btn-secondary ${css.secBtn}`} aria-expanded={menu} aria-haspopup="true" onClick={() => setMenu((v) => !v)}>
           {t.actions.more} <span aria-hidden="true">▾</span>
         </button>
@@ -192,8 +189,7 @@ export function Detail({ header, months, children, rows, categories, accounts, l
   return (
     <>
       <div className={css.head}>
-        <PageHeader title={header.title} eyebrow={<span className="only-desktop">{header.eyebrow}</span>}>{actions(false)}</PageHeader>
-        {actions(true)}
+        <PageHeader title={header.title} eyebrow={<span className="only-desktop">{header.eyebrow}</span>}>{actions}</PageHeader>
         {months}
       </div>
 
@@ -201,6 +197,15 @@ export function Detail({ header, months, children, rows, categories, accounts, l
 
       <div className={`${css.card} ${css.filters}`}>
         <div className={css.filterRow}>
+          <div className={`${css.fld} ${css.fsearchWrap}`}>
+            <label htmlFor="f-buscar" className="sr-only">{t.filters.search}</label>
+            <input id="f-buscar" type="search" className={css.fsearch} placeholder={t.filters.searchPh} value={filter.q} onChange={(e) => set({ q: e.target.value })} />
+          </div>
+          <button type="button" className={css.moreBtn} aria-expanded={moreFilters} aria-controls="f-more" onClick={() => setMoreFilters((v) => !v)}>
+            {activeCount ? fill(t.filters.moreN, { n: activeCount }) : t.filters.more} <span aria-hidden="true">{moreFilters ? "▴" : "▾"}</span>
+          </button>
+        </div>
+        <div id="f-more" className={css.filterRow} hidden={!moreFilters}>
           <div className={`${css.fld} ${css.fmonth}`}>
             <label htmlFor="f-mes">{t.months.label}</label>
             <select id="f-mes" className={css.fsel} value={monthValue} onChange={(e) => goPeriod({ mes: e.target.value === "any" ? "" : e.target.value, anio: String(period.year) })}>
@@ -216,15 +221,6 @@ export function Detail({ header, months, children, rows, categories, accounts, l
               {categories.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
           </div>
-          <div className={`${css.fld} ${css.fsearchWrap}`}>
-            <label htmlFor="f-buscar">{t.filters.search}</label>
-            <input id="f-buscar" type="search" className={css.fsearch} placeholder={t.filters.searchPh} value={filter.q} onChange={(e) => set({ q: e.target.value })} />
-          </div>
-          <button type="button" className={css.moreBtn} aria-expanded={moreFilters} aria-controls="f-more" onClick={() => setMoreFilters((v) => !v)}>
-            {folded ? fill(t.filters.moreN, { n: folded }) : t.filters.more} <span aria-hidden="true">{moreFilters ? "▴" : "▾"}</span>
-          </button>
-        </div>
-        <div id="f-more" className={css.filterRow} hidden={!moreFilters}>
           <div className={css.fld}>
             <label htmlFor="f-cuenta">{t.filters.account}</label>
             <select id="f-cuenta" className={css.fsel} value={filter.account} onChange={(e) => set({ account: e.target.value })}>

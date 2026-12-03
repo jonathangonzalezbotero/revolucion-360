@@ -1,6 +1,6 @@
 import "server-only";
-import { recomputeCells, type Cents, type Frequency, type ISODate, type PlanCell } from "@/lib/engine";
-import { must, type Category, type CategoryKind, type Line } from "./data";
+import { markablePayments, markProgress, paidCountChange, recomputeCells, type Cents, type Frequency, type ISODate, type MarkProgress, type PlanCell } from "@/lib/engine";
+import { missingColumn, must, type Category, type CategoryKind, type Line } from "./data";
 import type { Session } from "./session";
 
 // Escritura del plan anual. TODAS las pantallas que crean o cambian líneas pasan por aquí
@@ -61,6 +61,12 @@ export async function updateLine(s: Session, lineId: string, patch: LinePatch, o
     investment_id: patch.investmentId === undefined ? cur.investment_id : patch.investmentId,
   };
   must(await s.supabase.from("plan_lines").update(next).eq("id", lineId).select("id"));
+  // Cambió la frecuencia o la fecha del primer pago: los pagos a medias ya no significan lo mismo (el pago 2 de 4 ya no es el 2 de 3),
+  // así que se borran; la marca del mes entero (paid_count null) se queda. Sin la columna no hay nada que borrar.
+  if (next.frequency !== cur.frequency || next.first_pay_date !== cur.first_pay_date) {
+    const d = await s.supabase.from("plan_marks").delete().eq("line_id", lineId).not("paid_count", "is", null).select("month");
+    if (d.error && !missingColumn(d.error)) throw new Error(`db: ${d.error.message}`);
+  }
   const recalc = next.frequency !== cur.frequency || next.amount_cents !== cur.amount_cents || next.first_pay_date !== cur.first_pay_date;
   if (!recalc || next.frequency === "custom") return { keptManual: 0 };
   const existing = must(await s.supabase.from("plan_cells").select("month, amount_cents, manual").eq("line_id", lineId));
@@ -98,10 +104,58 @@ export async function archiveLine(s: Session, lineId: string): Promise<void> {
   must(await s.supabase.from("plan_lines").update({ archived_at: new Date().toISOString() }).eq("id", lineId).select("id"));
 }
 
-/** "Pendiente" ↔ "Pagado · a mano". Es el mismo dato que el nivel "Solo mi plan" de Movimientos. */
+/**
+ * "Pendiente" ↔ "Pagado · a mano" del mes ENTERO (todos sus pagos). Es el mismo dato que el nivel "Solo mi plan" de Movimientos.
+ * Marcar guarda `paid_count = null` (completo) para pisar un avance a medias; sin la migración 20261203000046 la columna no
+ * existe y se guarda como antes.
+ */
 export async function setMark(s: Session, lineId: string, month: number, paid: boolean): Promise<void> {
-  if (paid) must(await s.supabase.from("plan_marks").upsert({ line_id: lineId, user_id: s.userId, month }, { onConflict: "line_id,month" }).select("month"));
-  else must(await s.supabase.from("plan_marks").delete().eq("line_id", lineId).eq("month", month).select("month"));
+  await writePaidCount(s, lineId, month, paid ? null : "delete");
+}
+
+/**
+ * Guarda la marca de un mes: "delete" = sin marca; null = el mes entero; un número = cuántos pagos van marcados.
+ * Devuelve false si `paid_count` aún no existe (migración sin aplicar): entonces un número se guarda como el mes entero.
+ */
+async function writePaidCount(s: Session, lineId: string, month: number, store: "delete" | null | number): Promise<boolean> {
+  if (store === "delete") {
+    must(await s.supabase.from("plan_marks").delete().eq("line_id", lineId).eq("month", month).select("month"));
+    return true;
+  }
+  const row = { line_id: lineId, user_id: s.userId, month };
+  const r = await s.supabase.from("plan_marks").upsert({ ...row, paid_count: store }, { onConflict: "line_id,month" }).select("month");
+  if (!r.error) return true;
+  if (!missingColumn(r.error)) throw new Error(`db: ${r.error.message}`);
+  must(await s.supabase.from("plan_marks").upsert(row, { onConflict: "line_id,month" }).select("month"));
+  return false;
+}
+
+/**
+ * Pagos por fecha: cambia cuántos pagos del mes van marcados en un concepto semanal o quincenal (`op`: +1, −1 o un número).
+ * El total de pagos sale de la línea guardada, nunca del cliente. 0 borra la marca; todos guarda el mes entero (null).
+ * Sin la migración (sin `paid_count`) se comporta como antes: marcar cualquier pago marca el mes entero, y quitar quita todo.
+ * Devuelve el avance que quedó, o null si la línea no existe (o no es del usuario: RLS).
+ */
+export async function changePaidCount(s: Session, lineId: string, month: number, op: { delta: 1 | -1 } | { set: number } | { atLeast: number }): Promise<MarkProgress | null> {
+  const { data: line, error } = await s.supabase.from("plan_lines").select("id, frequency, first_pay_date, year").eq("id", lineId).is("archived_at", null).maybeSingle();
+  if (error) throw new Error(`db: ${error.message}`);
+  if (!line) return null;
+  const total = markablePayments({ frequency: line.frequency as Frequency, firstPayDate: line.first_pay_date, year: line.year }, month);
+  let cur = await s.supabase.from("plan_marks").select("paid_count").eq("line_id", lineId).eq("month", month).maybeSingle();
+  let hasColumn = true;
+  if (cur.error && missingColumn(cur.error)) {
+    hasColumn = false;
+    cur = await s.supabase.from("plan_marks").select("month").eq("line_id", lineId).eq("month", month).maybeSingle() as unknown as typeof cur;
+  }
+  if (cur.error) throw new Error(`db: ${cur.error.message}`);
+  const t = hasColumn ? total : 1;
+  const now = markProgress(t, cur.data ? { paidCount: hasColumn ? (cur.data.paid_count ?? null) : null } : undefined);
+  // Sin la columna: un número > 0 es "marcado" (el mes entero).
+  // Carrera entre pestañas: con `atLeast` el resultado es max(lo guardado, n), así dos taps seguidos no marcan de más.
+  const next = paidCountChange(now.done, t, "set" in op && !hasColumn ? { set: op.set > 0 ? 1 : 0 } : op);
+  const saved = await writePaidCount(s, lineId, month, next.store);
+  if (!saved && next.store !== "delete") return { done: t, total: t, complete: true };
+  return { done: next.done, total: t, complete: next.done >= t };
 }
 
 /** Categorías sugeridas del país (se crean una vez, en el onboarding). */

@@ -7,9 +7,9 @@ export const M = {
     tabs: { logros: "Mis logros", datos: "Datos personales", region: "Región y moneda", nombres: "Nombres", notificaciones: "Notificaciones", seguridad: "Seguridad", privacidad: "Privacidad" },
     saved: "Cambios guardados.", save: "Guardar cambios", saving: "Guardando…",
     mode: {
-      title: "Cómo llevas tu plata", text: "Elige la manera que te acomode. Puedes cambiarla cuando quieras y no se pierde nada.",
-      mensual: { t: "Mensual", d: "Marcas tus pagos fijos y el cierre supone que el gasto del día a día salió como lo planeaste, salvo lo que registres." },
-      diario: { t: "Día a día", d: "Registras cada gasto en Control de gastos (a mano o con CSV) y el cierre compara con lo que de verdad registraste." },
+      title: "Cómo llevas tu plata", text: "Puedes cambiarlo cuando quieras; no se borra nada.",
+      mensual: { t: "Mensual", d: "Haces tu plan, marcas lo que pagas y cierras el mes. (Recomendado)" },
+      diario: { t: "Día a día", d: "Además anotas cada gasto con el botón +." },
       note: "Control de gastos sigue en tu menú en los dos modos.", saved: "Listo, ahora llevas tu plata {mode}.", savedMensual: "mes a mes", savedDiario: "día a día",
     },
     // Logros
@@ -122,9 +122,9 @@ export const M = {
     tabs: { logros: "My badges", datos: "Personal details", region: "Region and currency", nombres: "Names", notificaciones: "Notifications", seguridad: "Security", privacidad: "Privacy" },
     saved: "Changes saved.", save: "Save changes", saving: "Saving…",
     mode: {
-      title: "How you track your money", text: "Pick the way that suits you. You can change it any time and nothing is lost.",
-      mensual: { t: "Monthly", d: "You tick off your fixed payments and the month close assumes your day-to-day spending went as planned, except what you record." },
-      diario: { t: "Day to day", d: "You record every spend in Transactions (by hand or with a CSV) and the month close compares against what you actually recorded." },
+      title: "How you track your money", text: "You can change it whenever you want; nothing is deleted.",
+      mensual: { t: "Monthly", d: "You make your plan, tick off what you pay and close the month. (Recommended)" },
+      diario: { t: "Day to day", d: "You also record each spend with the + button." },
       note: "Transactions stays in your menu in both modes.", saved: "Done, you now track your money {mode}.", savedMensual: "month by month", savedDiario: "day to day",
     },
     level: { label: "Your level", of: "OF {n}", aria: "Level {n} of {total}, {pct}% toward level {next}", ariaMax: "Level {n} of {total}, the highest", points: "points", toNextA: "You need", toNextB: "more to reach", max: "You reached the highest level." },

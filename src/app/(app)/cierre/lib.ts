@@ -89,6 +89,22 @@ export function deviations(cats: CatResult[], limit = 3): Deviation[] {
     .slice(0, limit);
 }
 
+export type SpendRow = { id: string; name: string; realCents: Cents; plannedCents: Cents; diffCents: Cents; pct: number };
+/**
+ * "En qué se te fue la plata": las categorías de gasto con más plata del mes (real; si no hubo movimientos, lo pagado/marcado del plan,
+ * que es lo que ya trae `realCents`). `pct` es el % del gasto total del mes. `topOver` es la que más se pasó del plan (diff >= $1), o null.
+ */
+export function topSpending(cats: CatResult[], limit = 5): { rows: SpendRow[]; topOver: SpendRow | null } {
+  const spend = cats.filter((c) => c.kind === "expense" && c.realCents > 0);
+  const total = spend.reduce((a, c) => a + c.realCents, 0);
+  const rows = spend
+    .map((c) => ({ id: c.id, name: c.name, realCents: c.realCents, plannedCents: c.plannedCents, diffCents: c.realCents - c.plannedCents, pct: total ? Math.round((c.realCents / total) * 100) : 0 }))
+    .sort((a, b) => b.realCents - a.realCents || a.name.localeCompare(b.name))
+    .slice(0, limit);
+  const over = rows.filter((r) => r.diffCents >= 100).sort((a, b) => b.diffCents - a.diffCents || a.name.localeCompare(b.name))[0];
+  return { rows, topOver: over ?? null };
+}
+
 // ───────── Ajusta el mes siguiente ─────────
 /** Lo que entra menos lo que sale con los montos escritos (un campo vacío o inválido cuenta como su valor anterior). */
 export function adjustedNet(incomeCents: Cents, lines: { cents: Cents; typed: Cents | null }[]): { out: Cents; net: Cents } {

@@ -33,6 +33,13 @@ export const M = {
       noneCta: "Abrir Plan anual",
       repaso: "Tu repaso de la semana está listo", repasoSub: "2 minutos: cómo te fue y lo que viene ›", repasoShort: "Tu repaso de la semana", repasoLink: "Tu repaso de la semana ›",
     },
+    next: {
+      aria: "Tu siguiente paso", eyebrowToday: "Hoy", eyebrowLate: "Venció", eyebrowIncome: "Te llegó plata", eyebrowClear: "Todo al día ✓",
+      today: "Hoy: marca {name} ({amount})", late: "Venció el {day}: {name} ({amount})", income: "Te llegó {name}: {amount}",
+      clear: "Todo al día ✓", clearNext: "Lo próximo: {name} el {date}", clearNone: "No tienes pagos próximos.",
+      paid: "Ya lo pagué", got: "Recibido", split: "Repártela ›", seeToday: "Ver Hoy ›", marked: "{name}: marcado como pagado en tu Plan anual.", doneLine: "✓ {name} pagado",
+      left: "Te falta marcar", flow: "Flujo del mes", pct: "{pct} % pagado", openPlan: "Abrir el flujo de caja de {month}",
+    },
     reto: { eyebrow: "Reto de hoy · ¿Lo cumpliste?", progress: "Tu avance", wild: "Comodines:", prize: "Premio", see: "Ver reto ›", seeAria: "Ver el reto \"{name}\"", askSub: "Te tomas un segundo." },
   },
   en: {
@@ -66,6 +73,13 @@ export const M = {
       none: "Add your day-to-day spending to your plan (food, going out, transport) and you'll see here how much you have left for the month.",
       noneCta: "Open yearly plan",
       repaso: "Your weekly review is ready", repasoSub: "2 minutes: how it went and what's coming ›", repasoShort: "Your weekly review", repasoLink: "Your weekly review ›",
+    },
+    next: {
+      aria: "Your next step", eyebrowToday: "Today", eyebrowLate: "Overdue", eyebrowIncome: "Money arrived", eyebrowClear: "All caught up ✓",
+      today: "Today: mark {name} ({amount})", late: "Was due on the {day}: {name} ({amount})", income: "{name} arrived: {amount}",
+      clear: "All caught up ✓", clearNext: "Up next: {name} on {date}", clearNone: "You have no upcoming payments.",
+      paid: "I paid it", got: "Received", split: "Split it ›", seeToday: "See Today ›", marked: "{name}: marked as paid in your yearly plan.", doneLine: "✓ {name} paid",
+      left: "Left to mark", flow: "Month flow", pct: "{pct} % paid", openPlan: "Open the cash flow for {month}",
     },
     reto: { eyebrow: "Today's challenge · Did you do it?", progress: "Your progress", wild: "Wildcards:", prize: "Reward", see: "See challenge ›", seeAria: "See the \"{name}\" challenge", askSub: "It only takes a second." },
   },

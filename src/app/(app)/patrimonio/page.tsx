@@ -7,6 +7,8 @@ import { formatMoney, libertad, monthName } from "@/lib/engine";
 import { loadMonthView } from "@/server/data";
 import { loadPatrimonio } from "@/server/patrimonio";
 import { requireUser } from "@/server/session";
+import { loadRetoSignal } from "../retos/server";
+import { retosState } from "@/components/shell/nav-lib";
 import { Chart } from "./Chart";
 import { Tiles, type Tile } from "./Tiles";
 import { breakdown, buildChart, changeTone, chartPoints, savedInGoals } from "./lib";
@@ -84,6 +86,8 @@ export default async function PatrimonioPage() {
   const add = (key: string, state: string, icon: IconName, title: string, href: string, text: string) => { if (state !== "off") parts.push({ key, href, icon, title, text, state: state === "soon" ? "soon" : "on" }); };
   add("cuentas", menu.cuentas, "wallet", m.accounts, "/cuentas", fill(cardless === 1 ? m.accountsOne : m.accountsLine, { amount: formatMoney(p.accountsCents, fmt), n: cardless }));
   add("metas", menu.metas, "target", m.goals, "/metas", goalsLine);
+  const retos = retosState(menu) === "off" ? null : await loadRetoSignal(u);
+  add("retos", retosState(menu), "flame", m.retos, "/retos", !retos || retos.active === 0 ? m.retosNone : retos.active === 1 ? m.retosOne : fill(m.retosMany, { n: retos.active }));
   add("deudas", menu.deudas, "card", m.debts, "/deudas", p.debtsCents > 0 ? fill(m.debtsLine, { amount: formatMoney(p.debtsCents, fmt) }) : m.debtsNone);
   add("inversiones", menu.inversiones, "trend", m.investments, "/inversiones", p.investmentsCents > 0 ? fill(m.investmentsLine, { amount: formatMoney(p.investmentsCents, fmt) }) : m.investmentsNone);
   add("libertad", menu.inversiones, "flag", m.libertad, "/libertad", libertadLine);

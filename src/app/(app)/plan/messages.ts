@@ -2,7 +2,7 @@ import type { Messages } from "@/i18n";
 
 export const M = {
   es: {
-    title: "Plan anual {year}", eyebrow: "Decide tu año completo, no mes a mes", eyebrowShort: "Decide tu año completo",
+    title: "Plan anual {year}",
     assistant: "Armar con asistente", duplicate: "Duplicar como plan {year}", addLine: "+ Agregar concepto", addLineAria: "Agregar concepto",
     yearNav: "Cambiar de año", prevYear: "‹ {year}", nextYear: "{year} ›",
     add: {
@@ -46,7 +46,7 @@ export const M = {
       cellAria: "{line} {month}", newTag: "NUEVO", passiveTag: "Pasivo", editLine: "Editar {name}", invalid: "Eso no es un monto.",
       paid: "Pagado", partial: "Parcial", over: "De más", paidTx: "Pagado con un movimiento. Para cambiarlo, edita el movimiento.",
       mark: "Marcar pagado: {line}, {month}", undo: "Volver a pendiente: {line}, {month}", markShort: "Marcar pagado", undoShort: "Deshacer",
-      before: "Antes de empezar", beforeHint: "Este mes es anterior al inicio de tu plan ({month}): no suma a tus totales. Si escribes un monto a mano, sí cuenta.",
+      before: "Antes de empezar", beforeInfo: "Los meses anteriores al inicio de tu plan ({month}) no suman a tus totales. Si escribes un monto a mano, sí cuentan.", beforeHint: "Este mes es anterior al inicio de tu plan ({month}): no suma a tus totales. Si escribes un monto a mano, sí cuenta.",
       received: "Recibido", receivedTx: "Recibido con un movimiento. Para cambiarlo, edita el movimiento.", markIn: "Marcar recibido: {line}, {month}", undoIn: "Volver a pendiente: {line}, {month}", markShortIn: "Marcar recibido",
       addInAria: "Agregar concepto en {group}", addInTitle: "Agregar un concepto a {group}",
       extra: "{n} pagos", extraAria: "{n} pagos en {month}. {why}",
@@ -66,9 +66,17 @@ export const M = {
       empty: { goal: "Aún no tienes metas: crea una nueva aquí.", debt: "Aún no tienes deudas: crea una nueva aquí.", asset: "Aún no tienes activos: crea uno nuevo aquí." },
     },
     mobile: {
-      view: "Vista", byMonth: "Por mes", byLine: "Por concepto", months: "Flujo de caja de cada mes", yearNet: "Flujo de caja del año", yearNetNeg: "Flujo de caja del año", yearNetFrom: "Flujo de caja desde {month}",
-      vsReal: "Plan vs. real ›", line: "Concepto", lineHelp: "Reparte este concepto en el año. Ej.: concentrar el ahorro del viaje en los meses con menos gastos.",
-      yearTotal: "Total del año", newTag: "Nuevo", editLine: "Editar concepto",
+      months: "Flujo de caja de cada mes", yearNet: "Flujo de caja del año", yearNetFrom: "Flujo de caja desde {month}",
+      prevMonth: "Mes anterior", nextMonth: "Mes siguiente", summary: "Resumen del mes", in: "Entra", out: "Sale", flow: "Flujo del mes",
+      missing: "Te falta marcar {amount}", allMarked: "Todo marcado este mes", progress: "{done} de {total} pagos",
+      warn: "En {month} te faltan {amount}:", warnTail: "mueve un gasto o suma un ingreso", warnGo: "Ver {month}",
+      currentMonth: "mes actual", yearGo: "Ir al plan de {year}", info: "Más información", monthIs: "{month} {year}", arrives: "Llega el {dates}", due: "Vence el {dates}",
+      mark: "Marcar pagado: {name}", unmark: "Desmarcar pagado: {name}", markIn: "Marcar recibido: {name}", unmarkIn: "Desmarcar recibido: {name}",
+      paidBy: "{name}: pagado con un movimiento", open: "Abrir {name}", received: "Recibido", paid: "Pagado", partialSub: "Abonaste {paid} · faltan {missing}",
+      paysIn: "{done} de {total} recibidos · {each} cada uno", paysOut: "{done} de {total} pagados · {each} cada uno", setDate: "Ponle fecha ›",
+      markNext: "Marcar el siguiente pago de {name} ({done} de {total})", markNextIn: "Marcar el siguiente pago recibido de {name} ({done} de {total})",
+      stepped: "{name}: {done} de {total} pagados.", steppedIn: "{name}: {done} de {total} recibidos.", gridStep: "{done}/{total}",
+      newTag: "Nuevo", hint: "Toca el círculo para marcar. Toca el concepto para ver el detalle, abonar o cambiar los 12 meses.",
     },
     edit: {
       title: "Editar concepto", name: "Nombre", category: "Categoría", frequency: "¿Cada cuánto llega o se paga?",
@@ -123,7 +131,7 @@ export const M = {
     },
   },
   en: {
-    title: "Yearly plan {year}", eyebrow: "Decide your whole year, not month by month", eyebrowShort: "Decide your whole year",
+    title: "Yearly plan {year}",
     assistant: "Build with the assistant", duplicate: "Duplicate as {year} plan", addLine: "+ Add item", addLineAria: "Add item",
     yearNav: "Change year", prevYear: "‹ {year}", nextYear: "{year} ›",
     add: {
@@ -167,7 +175,7 @@ export const M = {
       cellAria: "{line} {month}", newTag: "NEW", passiveTag: "Passive", editLine: "Edit {name}", invalid: "That's not an amount.",
       paid: "Paid", partial: "Partial", over: "Over", paidTx: "Paid with a transaction. To change it, edit the transaction.",
       mark: "Mark paid: {line}, {month}", undo: "Set back to pending: {line}, {month}", markShort: "Mark paid", undoShort: "Undo",
-      before: "Before you started", beforeHint: "This month is before your plan started ({month}): it doesn't count in your totals. If you type an amount by hand, it does.",
+      before: "Before you started", beforeInfo: "Months before your plan started ({month}) don't count in your totals. If you type an amount by hand, they do.", beforeHint: "This month is before your plan started ({month}): it doesn't count in your totals. If you type an amount by hand, it does.",
       received: "Received", receivedTx: "Received with a transaction. To change it, edit the transaction.", markIn: "Mark received: {line}, {month}", undoIn: "Set back to pending: {line}, {month}", markShortIn: "Mark received",
       addInAria: "Add item in {group}", addInTitle: "Add a item to {group}",
       extra: "{n} payments", extraAria: "{n} payments in {month}. {why}",
@@ -187,9 +195,17 @@ export const M = {
       empty: { goal: "You don't have goals yet: create a new one here.", debt: "You don't have debts yet: create a new one here.", asset: "You don't have assets yet: create a new one here." },
     },
     mobile: {
-      view: "View", byMonth: "By month", byLine: "By item", months: "Cash flow each month", yearNet: "Cash flow for the year", yearNetNeg: "Cash flow for the year", yearNetFrom: "Cash flow since {month}",
-      vsReal: "Plan vs. actual ›", line: "Item", lineHelp: "Spread this item across the year. E.g. put the trip savings in the months with fewer expenses.",
-      yearTotal: "Year total", newTag: "New", editLine: "Edit item",
+      months: "Cash flow each month", yearNet: "Cash flow for the year", yearNetFrom: "Cash flow since {month}",
+      prevMonth: "Previous month", nextMonth: "Next month", summary: "Month summary", in: "In", out: "Out", flow: "Month cash flow",
+      missing: "{amount} left to mark", allMarked: "Everything marked this month", progress: "{done} of {total} payments",
+      warn: "In {month} you're short {amount}:", warnTail: "move an expense or add income", warnGo: "See {month}",
+      currentMonth: "current month", yearGo: "Go to the {year} plan", info: "More information", monthIs: "{month} {year}", arrives: "Arrives {dates}", due: "Due {dates}",
+      mark: "Mark paid: {name}", unmark: "Unmark paid: {name}", markIn: "Mark received: {name}", unmarkIn: "Unmark received: {name}",
+      paidBy: "{name}: paid with a transaction", open: "Open {name}", received: "Received", paid: "Paid", partialSub: "You paid {paid} · {missing} left",
+      paysIn: "{done} of {total} received · {each} each", paysOut: "{done} of {total} paid · {each} each", setDate: "Set a date ›",
+      markNext: "Mark the next payment of {name} ({done} of {total})", markNextIn: "Mark the next received payment of {name} ({done} of {total})",
+      stepped: "{name}: {done} of {total} paid.", steppedIn: "{name}: {done} of {total} received.", gridStep: "{done}/{total}",
+      newTag: "New", hint: "Tap the circle to mark. Tap the item for details, partial payments or the 12 months.",
     },
     edit: {
       title: "Edit item", name: "Name", category: "Category", frequency: "How often does it come in or get paid?",

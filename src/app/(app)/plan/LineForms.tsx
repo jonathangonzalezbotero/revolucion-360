@@ -1,8 +1,8 @@
 "use client";
 import { useId, useState } from "react";
 import { fill } from "@/i18n";
-import { formatDate, formatMoney, monthName, monthShort, parseMoney, weekdayName, type Frequency, type MoneyFormat } from "@/lib/engine";
-import { ConfirmButton, Segmented } from "@/components/ui/client";
+import { formatDate, formatMoney, monthName, monthShort, parseMoney, parts, weekdayName, type Frequency, type MoneyFormat } from "@/lib/engine";
+import { ConfirmButton, Segmented, useToast } from "@/components/ui/client";
 import type { FixedReason } from "@/lib/engine/habito";
 import type { Category, CategoryKind } from "@/server/data";
 import { addCategory, addLine, editLine, removeLine, setLineType } from "./actions";
@@ -11,6 +11,7 @@ import {
   type CellRow, type LineLite, type LinkOptions, type LinkTarget, type NewFrequency, type NewMode, type SavedLine,
 } from "./lib";
 import type { PlanText } from "./messages";
+import { SM, dayToDate, payDateRequired } from "./sheet-messages";
 import css from "./plan.module.css";
 
 export type FormText = { cancel: string; saving: string; errName: string; errAmount: string; errDate: string };
@@ -28,7 +29,7 @@ export function AddForm({ year, defaultMonth, selMonth, categories, links, initi
   fmt: MoneyFormat; locale: Locale; m: PlanText; t: FormText; sheet?: boolean;
   onCancel: () => void; onAdded: (saved: SavedLine, points?: number) => void; onCategory: (c: Category) => void;
 }) {
-  const a = m.add, id = useId();
+  const a = m.add, id = useId(), toast = useToast();
   const [name, setName] = useState("");
   const [catId, setCatIdRaw] = useState(categories.some((c) => c.id === initialCat) ? initialCat! : categories[0]?.id ?? "");
   const [link, setLink] = useState("");
@@ -39,7 +40,9 @@ export function AddForm({ year, defaultMonth, selMonth, categories, links, initi
   const [to, setTo] = useState(12);
   const [freq, setFreq] = useState<NewFrequency>("monthly");
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(firstWeekday(year));
+  const [date, setDateRaw] = useState(firstWeekday(year));
+  const [dateTouched, setDateTouched] = useState(false);
+  const setDate = (v: string) => { setDateRaw(v); setDateTouched(true); };
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
@@ -70,6 +73,13 @@ export function AddForm({ year, defaultMonth, selMonth, categories, links, initi
     const r = await addLine({ year, categoryId: catId, name, mode, from, to, frequency: freq, amount, firstPayDate: date || null, link: target ? link : undefined, passive: incomeSide ? passive : undefined });
     setBusy(false);
     if (!r.ok) return setError(r.error);
+    // Mensual: `lineShape` no guarda fecha, así que el día de pago que eligió se guarda en una segunda llamada.
+    if (freq === "monthly" && mode === "all" && dateTouched && date) {
+      // Mensual: la fecha se guarda en enero del año (payDatesInMonth no cuenta los meses anteriores a la fecha).
+      const r2 = await editLine({ lineId: r.data.line.id, name: r.data.line.name, categoryId: r.data.line.categoryId, frequency: "monthly", amount: amount, firstPayDate: dayToDate(parts(date).d, year), overwriteManual: false, fromMonth: 1 });
+      if (r2.ok) return onAdded({ line: r2.data.line, row: r2.data.row }, r.points);
+      toast(r2.error || SM[locale].errGeneric);
+    }
     onAdded(r.data, r.points);
   }
   async function createCategory() {
@@ -140,13 +150,15 @@ export function AddForm({ year, defaultMonth, selMonth, categories, links, initi
       <div role="radiogroup" aria-labelledby={`${id}-freq`} className={css.seg3}>
         {FREQS.map((x) => <button key={x} type="button" role="radio" aria-checked={x === freq} onClick={() => setFreq(x)}>{(sheet ? a.freqsShort : a.freqs)[x]}</button>)}
       </div>
-      {freq !== "monthly" ? (
-        <div className="field">
-          <label htmlFor={`${id}-date`}>{a.firstPay}</label>
-          <input id={`${id}-date`} className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <span className="hint">{sheet || !date ? a.firstPayHintShort : fill(a.firstPayHint, { day: `${weekdayName(date, locale)} ${formatDate(date, locale, "day")}` })}</span>
-        </div>
-      ) : null}
+    </div>
+  );
+  // Mensual en un rango o un solo mes queda como "custom": no tiene un día fijo que guardar.
+  const noDay = freq === "monthly" && mode !== "all";
+  const qDay = noDay ? null : (
+    <div className={css.q}>
+      <label htmlFor={`${id}-date`}>{SM[locale].payQuestion}</label>
+      <input id={`${id}-date`} className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      <span className="hint">{freq !== "monthly" ? (sheet || !date ? a.firstPayHintShort : fill(a.firstPayHint, { day: `${weekdayName(date, locale)} ${formatDate(date, locale, "day")}` })) : SM[locale].payOptionalHint}</span>
     </div>
   );
   const qAmount = (
@@ -194,7 +206,7 @@ export function AddForm({ year, defaultMonth, selMonth, categories, links, initi
 
   if (sheet) return (
     <form onSubmit={submit} className={`stack ${css.sheet}`} style={{ gap: 16 }} noValidate>
-      {presetRow}{qName}{qWhere}{qWhen}{qFreq}{qAmount}{preview}{alert}{buttons}
+      {presetRow}{qName}{qDay}{qWhere}{qWhen}{qFreq}{qAmount}{preview}{alert}{buttons}
     </form>
   );
   return (
@@ -203,7 +215,7 @@ export function AddForm({ year, defaultMonth, selMonth, categories, links, initi
         <div className="stack" style={{ gap: 4 }}><h2 style={{ fontSize: 20 }}>{a.title}</h2><span className="small muted">{a.sub}</span></div>
         {presetRow}
       </div>
-      <div className={css.addCols}><div>{qName}{qWhere}</div><div>{qWhen}{qFreq}{qAmount}</div></div>
+      <div className={css.addCols}><div>{qName}{qDay}{qWhere}</div><div>{qWhen}{qFreq}{qAmount}</div></div>
       {preview}{alert}{buttons}
     </form>
   );
@@ -212,8 +224,10 @@ export function AddForm({ year, defaultMonth, selMonth, categories, links, initi
 const EDIT_FREQS: Frequency[] = ["monthly", "fortnightly", "weekly", "yearly", "once"];
 
 /** Editar una línea: los meses editados a mano se conservan, salvo que se pida "aplicar a todos los meses". */
-export function EditForm({ line, row, auto, categories, links, linkedCount, defaultFrom, locale, m, t, onSaved, onRemoved, onType }: {
+export function EditForm({ line, row, auto, categories, links, hideLink, linkedCount, defaultFrom, locale, m, t, onSaved, onRemoved, onType }: {
   line: LineLite; row: CellRow | undefined; auto: FixedReason | null | undefined; categories: Category[]; links: LinkOptions;
+  /** Sin opciones de "Unir a" (la hoja del concepto no las recibe): no se muestra el campo ni se envía, así el vínculo actual no se toca. */
+  hideLink?: boolean;
   /** Movimientos unidos a la línea este año: con alguno no pasa de gasto a ingreso ni al revés (el servidor lo vuelve a revisar). */
   linkedCount: number;
   defaultFrom: number; locale: Locale; m: PlanText; t: FormText;
@@ -231,19 +245,24 @@ export function EditForm({ line, row, auto, categories, links, linkedCount, defa
   const [from, setFrom] = useState(line.frequency === "once" || line.frequency === "yearly" ? 1 : defaultFrom);
   const [applyAll, setApplyAll] = useState(false);
   const [passive, setPassive] = useState(line.passive === true);
+  const [fixedNow, setFixedNow] = useState<boolean | null>(line.fixed ?? null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const category = categories.find((c) => c.id === catId);
-  const target = linkTarget(category?.kind);
+  const target = hideLink ? null : linkTarget(category?.kind);
   const side = category ? sideOf(category.kind) : line.kind;
   const locked = linkedCount > 0;
+  // Gasto fijo: el día de pago es obligatorio (si no, no aparece en Hoy). Variable o ingreso: opcional.
+  const dayRequired = freq !== "custom" && payDateRequired(side, fixedNow);
   const bySide = (k: "income" | "expense") => categories.filter((c) => sideOf(c.kind) === k);
   const freqs = line.frequency === "custom" ? [...EDIT_FREQS, "custom" as const] : EDIT_FREQS;
   const amountCents = parseMoney(amount);
   // La fecha solo se exige al cambiar de frecuencia: una línea semanal sin fecha se puede renombrar tal cual.
   const needsDate = freq !== line.frequency && (freq === "once" || freq === "weekly" || freq === "fortnightly");
-  const recalc = freq !== "custom" && (freq !== line.frequency || amountCents !== line.amountCents || (date || null) !== line.firstPayDate);
+  // Mensual: el día se guarda en enero del año de la línea (si no, los meses anteriores a la fecha quedarían en cero).
+  const saveDate = freq === "monthly" && date ? dayToDate(parts(date).d, line.year) ?? date : date || null;
+  const recalc = freq !== "custom" && (freq !== line.frequency || amountCents !== line.amountCents || saveDate !== line.firstPayDate);
   const kept = recalc ? manualCount(row, from) : 0;
 
   async function submit(ev: React.FormEvent) {
@@ -251,8 +270,9 @@ export function EditForm({ line, row, auto, categories, links, linkedCount, defa
     if (!name.trim()) return setError(t.errName);
     if (freq !== "custom" && (amountCents === null || amountCents < 0)) return setError(t.errAmount);
     if (freq !== "custom" && needsDate && !date) return setError(t.errDate);
+    if (dayRequired && !date) return setError(SM[locale].payRequired);
     setBusy(true);
-    const r = await editLine({ lineId: line.id, name, categoryId: catId, frequency: freq, amount, firstPayDate: date || null, overwriteManual: applyAll && kept > 0, fromMonth: from, link: target ? link : undefined, passive: side === "income" ? passive : undefined });
+    const r = await editLine({ lineId: line.id, name, categoryId: catId, frequency: freq, amount, firstPayDate: saveDate, overwriteManual: applyAll && kept > 0, fromMonth: from, link: target ? link : undefined, passive: side === "income" ? passive : undefined });
     setBusy(false);
     if (!r.ok) return setError(r.error);
     onSaved({ line: r.data.line, row: r.data.row }, r.data.keptManual);
@@ -266,6 +286,12 @@ export function EditForm({ line, row, auto, categories, links, linkedCount, defa
   return (
     <form onSubmit={submit} className="stack" style={{ gap: 14 }} noValidate>
       <div className="field"><label htmlFor={`${id}-n`}>{e.name}</label><input id={`${id}-n`} className="input" type="text" maxLength={80} value={name} onChange={(x) => setName(x.target.value)} /></div>
+      {freq === "custom" ? null : (
+        <div className="field"><label htmlFor={`${id}-d`}>{SM[locale].payQuestion}{dayRequired ? " *" : ""}</label>
+          <input id={`${id}-d`} className="input" type="date" value={date} onChange={(x) => setDate(x.target.value)} aria-required={dayRequired} aria-describedby={`${id}-dh`} />
+          <span id={`${id}-dh`} className="hint">{dayRequired ? SM[locale].payFixedHint : SM[locale].payOptionalHint}</span>
+        </div>
+      )}
       <div className="field"><label htmlFor={`${id}-c`}>{e.category}</label>
         <select id={`${id}-c`} className="select" value={catId} onChange={(x) => setCatId(x.target.value)} aria-describedby={locked || side !== line.kind ? `${id}-side` : undefined}>
           {(["expense", "income"] as const).map((k) => (
@@ -284,7 +310,6 @@ export function EditForm({ line, row, auto, categories, links, linkedCount, defa
       {freq === "custom" ? <p className="small muted">{e.customHint}</p> : (
         <div className={css.pair}>
           <div className="field"><label htmlFor={`${id}-a`}>{e.amount}</label><input id={`${id}-a`} className="input input-money" type="text" inputMode="decimal" autoComplete="off" value={amount} onChange={(x) => setAmount(x.target.value)} placeholder={m.add.amountPh} /></div>
-          <div className="field"><label htmlFor={`${id}-d`}>{freq === "once" ? e.dateOnce : e.date}</label><input id={`${id}-d`} className="input" type="date" value={date} onChange={(x) => setDate(x.target.value)} /></div>
         </div>
       )}
       {recalc ? (
@@ -293,7 +318,7 @@ export function EditForm({ line, row, auto, categories, links, linkedCount, defa
         </div>
       ) : null}
       {side === "income" ? <PassiveField id={`${id}-p`} checked={passive} onChange={setPassive} label={m.add.passive} /> : null}
-      {line.kind === "expense" && side === "expense" ? <TypeField line={line} auto={auto} m={m} onType={onType} onError={setError} /> : null}
+      {line.kind === "expense" && side === "expense" ? <TypeField line={line} auto={auto} m={m} onType={(i, f) => { setFixedNow(f); onType(i, f); }} onError={setError} /> : null}
       {kept > 0 ? (
         <div className={css.notice} role="status">
           <span>{kept === 1 ? e.manualOne : fill(e.manual, { n: kept })}</span>

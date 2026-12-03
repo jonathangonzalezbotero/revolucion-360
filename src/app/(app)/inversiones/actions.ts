@@ -9,7 +9,7 @@ import { loadPlan, must } from "@/server/data";
 import { createLine } from "@/server/plan-write";
 import { touchWeek, tryBadge } from "@/server/rewards";
 import type { Session } from "@/server/session";
-import { ASSET_COLS, OP_COLS, pricePatch, toOp, toState, untyped, type AssetRow, type OpRow } from "./lib";
+import { ASSET_COLS, OP_COLS, initialBuy, pricePatch, toOp, toState, untyped, type AssetRow, type OpRow } from "./lib";
 import { M } from "./messages";
 
 const PATHS = ["/inversiones", "/inicio"];
@@ -40,7 +40,7 @@ export async function createAsset(input: unknown) {
  * El modo (por unidades o por saldo) se fija al crearlo: cambiar el tipo no cambia cómo se calculan sus operaciones.
  */
 export async function updateAsset(input: unknown) {
-  return run({ revalidate: [...PATHS, "/plan"] }, async (s) => {
+  return run<string | null>({ revalidate: [...PATHS, "/plan"] }, async (s) => {
     const m = M[s.locale];
     const p = z.object({
       id: Id, name: Text(80).min(1), kind: z.enum(ASSET_KINDS), platform: Text(80).default(""), belonging: z.boolean().optional(),
@@ -76,7 +76,7 @@ export async function updateAsset(input: unknown) {
       // Se suma sola desde hoy: lo de antes ya lo registraste tú (nunca dos veces).
       ...(changed ? { recurring_from: lineId ? s.today : null } : {}),
     }).eq("id", asset.id).select("id")) as unknown[];
-    return rows.length ? ok(undefined) : fail(s.t.errors.notFound);
+    return rows.length ? ok(lineId) : fail(s.t.errors.notFound);
   });
 }
 
@@ -162,5 +162,35 @@ export async function removeOperation(input: unknown) {
     }
     const rows = must(await db(s).from("asset_operations").update({ deleted_at: new Date().toISOString() }).eq("id", op.id).is("deleted_at", null).select("id")) as unknown[];
     return rows.length ? ok(undefined) : fail(s.t.errors.notFound);
+  });
+}
+
+/**
+ * "Has puesto" de un activo por saldo que se creó sin la compra inicial: crea una compra manual.
+ * Solo si no tiene operaciones (si ya tiene, lo puesto sale de ellas y no se reescriben).
+ */
+export async function setInitialInvested(input: unknown) {
+  return run({ revalidate: [...PATHS, "/patrimonio", "/libertad"] }, async (s) => {
+    const m = M[s.locale];
+    const p = z.object({ id: Id, amount: z.string().max(40) }).safeParse(input);
+    if (!p.success) return fail(m.errAmount);
+    const asset = await loadAsset(s, p.data.id);
+    if (!asset) return fail(s.t.errors.notFound);
+    const ops = must(await db(s).from("asset_operations").select("id").eq("asset_id", asset.id).is("deleted_at", null).limit(1)) as unknown[];
+    const r = initialBuy({ byUnits: asset.by_units, opsCount: ops.length, amountCents: parseMoney(p.data.amount), createdAt: asset.created_at, today: s.today, timezone: s.profile.timezone || "Australia/Sydney", priceDate: asset.price_date });
+    if (!r.ok) return fail(r.reason === "ops" ? m.errHasOps : r.reason === "units" ? s.t.errors.generic : m.errAmount);
+    const inserted = must(await db(s).from("asset_operations").insert({
+      user_id: s.userId, asset_id: asset.id, date: r.date, kind: "buy", amount_cents: r.amountCents, source: "manual", quantity: null, unit_price_cents: null,
+    }).select("id")) as { id: string }[];
+    // Doble envío (dos pestañas o un reintento): sin migración no hay índice único, así que se revisa después de insertar.
+    // Gana la compra inicial más antigua; esta se oculta (deleted_at). Limitación: dos inserts casi simultáneos con el mismo
+    // created_at se desempatan por id, y una operación manual ajena entre ambos se contaría como "inicial".
+    const mine = inserted[0]?.id;
+    if (mine) {
+      const all = must(await db(s).from("asset_operations").select("id").eq("asset_id", asset.id).eq("kind", "buy").eq("source", "manual").is("quantity", null).is("deleted_at", null).order("created_at").order("id")) as { id: string }[];
+      if (all.length > 1 && all[0].id !== mine) must(await db(s).from("asset_operations").update({ deleted_at: new Date().toISOString() }).eq("id", mine).select("id"));
+    }
+    await touchWeek(s);
+    return ok(undefined);
   });
 }

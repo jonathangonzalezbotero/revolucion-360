@@ -92,7 +92,11 @@
 .lfPicks { display: flex; flex-wrap: wrap; gap: 8px; }
 .lfGoal { font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); border: 1.5px solid var(--tinta); background: var(--blanco); color: var(--tinta); }
 .lfNo { font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--gris); }
-@media (max-width: 899px) { .leftover { padding: 16px; } .lfTitle { font-size: 16px; } }
+.retoInv { width: 100%; box-sizing: border-box; background: var(--blanco); border: 1px solid var(--linea); border-radius: var(--r-xl); padding: 20px 24px; display: flex; gap: 16px; align-items: flex-start; text-align: left; }
+.retoImg { flex: none; border-radius: 16px; }
+.retoBody { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1; }
+.retoCard { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--r-lg, 14px); background: var(--amarillo-suave); border: 1px solid var(--amarillo-borde); }
+@media (max-width: 899px) { .leftover, .retoInv { padding: 16px; } .lfTitle { font-size: 16px; } .retoImg { width: 48px; height: 48px; } }
 
 .h3 { font-size: 16px; font-weight: 600; margin: 6px 0 0; }
 .nwLine { font-size: 18px; line-height: 1.4; color: var(--tinta); }
@@ -102,3 +106,9 @@
 .nwTrack { height: 14px; border-radius: var(--r-pill); background: var(--linea-2); overflow: hidden; }
 .nwFill { display: block; height: 100%; border-radius: var(--r-pill); background: var(--gris-5); }
 .nwFillNow { background: var(--amarillo); }
+
+.spendRow { display: grid; grid-template-columns: minmax(80px, 140px) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 14px; }
+.spendName { color: var(--tinta); overflow-wrap: anywhere; }
+.spendFill { display: block; height: 100%; border-radius: var(--r-pill); background: var(--gris-5); }
+.spendRow[data-over="true"] .spendFill { background: var(--rojo); }
+@media (max-width: 899px) { .spendRow { grid-template-columns: minmax(0, 1fr) auto; } .spendRow .nwTrack { grid-column: 1 / -1; order: 3; } }

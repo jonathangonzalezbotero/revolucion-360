@@ -44,7 +44,8 @@ export type ActiveView = {
   /** Comodines que le quedan (0 en los que cuenta la app). */
   wildLeft: number;
 };
-export type AvailableView = { challengeId: string; title: string; who: string; how: string; img: string; start: string; prize: string };
+/** `categories`: palabras de categoría del reto (vacío = para cualquiera; la invitación del Cierre las usa). */
+export type AvailableView = { challengeId: string; title: string; who: string; how: string; img: string; start: string; prize: string; categories: string[] };
 export type FinishedView = { memberId: string; title: string; detail: string; points: number };
 export type BoardView = { memberId: string; title: string; on: boolean; rows: { pos: number; name: string; days: string; me: boolean }[] };
 /** Reto de la comunidad: fecha fija, publicado, que aún no termina. `people` ya viene listo ("1,240 personas participando") o "" si son menos de 10. */
@@ -82,16 +83,19 @@ const progressText = (m: RetosMessages, c: ChallengeRow, count: number) =>
 export async function loadRetos(s: Session, opts: { board?: boolean } = {}): Promise<RetosData | null> {
   const m = M[s.locale];
   const db = raw(s);
-  const [chRes, memRes, infoRes] = await Promise.all([
+  const [chRes, memRes, infoRes, catRes] = await Promise.all([
     db.rpc("challenge_list"), // retos publicados para la persona (o en los que estuvo), sin columnas privadas
     db.from("challenge_members").select("id, challenge_id, start_on, status, show_on_board, joined_at").eq("user_id", s.userId).order("joined_at", { ascending: false }),
     db.rpc("challenge_info"),
+    db.rpc("challenge_categories"), // migración 047; si aún no está, los retos quedan sin categoría (para cualquiera)
   ]);
   if (notReady(chRes.error) || notReady(memRes.error) || notReady(infoRes.error)) return null;
   const challenges = must(chRes) as ChallengeRow[];
   const members = must(memRes) as MemberRow[];
   const info = new Map((must(infoRes) as InfoRow[]).map((r) => [r.challenge_id, r]));
   const byId = new Map(challenges.map((c) => [c.id, c]));
+  if (catRes.error && !notReady(catRes.error)) console.error("[retos] categorías", catRes.error.code ?? "");
+  const catsOf = new Map(catRes.error ? [] : ((catRes.data ?? []) as { challenge_id: string; categories: string[] | null }[]).map((r) => [r.challenge_id, r.categories ?? []]));
   const marks = members.length
     ? await fetchAll<MarkRow>((a, b) => db.from("challenge_marks").select("member_id, key, day, state").eq("user_id", s.userId).order("member_id").order("key").range(a, b))
     : [];
@@ -157,6 +161,7 @@ export async function loadRetos(s: Session, opts: { board?: boolean } = {}): Pro
       challengeId: c.id, title: c.title, who: whoText(m, c, info.get(c.id)), how: howText(m, c), img: imageSrc(c.image),
       start: c.starts_on ? rangeLabel(c.starts_on, c.days, s.locale, m) : m.startOpen,
       prize: prizeText(m, c.points, c.badge_name, s.config.gamification),
+      categories: catsOf.get(c.id) ?? [],
     }));
 
   // Tabla del grupo: el primer reto activo (o terminado) que la tiene encendida. Si ya no puede seguir en él (cambió de

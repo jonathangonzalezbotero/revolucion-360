@@ -4,9 +4,9 @@ import { fill } from "@/i18n";
 import { Icon } from "@/components/ui/Icon";
 import { ToastProvider } from "@/components/ui/client";
 import type { Session } from "@/server/session";
-import { SideLink, TabLink, TabSoon } from "./NavLink";
+import { CenterLink, SideLink, TabLink, TabSoon } from "./NavLink";
 import { NAV_M, TOUR_M } from "./messages";
-import { GROUP_HOME, TAB_PATHS, flowHref, flowTabs, learnHref, learnState, patrimonioState, retosState, type FlowKey, type MenuState } from "./nav-lib";
+import { TAB_PATHS, centerButton, flowHref, flowTabs, learnState, patrimonioState, retosState, sideFlowKeys, type FlowKey, type MenuState } from "./nav-lib";
 import css from "./nav.module.css";
 import { Tour } from "./Tour";
 import { TopBar } from "./TopBar";
@@ -36,22 +36,22 @@ export async function AppShell({ s, children }: { s: Session; children: React.Re
   // Recorrido general: solo cuentas activas que pueden escribir (nunca sin activar ni en solo lectura; /admin no usa AppShell).
   const tourOn = s.active && s.canEdit && s.profile.onboardingStep === "done";
 
-  // Menú lateral: cada grupo lista solo lo que admin no apagó. Resumen sigue a Cuentas; Libertad financiera, a Inversiones; Retos, a Metas.
+  // Menú lateral: cada grupo lista solo lo que admin no apagó. Resumen sigue a Cuentas; Libertad financiera, a Inversiones; Retos (dentro de Patrimonio, después de Metas), a Metas.
   const flowKeys = flowTabs(menu);
-  const flow = flowKeys.map((k): Item => ({ key: k, href: "/" + k, icon: FLOW_ICON[k], label: t.nav[k], state: menu[k], tour: k === "cierre" ? "cierre" : undefined }));
+  const center = centerButton(s.profile.movLevel, menu.plan === "on", s.canEdit, menu.movimientos === "on");
+  const flow = sideFlowKeys(menu, s.profile.movLevel).map((k): Item => ({ key: k, href: "/" + k, icon: FLOW_ICON[k], label: t.nav[k], state: menu[k], tour: k === "cierre" ? "cierre" : undefined }));
   if (flow[0] && flow[0].tour !== "cierre") flow[0].tour = "flujo";
-  if (flow.length > 0) flow.unshift({ key: "resumen", href: GROUP_HOME.flujo, icon: "bars", label: n.resumen, state: "on" });
   const wealth = ([
     { key: "resumen", href: "/patrimonio", icon: "bars", label: n.resumen, state: menu.cuentas, tour: "patrimonio" },
     { key: "cuentas", href: "/cuentas", icon: "wallet", label: t.nav.cuentas, state: menu.cuentas },
     { key: "metas", href: "/metas", icon: "target", label: t.nav.metas, state: menu.metas },
+    { key: "retos", href: "/retos", icon: "flame", label: t.nav.retos, state: retosState(menu) },
     { key: "deudas", href: "/deudas", icon: "receipt", label: t.nav.deudas, state: menu.deudas },
     { key: "inversiones", href: "/inversiones", icon: "trend", label: t.nav.inversiones, state: menu.inversiones },
     { key: "libertad", href: "/libertad", icon: "compass", label: n.libertad, state: menu.inversiones },
   ] satisfies Item[]).filter((i) => i.state !== "off");
   const learn = ([
     { key: "academia", href: "/academia", icon: "cap", label: t.nav.academia, state: menu.academia },
-    { key: "retos", href: "/retos", icon: "flag", label: t.nav.retos, state: retosState(menu) },
   ] satisfies Item[]).filter((i) => i.state !== "off");
   const groups: { title: string; items: Item[] }[] = [
     { title: n.flujo, items: flow }, { title: n.patrimonio, items: wealth }, { title: n.aprender, items: learn },
@@ -71,7 +71,11 @@ export async function AppShell({ s, children }: { s: Session; children: React.Re
               <Image src="/brand/logo-360.webp" alt="Revolución 360 · Revolución del Dinero" width={900} height={219} priority style={{ height: 38, width: "auto", maxWidth: "100%", objectFit: "contain", objectPosition: "left center" }} />
             </Link>
           </div>
-          {s.config.menu.movimientos === "on" && s.canEdit ? (
+          {center.key === "hoy" ? (
+            <Link href="/hoy" data-tour="registrar" className={css.register}>
+              <Icon name="check" size={18} stroke={2.2} />{n.hoy}
+            </Link>
+          ) : center.key === "registrar" ? (
             <Link href="/registrar" data-tour="registrar" className={css.register}>
               <Icon name="plus" size={18} stroke={2.2} />{n.registrar}
             </Link>
@@ -136,16 +140,17 @@ export async function AppShell({ s, children }: { s: Session; children: React.Re
           <TabLink href="/inicio" icon="home" label={t.nav.inicio} tour="inicio" />
           {flowTab && flowKeys.length > 0 ? (flowKeys.every((k) => menu[k] === "soon")
             ? <TabSoon icon="mov" label={n.flujo} soonLabel={t.nav.soon} />
-            : <TabLink href={GROUP_HOME.flujo} icon="mov" label={n.flujo} tour="flujo" match={[...TAB_PATHS.flujo]} />) : <span />}
+            : <TabLink href={flowTab} icon="mov" label={n.flujo} tour="flujo" match={[...TAB_PATHS.flujo]} />) : <span />}
           <div className={css.plusSlot}>
-            {s.config.menu.movimientos === "on" && s.canEdit ? <Link href="/registrar" data-tour="registrar" aria-label={n.registrarAria} className={css.plus}><Icon name="plus" size={26} stroke={2.2} /></Link> : null}
+            {center.key === "hoy" ? <CenterLink href="/hoy" icon="check" label={n.hoyAria} className={css.plus} />
+              : center.key === "registrar" ? <CenterLink href="/registrar" icon="plus" label={n.registrarAria} className={css.plus} /> : null}
           </div>
           {patTab === "off" ? <span /> : patTab === "soon" ? <TabSoon icon="bars" label={n.patrimonio} soonLabel={t.nav.soon} />
-            : <TabLink href="/patrimonio" icon="bars" label={n.patrimonio} tour="patrimonio" match={[...TAB_PATHS.patrimonio]} />}
+            : <TabLink href="/patrimonio" icon="bars" label={n.patrimonio} tour="patrimonio" dot={retos.pending && retosState(menu) !== "off"} dotLabel={n.patrimonioPending} match={[...TAB_PATHS.patrimonio]} />}
           {learnTab === "off" ? <span /> : learnTab === "soon" ? <TabSoon icon="cap" label={n.aprender} soonLabel={t.nav.soon} />
-            : <TabLink href={learnHref(menu.academia)} icon="cap" label={n.aprender} dot={retos.pending} dotLabel={n.aprenderPending} match={[...TAB_PATHS.aprender]} />}
+            : <TabLink href="/academia" icon="cap" label={n.aprender} match={[...TAB_PATHS.aprender]} />}
         </nav>
-        {tourOn ? <Tour m={TOUR_M[s.locale]} stops={tourStops(menu)} autoStart={!tourSeen(s.profile.prefs)} /> : null}
+        {tourOn ? <Tour m={center.key === "hoy" ? { ...TOUR_M[s.locale], stops: { ...TOUR_M[s.locale].stops, registrar: TOUR_M[s.locale].stops.hoy } } : TOUR_M[s.locale]} stops={tourStops(menu)} autoStart={!tourSeen(s.profile.prefs)} /> : null}
       </div>
     </ToastProvider>
   );

@@ -278,6 +278,7 @@ export function Welcome({ m, created, canEdit, readOnlyText, countries, mfaOn, .
                   ))}
                 </ul>
               ) : null}
+              <p className="small" style={{ margin: 0, color: "var(--oscuro-linea)", lineHeight: 1.5 }}>{m.done.modeNote}</p>
               {error ? <p role="alert" className={css.alert}>{error}</p> : null}
               <div className={css.twoCtas}>
                 <Link href="/asistente" className={css.cta} style={{ fontSize: 15 }}>{m.done.cta}</Link>

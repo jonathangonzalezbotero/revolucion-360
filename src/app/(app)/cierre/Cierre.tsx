@@ -9,9 +9,10 @@ import { formatDate, formatMoney, monthName, parseMoney, type Cents, type MoneyF
 import { decFromDb, mulToCents, parseUnitPrice } from "@/lib/engine/inversiones";
 import { closeMonth, reopenMonth, resolvePending, saveNext, undoPending, type CloseResult, type Undo } from "./actions";
 import css from "./cierre.module.css";
-import { adjustedNet, balanceGap, cardSigned, changedCells, livePatrimonio, moneyInput, networthChange, networthLine, type Deviation, type PendingOpt, type Period, type Snapshot, type Totals } from "./lib";
+import { adjustedNet, balanceGap, cardSigned, changedCells, livePatrimonio, moneyInput, networthChange, networthLine, type SpendRow, type Deviation, type PendingOpt, type Period, type Snapshot, type Totals } from "./lib";
 import type { CierreText } from "./messages";
 import { Leftover } from "./Leftover";
+import { RetoInvite, type RetoOffer } from "./RetoInvite";
 import { ILLU } from "@/lib/images";
 
 type Pending = { lineId: string; name: string; status: string; plannedCents: Cents; realCents: Cents; missingCents: Cents; opts: PendingOpt[] };
@@ -25,6 +26,8 @@ export type CierreProps = {
   /** "Dar por cerrado con $X" en el Plan anual: lo que te ahorraste en cada línea. */
   saved: { lineId: string; name: string; savedCents: Cents }[];
   compare: { plan: Totals; real: Totals; devs: Deviation[] };
+  /** En qué se te fue la plata: top 5 de gasto y la que más se pasó del plan. */
+  spend: { rows: SpendRow[]; topOver: SpendRow | null };
   adjust: { year: number; month: number; income: Cents; lines: { lineId: string; name: string; cents: Cents }[] };
   /** Activos de Inversiones: por unidades se escribe el precio por unidad de hoy; por saldo, el saldo de hoy. `note`: último dato escrito. */
   investments: { id: string; name: string; byUnits: boolean; note: string; baseCents: Cents; /** unidades que tienes (texto de la base); null si es por saldo */ qty: string | null }[];
@@ -37,6 +40,8 @@ export type CierreProps = {
   /** Último patrimonio guardado antes de este mes; null = primer cierre. */
   prevNetworth: { month: number; totalCents: Cents; label: string } | null;
   leftover: { goals: { id: string; name: string }[]; decided: boolean; closedCents: Cents };
+  /** Reto que se invita a empezar al cerrar (null = sin invitación). */
+  reto: RetoOffer | null;
 };
 
 export function Cierre(p: CierreProps) {
@@ -81,6 +86,7 @@ export function Cierre(p: CierreProps) {
           {result.community !== null && result.community > 0 ? <p className={css.successText}>{fill(m.communityLine, { n: result.community, month: rLower })}</p> : null}
           {p.canEdit && !p.leftover.decided && result.leftoverCents > 0
             ? <Leftover lf={{ year: result.year, month: result.month, monthLabel: rLower, cents: result.leftoverCents, goals: p.leftover.goals }} fmt={fmt} m={m} /> : null}
+          {p.reto ? <RetoInvite reto={p.reto} next={rNext} over={p.spend.topOver} fmt={fmt} m={m} /> : null}
           <div className={css.ctas}>
             <Link href="/patrimonio" className={css.ctaMain}>{m.seeNw}</Link>
             <Link href="/inicio" className={css.ctaAlt}>{m.backHome}</Link>
@@ -133,6 +139,7 @@ export function Cierre(p: CierreProps) {
           ) : null}
           {p.canEdit && !p.leftover.decided && p.leftover.closedCents > 0
             ? <Leftover lf={{ year: p.period.year, month: p.period.month, monthLabel: p.lower, cents: p.leftover.closedCents, goals: p.leftover.goals }} fmt={fmt} m={m} /> : null}
+          {p.reto ? <RetoInvite reto={p.reto} next={p.nextLower} over={p.spend.topOver} fmt={fmt} m={m} /> : null}
           <Link href={p.links.monthPlan} className="link small" style={{ fontWeight: 600 }}>{fill(m.planLink, { month: p.lower })}</Link>
           {p.canEdit ? (
             <div className="banner" style={{ alignItems: "center" }}>
@@ -319,6 +326,22 @@ export function Cierre(p: CierreProps) {
               <span className={`num ${css.v2}`} style={{ color: p.compare.real.net < 0 ? "var(--rojo)" : "var(--tinta)" }}>{money(p.compare.real.net)}</span>
               <span className="xs muted">{fill(m.inOut, { in: money(p.compare.real.income), out: money(p.compare.real.expense) })}</span>
             </div>
+          </div>
+          <div className={css.rows}>
+            <h3>{fill(m.spendTitle, { month: p.lower })}</h3>
+            {p.spend.rows.length === 0 ? <div className={css.row}><span className="muted">{fill(m.spendEmpty, { month: p.lower })}</span></div> : (
+              <>
+                {p.spend.topOver ? <p className={css.overTxt}><strong>{fill(m.spendOver, { name: p.spend.topOver.name, amount: money(p.spend.topOver.diffCents) })}</strong></p> : null}
+                {p.spend.rows.map((r) => (
+                  <div key={r.id} className={css.spendRow} data-over={p.spend.topOver?.id === r.id}>
+                    <span className={css.spendName}>{r.name}</span>
+                    <span className={css.nwTrack}><span className={css.spendFill} style={{ width: `${Math.max(2, Math.min(100, Math.round((r.realCents / p.spend.rows[0].realCents) * 100)))}%` }} /></span>
+                    <span className="num">{money(r.realCents)} · {fill(m.spendPct, { pct: r.pct })}</span>
+                  </div>
+                ))}
+              </>
+            )}
+            <Link href="/analisis" className="xs">{m.spendMore}</Link>
           </div>
           <div className={css.rows}>
             <h3>{m.deviationTitle}</h3>

@@ -71,7 +71,11 @@ main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),
       <div style="display: flex; flex-direction: column; gap: 8px; max-width: 620px"><span style="font-size: 13px; color: #5F6359">En resumen</span><p style="margin: 0; font-size: 22px; font-weight: 600; line-height: 1.4">Tu flujo de caja es positivo cada mes, pero casi nada queda <span style="color: #B4441C">ahorrado o invertido</span>. Tu mayor oportunidad está ahí.</p></div>
       <div style="display: flex; gap: 10px"><span style="font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: 999px; background: #E3F1E8; color: #1E5A3F">1 bien</span><span style="font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: 999px; background: #FDF1DE; color: #7A4A0C">2 atención</span><span style="font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: 999px; background: #FBEBD8; color: #8A4B12">1 prioridad</span></div>
     </section>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px"><article style="background: #FFFFFF; border-radius: 14px; border: 1px solid #E6E4DC; padding: 22px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px"><article style="background: #FFFFFF; border-radius: 14px; border: 1px solid #E6E4DC; padding: 22px; display: flex; gap: 14px; align-items: flex-start">
+          <span aria-hidden="true" style="width: 42px; height: 42px; border-radius: 12px; background: #E5F2EA; display: flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 8px"><h3 style="margin: 0; font-size: 16px; font-weight: 600">Fondo de emergencia</h3><p style="margin: 0; font-size: 14px; color: #3A3D36; line-height: 1.55">Sigue armando tu fondo: tienes <strong class="num">$100</strong> de <strong class="num">~$7,269</strong> (3 meses de básicos).</p><a href="Metas.dc.html" style="align-self: flex-start; text-decoration: none; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 16px; border-radius: 12px; background: #141612; color: #FFFFFF; display: inline-flex; align-items: center">Aportar a tu fondo ›</a></div>
+        </article>
+<article style="background: #FFFFFF; border-radius: 14px; border: 1px solid #E6E4DC; padding: 22px; display: flex; flex-direction: column; gap: 10px">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><h3 style="margin: 0; font-size: 15px; font-weight: 600">Flujo de caja del mes</h3><span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #E3F1E8; color: #1E5A3F; white-space: nowrap">Bien</span></div>
           <div style="display: flex; align-items: baseline; gap: 8px"><span class="num big" style="font-size: 34px; font-weight: 600; letter-spacing: -0.03em">10.2%</span><span style="font-size: 13px; color: #5F6359">de lo que entra</span></div>
           <span style="font-size: 12px; color: #5F6359">Referencia general: 10% o más</span>
@@ -131,7 +135,7 @@ main>*:nth-child(2),.mb>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3),
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1750}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = { v: 'lead' }; }
   renderVals() {

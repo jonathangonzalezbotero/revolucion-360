@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueToPay, firstName, goalProgress, incomeToday, isHiddenToday, perDay, yearSeries } from "@/app/(app)/inicio/lib";
+import { dueToPay, firstName, goalProgress, incomeToday, isHiddenToday, monthProgress, nextAction, perDay, yearSeries } from "@/app/(app)/inicio/lib";
 import type { MonthAvailable } from "@/lib/engine/habito";
 
 const ok = (remainingCents: number, daysLeft: number): MonthAvailable => ({ state: "ok", remainingCents, daysLeft, budgetCents: remainingCents, spentCents: 0 });
@@ -102,4 +102,31 @@ describe("yearSeries (meses antes de empezar)", () => {
     expect(r.points[5]).toMatchObject({ before: false, counted: true });
     expect(r.total.net).toBe(1_200_00);
   });
+});
+
+describe("nextAction (Inicio mensual)", () => {
+  const today = "2026-12-03";
+  const due = (lineId: string, date: string) => ({ lineId, name: lineId, amountCents: 100_00, date });
+  const inc = [{ lineId: "sueldo", name: "sueldo", amountCents: 900_00 }];
+  const up = { name: "luz", date: "2026-12-15", amountCents: 50_00 };
+  it("vencido gana a hoy y a ingreso, y el más viejo va primero", () => {
+    const r = nextAction({ due: [due("hoy", today), due("tarde2", "2026-12-02"), due("tarde1", "2026-12-01")], income: inc, upcoming: up, today });
+    expect(r).toMatchObject({ kind: "pay", when: "late", lineId: "tarde1" });
+  });
+  it("hoy gana a ingreso", () => {
+    expect(nextAction({ due: [due("hoy", today)], income: inc, upcoming: up, today })).toMatchObject({ kind: "pay", when: "today", lineId: "hoy" });
+  });
+  it("ingreso cuando no hay pagos pendientes", () => {
+    expect(nextAction({ due: [], income: inc, upcoming: up, today })).toMatchObject({ kind: "income", lineId: "sueldo" });
+  });
+  it("todo al día con lo próximo, o sin nada próximo", () => {
+    expect(nextAction({ due: [], income: [], upcoming: up, today })).toEqual({ kind: "clear", next: up });
+    expect(nextAction({ due: [], income: [], upcoming: null, today })).toEqual({ kind: "clear", next: null });
+  });
+});
+
+describe("monthProgress", () => {
+  it("falta y porcentaje", () => expect(monthProgress(504_300, 252_150)).toEqual({ leftCents: 252_150, percent: 50 }));
+  it("nunca negativo ni sobre 100", () => expect(monthProgress(100, 300)).toEqual({ leftCents: 0, percent: 100 }));
+  it("sin gasto planeado: nada que marcar", () => expect(monthProgress(0, 0)).toEqual({ leftCents: 0, percent: 100 }));
 });

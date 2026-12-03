@@ -4,7 +4,7 @@ import type { Category } from "@/server/data";
 import { M } from "../src/app/(app)/plan/messages";
 import {
   flowText, passiveFor, adjacentMonth, buildGroups, cellText, clampYear, compactNet, firstWeekday, inRange, lineShape, manualCount, monthHref, monthState,
-  negativeMonths, canMarkCell, flowFrom, isBeforeStart, planStartMonth, parseCell, patchCell, planHref, sharePct, shouldCloseActive, toCellState, toPlanCells, type LineLite,
+  payDateLabel, payDatesText, missingToMark, projectionWarning, negativeMonths, canMarkCell, flowFrom, isBeforeStart, planStartMonth, parseCell, patchCell, planHref, sharePct, shouldCloseActive, toCellState, toPlanCells, type LineLite,
 } from "../src/app/(app)/plan/lib";
 
 const cat = (id: string, kind: Category["kind"], sort: number): Category => ({ id, name: id, kind, color: "#141612", isBasic: false, sort });
@@ -268,7 +268,7 @@ describe("plan: ingreso pasivo y flujo de caja", () => {
     expect(flowText(0, fmt)).toBe("$0");
   });
   it("los textos de flujo ya no dicen te sobra / te falta", () => {
-    expect(JSON.stringify(M)).not.toMatch(/Te sobra|Te falta|te sobra|Left over|Short this year/);
+    expect(JSON.stringify(M)).not.toMatch(/Te sobra|Te falta(?! marcar)|te sobra|Left over|Short this year/);
     expect(M.es.totals.net).toBe("Flujo de caja del año");
     expect(M.es.grid.net).toBe("Flujo de caja");
     expect(M.en.grid.net).toBe("Cash flow");
@@ -316,6 +316,12 @@ describe("meses antes de empezar", () => {
     expect(f.months[0].net).toBe(60000); // se calcula igual (para mostrarlo en gris)
     for (let m = 1; m <= 11; m++) expect(isBeforeStart(m, 12, f.counted)).toBe(true);
     expect(isBeforeStart(12, 12, f.counted)).toBe(false);
+  });
+  it("nota 'Antes de empezar': plan iniciado en noviembre, diciembre NO es anterior; octubre sí", () => {
+    const f = flowFrom(ls, [...sueldo, ...gasto], 11);
+    expect(isBeforeStart(12, 11, f.counted)).toBe(false);
+    expect(isBeforeStart(11, 11, f.counted)).toBe(false);
+    expect(isBeforeStart(10, 11, f.counted)).toBe(true);
   });
   it("inicio en enero: cuenta el año completo", () => {
     const f = flowFrom(ls, [...sueldo, ...gasto], 1);
@@ -368,5 +374,59 @@ describe("ingreso recibido", () => {
       expect(M[l].totals.netFrom).toContain("{month}");
     }
     expect(M.es.mes.extraNote.income.fortnightly).toBe("{month} tiene {n} pagos de {name} (te pagan cada 2 semanas).");
+  });
+});
+
+describe("plan móvil: aviso de proyección", () => {
+  const nets = (xs: number[]) => xs.map((net) => ({ net, counted: true }));
+  it("avisa del primer mes futuro con flujo negativo, no del actual ni de los pasados", () => {
+    const m = nets([-5, -5, 100, -34000, 50, -10, 0, 0, 0, 0, 0, -1]);
+    // estamos en marzo de 2027 (mes 3): enero y febrero ya pasaron, marzo es el actual
+    expect(projectionWarning(m, 2027, 2027, 3)).toEqual({ month: 4, missingCents: 34000 });
+    expect(projectionWarning(m, 2027, 2027, 4)).toEqual({ month: 6, missingCents: 10 });
+  });
+  it("no avisa si ningún mes futuro es negativo, y cero no es negativo", () => {
+    expect(projectionWarning(nets([-1, 0, 0, 5, 5, 5, 5, 5, 5, 5, 5, 5]), 2027, 2027, 1)).toBeNull();
+    expect(projectionWarning(nets(Array(12).fill(-9)), 2027, 2027, 12)).toBeNull();
+  });
+  it("un año pasado nunca avisa; un año por venir los mira todos; los meses que no cuentan se saltan", () => {
+    const m = nets(Array(12).fill(-9));
+    expect(projectionWarning(m, 2026, 2027, 1)).toBeNull();
+    expect(projectionWarning(m, 2028, 2027, 6)?.month).toBe(1);
+    const skip = m.map((x, i) => ({ ...x, counted: i >= 4 }));
+    expect(projectionWarning(skip, 2028, 2027, 6)?.month).toBe(5);
+  });
+});
+
+describe("plan móvil: fecha bajo el concepto", () => {
+  const L = (kind: "income" | "expense", frequency: LineLite["frequency"], firstPayDate: string | null) => ({ ...line("a", "hogar", kind), frequency, firstPayDate: firstPayDate as LineLite["firstPayDate"] });
+  const tpl = { arrives: M.es.mobile.arrives, due: M.es.mobile.due };
+  const tplEn = { arrives: M.en.mobile.arrives, due: M.en.mobile.due };
+  it("un solo pago: ingreso 'Llega el', gasto 'Vence el'", () => {
+    expect(payDateLabel(L("income", "monthly", "2026-01-03"), 2026, 12, "es", tpl)).toBe("Llega el 3 dic");
+    expect(payDateLabel(L("expense", "monthly", "2026-01-05"), 2026, 12, "es", tpl)).toBe("Vence el 5 dic");
+    expect(payDateLabel(L("income", "monthly", "2026-01-03"), 2026, 12, "en", tplEn)).toBe("Arrives Dec 3");
+    expect(payDateLabel(L("expense", "monthly", "2026-01-05"), 2026, 12, "en", tplEn)).toBe("Due Dec 5");
+  });
+  it("varios pagos en el mes: lista de días", () => {
+    expect(payDateLabel(L("income", "fortnightly", "2026-12-03"), 2026, 12, "es", tpl)).toBe("Llega el 3, 17 y 31 dic");
+    expect(payDatesText(L("expense", "weekly", "2026-12-04"), 2026, 12, "es")).toBe("4, 11, 18 y 25 dic");
+    expect(payDatesText(L("income", "fortnightly", "2026-12-03"), 2026, 12, "en")).toBe("Dec 3, 17 and 31");
+  });
+  it("sin fecha, o sin pago ese mes: nada", () => {
+    expect(payDateLabel(L("expense", "monthly", null), 2026, 12, "es", tpl)).toBeNull();
+    expect(payDateLabel(L("expense", "once", "2026-03-04"), 2026, 12, "es", tpl)).toBeNull();
+  });
+  it("mensual el 31 en un mes corto cae al último día", () => {
+    expect(payDatesText(L("expense", "monthly", "2026-01-31"), 2026, 2, "es")).toBe("28 feb");
+  });
+});
+
+describe("plan móvil: te falta marcar", () => {
+  it("pendiente cuenta entero, con abonos lo que falta, pagado nada", () => {
+    expect(missingToMark(18000, "pending", 18000)).toBe(18000);
+    expect(missingToMark(18500, "partial", 12500)).toBe(12500);
+    expect(missingToMark(18500, "paid_manual", 0)).toBe(0);
+    expect(missingToMark(18500, "paid", 0)).toBe(0);
   });
 });

@@ -9,6 +9,7 @@ import { inheritTags, watchTotals } from "@/lib/engine/registro";
 import { MAX_WATCHED } from "../analisis/lib";
 import { Watches, type WatchItem } from "./Watches";
 import { requireUser } from "@/server/session";
+import { FlowTabs } from "@/components/shell/FlowTabs";
 import { Detail, type Period } from "./Detail";
 import { buildRows, canGoNext, goalTakesTxs, isFutureMonth, monthTitle, movHref, scheduledInMonth, shiftMonth, STATES, type Filter, type Query, type RecFrequency, type StateFilter } from "./lib";
 import { M } from "./messages";
@@ -33,6 +34,7 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
   if (s.config.menu.movimientos === "soon") {
     return (
       <main className="page">
+        <FlowTabs s={s} active="gastos" />
         <PageHeader title={m.title} />
         <Empty icon="mov" title={m.soon.title} text={m.soon.text}><Link href="/inicio" className="btn btn-secondary btn-sm">{m.soon.cta}</Link></Empty>
       </main>
@@ -158,6 +160,7 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
 
   return (
     <main className="page">
+      <FlowTabs s={s} active="gastos" />
       <Detail future={future} header={{ title: m.title, eyebrow }} months={months} rows={rows} categories={cats} accounts={accs} linesByYear={linesByYear} period={period} years={years}
         initial={initial} lineName={lineName} query={query} flags={{ csv, recurring: true }} ctx={ctx} goals={goals} goalChoice={goalChoice}
         tools={{

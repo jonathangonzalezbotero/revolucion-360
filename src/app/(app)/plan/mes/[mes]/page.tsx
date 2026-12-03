@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/Icon";
 import { formatDate, formatMoney, monthName, type LineStatus } from "@/lib/engine";
 import { loadMonthView, loadPlan, type MonthLine } from "@/server/data";
 import { requireUser } from "@/server/session";
+import { FlowTabs } from "@/components/shell/FlowTabs";
 import { adjacentMonth, clampYear, extraPays, flowFrom, flowText, isBeforeStart, monthHref, planHref, sharePct, toCellState } from "../../lib";
 import { M } from "../../messages";
 import css from "../../plan.module.css";
@@ -71,11 +72,13 @@ export default async function MesPage({ params, searchParams }: { params: Promis
     l.status === "partial" ? fill(t.missingAmt, { amount: money(l.missingCents) }) : l.status === "over" ? fill(t.overAmt, { amount: money(l.realCents - l.plannedCents) }) : null;
   const tappable = (l: MonthLine) => s.canEdit && (l.status === "pending" || l.status === "paid_manual");
   const byTx = (l: MonthLine) => l.status === "paid" || l.status === "partial" || l.status === "over";
-  const real = (l: MonthLine) => (l.status === "pending" ? "—" : money(l.realCents));
+  // Pagos por fecha: un semanal/quincenal con algunos pagos marcados sigue pendiente, pero ya muestra lo marcado.
+  const real = (l: MonthLine) => (l.status === "pending" && l.realCents === 0 ? "—" : money(l.realCents));
   const progress = (l: MonthLine) => (l.plannedCents > 0 ? Math.min(1, l.realCents / l.plannedCents) : l.realCents > 0 ? 1 : 0);
 
   return (
     <main className="page">
+      <FlowTabs s={s} active="vsreal" />
       <header className="page-header only-desktop">
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <h1>{title}</h1>

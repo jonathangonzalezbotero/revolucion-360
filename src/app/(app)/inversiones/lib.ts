@@ -1,7 +1,7 @@
 // Inversiones: lectura de las tablas nuevas y formato. Los cálculos viven en src/lib/engine/inversiones.ts (con pruebas).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMissingTable } from "@/app/api/export/lib";
-import { formatMoney, parseMoney, type Cents, type ISODate, type MoneyFormat } from "@/lib/engine";
+import { addDays, formatMoney, parseMoney, todayIn, type Cents, type ISODate, type MoneyFormat } from "@/lib/engine";
 import { DEC_ONE, decFromDb, decToDb, formatDec, hasSubCent, parseUnitPrice, unitPriceToCents, type AssetKind, type AssetOp, type AssetState, type Dec, type OpKind } from "@/lib/engine/inversiones";
 
 /**
@@ -105,4 +105,27 @@ export const belongingByDefault = (kind: AssetKind): boolean => kind === "proper
 export function splitBelongings<T extends { belonging: boolean; valueCents: Cents }>(items: T[]): { invested: T[]; belongings: T[]; belongingsCents: Cents } {
   const invested = items.filter((i) => !i.belonging), belongings = items.filter((i) => i.belonging);
   return { invested, belongings, belongingsCents: belongings.reduce((s, i) => s + i.valueCents, 0) };
+}
+
+/** Plataformas rápidas del asistente (la última, "Otra", deja escribir el nombre). */
+export const PLATFORMS = ["Stake", "CommSec", "Binance", "Raiz", "Spaceship"] as const;
+/** ¿Esta plataforma es una de las rápidas? (si no, se muestra el campo de texto). */
+export const isPresetPlatform = (v: string): boolean => (PLATFORMS as readonly string[]).includes(v.trim());
+
+/**
+ * Regla de "Has puesto" en un activo por saldo: solo se crea la compra inicial si el activo no tiene operaciones.
+ * La fecha es la de creación del activo (nunca futura). Con operaciones, lo puesto sale de ellas: no se reescriben.
+ */
+export type InitialBuy = { ok: true; date: ISODate; amountCents: Cents } | { ok: false; reason: "units" | "ops" | "amount" };
+export function initialBuy(i: { byUnits: boolean; opsCount: number; amountCents: Cents | null; createdAt: string | null; today: ISODate; timezone?: string; priceDate?: ISODate | null }): InitialBuy {
+  if (i.byUnits) return { ok: false, reason: "units" };
+  if (i.opsCount > 0) return { ok: false, reason: "ops" };
+  if (i.amountCents === null || !Number.isFinite(i.amountCents) || i.amountCents <= 0) return { ok: false, reason: "amount" };
+  // Fecha de creación en la zona del usuario (no el día UTC del timestamp).
+  const parsed = i.createdAt ? new Date(i.createdAt) : null;
+  const created = parsed && !Number.isNaN(parsed.getTime()) ? todayIn(i.timezone || "UTC", parsed) : i.today;
+  let date = created > i.today ? i.today : created;
+  // Una compra del mismo día del saldo contaría como "después del saldo" y lo inflaría: va un día antes.
+  if (i.priceDate) { const before = addDays(i.priceDate, -1); if (before < date) date = before; }
+  return { ok: true, date, amountCents: i.amountCents };
 }

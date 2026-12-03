@@ -19,6 +19,7 @@ export const M = {
     // 2. Compara
     compareTitle: "Tu plan vs. lo que pasó", cashPlanned: "Flujo de caja planeado", cashReal: "Flujo de caja real", cashTitle: "Flujo de caja del mes: planeado vs real", cashflow: "Flujo de caja",
     nwTitle: "Tu patrimonio en {month}", nwUp: "Tu patrimonio subió {amount} en {month}", nwDown: "Tu patrimonio bajó {amount} en {month}", nwSame: "Tu patrimonio quedó igual en {month}", nwFirst: "Este es tu primer cierre: desde aquí verás cómo crece tu patrimonio.",
+    spendTitle: "En qué se te fue la plata en {month}", spendOver: "{name}: +{amount} sobre tu plan", spendPlan: "Plan {amount}", spendPct: "{pct}%", spendEmpty: "Aún no hay gastos en {month} para mostrar.", spendMore: "Ver el análisis completo ›",
     nwNote: "Cuentas + inversiones − deudas y tarjetas. Las metas no se suman aparte: su plata ya está en tus cuentas.", nwNow: "Tu patrimonio hoy", nwThis: "Este mes", nwPrev: "Mes anterior",
     inOut: "Entró {in} · salió {out}", inOutPlan: "Entra {in} · sale {out}",
     deviationTitle: "Donde más te desviaste", over: "+{amount} sobre el plan", under: "-{amount} bajo el plan", noDeviation: "Todo salió como lo planeaste.",
@@ -39,6 +40,10 @@ export const M = {
     // Flujo de caja positivo del mes: ¿a qué meta va? (Tú decides; "Ahora no" lo deja donde está)
     lfTitle: "Tu flujo de caja positivo de {month}:", lfText: "¿A qué meta lo mandas? Tú decides, también puedes dejarlo donde está.", notNow: "Ahora no",
     tLeftover: "{amount} van a \"{name}\".", tNotNow: "Listo, se quedan donde están.", tMilestone: "¡Llegaste al {pct}% de \"{name}\"!",
+    // Invitación a un reto al cerrar (solo si no tiene uno activo)
+    retoTitle: "¿Te animas a un reto en {next}?", retoHookOver: "Te pasaste {amount} en {name}. Un reto te ayuda a cambiar el hábito, no solo el número.",
+    retoHook: "Un reto corto te ayuda a que el próximo cierre te salga mejor.", retoPrize: "Premio:", retoJoin: "Me animo", retoOthers: "Ver otros retos ›",
+    retoJoined: "¡Listo! Estás en \"{name}\".", retoSee: "Ver mi reto ›",
     // Mes cerrado
     closedTitle: "{month} {year} ya está cerrado", closedOn: "Lo cerraste el {date}.", closedPlan: "Planeado", closedReal: "Real",
     balancesAt: "Saldos al cerrar",
@@ -64,6 +69,7 @@ export const M = {
     allClear: "Nothing pending in {month}. Everything in the plan got paid.", noPlanTitle: "You don't have a plan for {month} yet", noPlanText: "Build your plan and the close will show you what's pending.", noPlanCta: "Build your plan",
     compareTitle: "Your plan vs. what happened", cashPlanned: "Planned cash flow", cashReal: "Actual cash flow", cashTitle: "Cash flow this month: planned vs actual", cashflow: "Cash flow",
     nwTitle: "Your net worth in {month}", nwUp: "Your net worth rose {amount} in {month}", nwDown: "Your net worth fell {amount} in {month}", nwSame: "Your net worth stayed the same in {month}", nwFirst: "This is your first close: from here you'll see how your net worth grows.",
+    spendTitle: "Where your money went in {month}", spendOver: "{name}: +{amount} over your plan", spendPlan: "Plan {amount}", spendPct: "{pct}%", spendEmpty: "No spending in {month} to show yet.", spendMore: "See the full analysis ›",
     nwNote: "Accounts + investments − debts and cards. Goals aren't added separately: their money is already in your accounts.", nwNow: "Your net worth today", nwThis: "This month", nwPrev: "Previous month",
     inOut: "In {in} · out {out}", inOutPlan: "In {in} · out {out}",
     deviationTitle: "Where you drifted most", over: "+{amount} over plan", under: "-{amount} under plan", noDeviation: "Everything went as planned.",
@@ -79,6 +85,9 @@ export const M = {
     toastDone: "{month}, closed.", points: "+{n} points", communityLine: "{n} people in the community already closed {month}.", seeNw: "See my net worth", seeDiag: "See my updated check-up", backHome: "Back to home",
     lfTitle: "Your positive cash flow for {month}:", lfText: "Which goal do you send it to? You decide, you can also leave it where it is.", notNow: "Not now",
     tLeftover: "{amount} goes to \"{name}\".", tNotNow: "Done, it stays where it is.", tMilestone: "You reached {pct}% of \"{name}\"!",
+    retoTitle: "Up for a challenge in {next}?", retoHookOver: "You went {amount} over on {name}. A challenge helps you change the habit, not just the number.",
+    retoHook: "A short challenge helps your next close go better.", retoPrize: "Prize:", retoJoin: "I'm in", retoOthers: "See other challenges ›",
+    retoJoined: "Done! You're in \"{name}\".", retoSee: "See my challenge ›",
     closedTitle: "{month} {year} is already closed", closedOn: "You closed it on {date}.", closedPlan: "Planned", closedReal: "Actual",
     balancesAt: "Balances at close",
     reopen: "Reopen the month", reopenConfirm: "Yes, reopen", reopenWarn: "You can reopen it to fix it. Close points aren't given again.", reopened: "{month} is open. Fix it and close it again.",
