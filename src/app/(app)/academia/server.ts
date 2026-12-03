@@ -1,4 +1,5 @@
 import "server-only";
+import { pointsTotal } from "@/server/rewards";
 import { cache } from "react";
 import { fetchAll, must } from "@/server/data";
 import type { Session } from "@/server/session";
@@ -52,11 +53,8 @@ export async function loadCourse(s: Session, slug: string): Promise<CourseView |
   return cat.courses.find((c) => c.course.slug === slug) ?? null;
 }
 
-/** Puntos totales del usuario (suma de point_events, sin el tope de 1,000 filas). */
-export async function totalPoints(s: Session): Promise<number> {
-  const rows = await fetchAll<{ points: number }>((a, b) => s.supabase.from("point_events").select("points").eq("user_id", s.userId).order("id").range(a, b));
-  return rows.reduce((a, r) => a + r.points, 0);
-}
+/** Puntos totales del usuario (una cifra calculada en la base: `pointsTotal`). */
+export const totalPoints = (s: Session): Promise<number> => pointsTotal(s);
 
 /** Video de la clase. Vacío si no hay fila: o no se subió, o la base no lo entrega porque no tiene acceso. */
 export async function loadVideoUrl(s: Session, lessonId: string): Promise<string> {

@@ -1790,6 +1790,9 @@ isOneToOne: false
 "my_admin_role":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"my_points":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "my_tier":
 { Args: Record<PropertyKey, never>; Returns: string
                            },

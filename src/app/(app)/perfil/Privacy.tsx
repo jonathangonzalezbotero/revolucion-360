@@ -14,7 +14,7 @@ export function Privacy({ m, pending }: { m: PerfilMessages; pending: { id: stri
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [word, setWord] = useState("");
-  const { error, act } = useAct();
+  const { error, act } = useAct({ refresh: false }); // sus acciones revalidan /perfil: un router.refresh repetiría todo el render
   const ready = confirmsWord(word, m.delWord);
   return (
     <section className={css.section} style={{ gap: 16 }}>

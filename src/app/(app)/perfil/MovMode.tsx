@@ -10,7 +10,7 @@ import css from "./perfil.module.css";
 /** "Cómo llevas tu plata": Mensual o Día a día. Se guarda al elegir; cambiar no borra nada. */
 export function MovModeForm({ m, initial }: { m: PerfilMessages; initial: MovMode }) {
   const [mode, setMode] = useState(initial);
-  const { error, act, pending } = useAct();
+  const { error, act, pending } = useAct({ refresh: false }); // sus acciones revalidan /perfil: un router.refresh repetiría todo el render
   const pick = (next: MovMode) => {
     if (next === mode) return;
     const before = mode;

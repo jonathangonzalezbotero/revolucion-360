@@ -1,5 +1,6 @@
 import "server-only";
 import type { Session } from "./session";
+import { fetchAll } from "./data";
 import { weekStart, type BadgeKey } from "@/lib/engine";
 
 export type PointKind = "lesson" | "course" | "closure" | "debt_paid" | "goal_done" | "goal_contrib" | "week_active" | "first_step"
@@ -69,4 +70,16 @@ export async function firstStep(s: Session, step: "plan" | "cuenta" | "gasto" | 
   if (s.profile.firstSteps[step]) return 0;
   await s.supabase.from("profiles").update({ first_steps: { ...s.profile.firstSteps, [step]: true } }).eq("id", s.userId);
   return award(s, "first_step", step);
+}
+
+/**
+ * Puntos totales del usuario en una sola cifra: `my_points()` (migración 20261203000048) suma en la base. Sin la migración
+ * aplicada (PGRST202) se suman las filas como antes. Sin caché a propósito: las acciones lo leen antes y después de dar puntos.
+ */
+export async function pointsTotal(s: Session): Promise<number> {
+  const r = await s.supabase.rpc("my_points");
+  if (!r.error) return Number(r.data ?? 0);
+  if (r.error.code !== "PGRST202") throw new Error(`db: ${r.error.message}`);
+  const rows = await fetchAll<{ points: number }>((a, b) => s.supabase.from("point_events").select("points").eq("user_id", s.userId).order("id").range(a, b));
+  return rows.reduce((a, x) => a + x.points, 0);
 }

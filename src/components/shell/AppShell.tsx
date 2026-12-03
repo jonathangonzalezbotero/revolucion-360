@@ -15,6 +15,7 @@ import { tourSeen, tourStops } from "./tour-lib";
 import type { IconName } from "@/components/ui/Icon";
 import { freeMonths, usdShort } from "@/app/(app)/suscripcion/lib";
 import { loadRetoSignal } from "@/app/(app)/retos/server";
+import { pointsTotal } from "@/server/rewards";
 
 const FLOW_ICON: Record<FlowKey, IconName> = { plan: "plan", movimientos: "mov", proyeccion: "trend", analisis: "pie", cierre: "check" };
 
@@ -23,12 +24,12 @@ type Item = { key: string; href: string; icon: IconName; label: string; state: M
 /** Marco de la app: menú lateral en escritorio, barra inferior en móvil. Admin decide qué secciones se ven. */
 export async function AppShell({ s, children }: { s: Session; children: React.ReactNode }) {
   const t = s.t;
-  const [{ data: pts }, { count: unread }, retos] = await Promise.all([
-    s.supabase.from("point_events").select("points").limit(5000),
+  const [points, { count: unread }, retos] = await Promise.all([
+    // Una cifra calculada en la base (antes: hasta 5,000 filas sumadas aquí). Si falla, el menú sigue sin puntos, como antes.
+    pointsTotal(s).catch(() => 0),
     s.supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     loadRetoSignal(s), // retos activos y si falta el check-in de hoy (1 consulta, 2 si tiene retos; nunca lanza)
   ]);
-  const points = (pts ?? []).reduce((a, r) => a + r.points, 0);
   const n = NAV_M[s.locale];
   const menu = s.config.menu;
   const initial = (s.profile.name || s.profile.email).trim().charAt(0).toUpperCase();

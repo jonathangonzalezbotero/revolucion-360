@@ -61,7 +61,7 @@ Sin claves la app funciona igual: `/activar` y `/suscripcion` avisan que los pag
 6. Customer Portal (Settings → Billing → Customer portal): cambiar tarjeta, ver facturas, datos de facturación, cancelar **al final del periodo**, y **cambiar de plan entre mensual ($8) y anual ($80)** (agrega los dos precios del producto "Revolución 360").
 
 ## Probar el aviso en local
-1. `stripe login` y deja abierta: `stripe listen --forward-to localhost:3000/api/stripe/webhook`. Copia el `whsec_…` en `STRIPE_WEBHOOK_SECRET`.
+1. `stripe login` y deja abierta: `stripe listen --forward-to localhost:3000/api/stripe/webhook --events checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,customer.subscription.trial_will_end,invoice.paid,invoice.payment_failed` (las versiones nuevas del CLI exigen `--events` o `--all-snapshot`). Copia el `whsec_…` en `STRIPE_WEBHOOK_SECRET`. Si pagaste sin `stripe listen` abierto, reenvía los avisos con `stripe events list` + `stripe events resend evt_…`.
 2. Con una cuenta nueva (sin activar), en `/activar` paga el mensual con `4242 4242 4242 4242`: hoy se cobra $1, la cuenta pasa a `pro` con `stripe_status = 'trialing'`.
 3. Fin del primer mes: `stripe trigger customer.subscription.trial_will_end` (o adelanta el reloj con un Test Clock) → correo 5 y aviso en la app.
 4. Otros casos: pago fallido con `4000 0000 0000 0341`; cancelar desde `/suscripcion` o el Portal (al terminar el periodo queda en solo lectura); reenviar un aviso (`stripe events resend <evt_id>`) no duplica nada; un cupón no descuenta el $1.

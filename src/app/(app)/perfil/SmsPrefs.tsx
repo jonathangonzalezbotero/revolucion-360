@@ -16,7 +16,7 @@ export function SmsPrefsForm({ m, initial, phone, suggested }: { m: PerfilMessag
   const [on, setOn] = useState(initial);
   const [asking, setAsking] = useState(false);
   const [value, setValue] = useState(phone ?? suggested ?? "");
-  const { error, act } = useAct();
+  const { error, act } = useAct({ refresh: false }); // sus acciones revalidan /perfil: un router.refresh repetiría todo el render
   const save = (v: boolean, withPhone?: string) => act(() => saveMarketing({ sms: v, ...(withPhone ? { phone: withPhone } : {}) }), () => { setOn(v); setAsking(false); }, t.saved);
   return (
     <section className={css.section} style={{ gap: 4 }} aria-labelledby="sms-prefs">

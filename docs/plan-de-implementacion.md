@@ -224,6 +224,7 @@ Migración `20261125000042_abonos_modo_vigilar.sql` (sin aplicar; la app funcion
 - **Pantallas por partes solo en las pesadas** (Plan, Gastos, Inicio, Cierre): primero el encabezado y las pestañas, luego cada bloque con un esqueleto gris mientras carga.
 - **Volver atrás es instantáneo por 30 s** (`staleTimes.dynamic = 30`): una pantalla vista hace menos de 30 s se muestra con lo que ya tenía. Lo guardado con una acción siempre se ve; lo escrito al pintar puede tardar hasta 30 s en verse en otra pantalla.
 - Se quitan los `router.refresh()` que repetían todo el render después de una acción que ya revalida la pantalla.
+- **Segunda oleada (migración 20261203000048, aplicada):** las políticas de seguridad calculan `auth.uid()`, `can_write()` e `is_admin()` una vez por consulta (no por fila); índice en `user_id` en las 28 tablas que no lo tenían; el total de puntos del menú se suma en la base (`my_points()`) en vez de traer hasta 5.000 filas. Perfil (modo de registro, SMS, privacidad) deja de hacer el render doble.
 
 ## Alcance por fases
 Se construye todo lo diseñado, pero en 4 fases: cada una termina con algo usable por personas reales y con un criterio claro para pasar a la siguiente.
