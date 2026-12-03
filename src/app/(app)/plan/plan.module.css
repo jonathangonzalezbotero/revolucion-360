@@ -192,14 +192,8 @@ span.cell { min-height: 32px; }
 .mTag { font-size: 11px; font-weight: 600; color: var(--verde-fuerte); background: var(--verde-fondo); border-radius: var(--r-pill); padding: 2px 7px; }
 .mHint { margin: 4px 4px 0; font-size: 12px; line-height: 1.5; color: var(--gris-2); }
 
-/* ───────── Detalle del mes ───────── */
+/* ───────── Cómo va el mes (arriba del Plan anual) ───────── */
 .back { font-size: 14px; font-weight: 600; text-decoration: none; }
-.navBtn { width: 44px; height: 44px; border: 1px solid var(--linea); background: var(--blanco); border-radius: var(--r-lg); color: var(--gris-2); font-size: 18px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; flex: none; }
-.navBtn[aria-disabled=true] { opacity: .4; }
-.mesHeadMobile { display: flex; flex-direction: column; gap: 12px; }
-.mesHeadMobile > div { display: flex; align-items: center; justify-content: space-between; }
-.mesHeadMobile > div > div { display: flex; flex-direction: column; align-items: center; }
-.mesHeadMobile h1 { font-size: 22px; }
 .progress { border-top: 2px solid var(--tinta); border-bottom: 1px solid var(--linea); padding: 28px 0; display: flex; flex-direction: column; gap: 20px; }
 .progressTop { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; align-items: flex-end; }
 .progressTop > div:first-child { display: flex; flex-direction: column; gap: 6px; }
@@ -211,38 +205,10 @@ span.cell { min-height: 32px; }
 .stats > div > span:last-child { font-size: 20px; font-weight: 600; }
 .progressBar { height: 10px; border-radius: 5px; background: var(--linea); overflow: hidden; }
 .progressBar > span { display: block; height: 100%; border-radius: 5px; background: var(--verde); }
-.mesGroup { background: var(--blanco); border-radius: var(--r-xl); padding: 8px 24px 12px; border: 1px solid var(--linea); }
-.mesGroupHead { display: flex; justify-content: space-between; align-items: center; padding: 14px 0 8px; gap: 12px; }
-.mesGroupHead h2 { display: flex; align-items: center; gap: 10px; font-size: 16px; }
-.soft { width: 28px; height: 28px; border-radius: 9px; background: var(--papel); display: flex; align-items: center; justify-content: center; flex: none; }
-.mesGroupHead > span { font-size: 14px; color: var(--gris); }
-.mesGroupHead > span strong { color: var(--tinta); }
-.mesTable { width: 100%; min-width: 700px; border-collapse: collapse; font-size: 14px; }
-.mesTable th { padding: 8px 12px; font-size: 12px; font-weight: 600; color: var(--gris); text-align: right; }
-.mesTable th:first-child { text-align: left; padding-left: 0; width: 32%; }
-.mesTable th:nth-child(4) { text-align: left; width: 20%; }
-.mesTable th:last-child { padding-right: 0; }
-.mesTable td { padding: 13px 12px; text-align: right; border-top: 1px solid var(--linea-2); }
-.mesTable td:first-child { text-align: left; padding-left: 0; font-weight: 500; }
-.mesTable td:last-child { padding-right: 0; white-space: nowrap; }
-.track { height: 6px; border-radius: 3px; background: var(--linea-2); overflow: hidden; }
-.track > span { display: block; height: 100%; border-radius: 3px; }
-.sub { display: block; font-size: 11px; color: var(--gris); font-weight: 400; }
-.statusLink { text-decoration: none; }
 .tap { font-size: 12px; font-weight: 600; min-height: 36px; padding: 0 10px; border-radius: var(--r-pill); border: 1.5px dashed var(--linea-punteada); background: var(--linea-2); color: var(--gris-2); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .tap[aria-pressed=true] { background: var(--amarillo-pastel); color: var(--amarillo-texto); }
 .tapAct { min-height: 44px; background: var(--blanco); color: var(--tinta); font-size: 11px; padding: 0 9px; }
 .tapAct[aria-pressed=true] { background: var(--blanco); color: var(--tinta); }
-.mesList { list-style: none; margin: 0; padding: 0; }
-.mesList li { display: flex; align-items: center; gap: 10px; min-height: 56px; border-top: 1px solid var(--linea-2); }
-.mesList li > span:nth-child(2) { flex: 1; font-size: 14px; min-width: 0; }
-.mesList li > .amt { font-size: 14px; font-weight: 600; }
-.ico { width: 22px; height: 22px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; background: var(--linea-2); color: var(--gris); }
-.ico.ok { background: var(--verde-fondo); color: var(--verde-fuerte); }
-.ico.hand { background: var(--amarillo-pastel); color: var(--amarillo-texto); }
-.ico.warn { background: var(--ambar-fondo); color: var(--ambar-texto); }
-.unplanned li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--linea-2); font-size: 14px; }
-.unplanned li > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Abonos: cuánto va pagado una celda de gasto ("faltan $600" + barra; "Cerrado", "Pagado", "+$300") */
 .payBtn { font-size: 10px; font-weight: 600; color: var(--ambar-texto); background: transparent; border: 0; padding: 0 2px; border-radius: var(--r-sm); display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; min-height: 20px; max-width: 100%; }
@@ -282,13 +248,6 @@ span.cell { min-height: 32px; }
   .stats { justify-content: space-between; gap: 8px; width: 100%; }
   .stats > div { flex-direction: row; gap: 4px; align-items: baseline; font-size: 12px; }
   .stats > div > span:last-child { font-size: 12px; }
-  .mesGroup { padding: 4px 16px; }
-  .mesGroupHead { padding: 12px 0 6px; }
-  .mesGroupHead h2 { font-size: 14px; gap: 8px; }
-  .soft { width: 9px; height: 9px; border-radius: 3px; background: transparent; }
-  .soft .dot { width: 9px; height: 9px; }
-  .mesGroupHead > span { font-weight: 600; }
-  .navBtn { border: 0; }
 }
 
 /* Meses anteriores al inicio del plan: en gris, no suman a los totales. */

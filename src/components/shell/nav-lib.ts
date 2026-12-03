@@ -16,7 +16,7 @@ export const TAB_PATHS: Record<TabKey, readonly string[]> = {
   inicio: ["/inicio"],
   hoy: ["/hoy"],
   flujo: ["/plan", "/movimientos", "/proyeccion", "/analisis", "/cierre", "/dia-de-pago"],
-  patrimonio: ["/patrimonio", "/cuentas", "/metas", "/retos", "/deudas", "/inversiones", "/libertad"],
+  patrimonio: ["/patrimonio", "/cuentas", "/metas", "/retos", "/deudas", "/impuestos", "/inversiones", "/libertad"],
   aprender: ["/academia"],
 };
 
@@ -69,14 +69,17 @@ export function sideFlowKeys(menu: MenuLike, level?: string | null): FlowKey[] {
   return flowTabs(menu).filter((k) => k !== "proyeccion" && k !== "analisis");
 }
 
-export type SubTabKey = "plan" | "vsreal" | "cierre" | "gastos";
+export type SubTabKey = "plan" | "cierre" | "gastos";
 
-/** Pestañas chicas arriba de las pantallas de Flujo de caja (Plan · Vs. real · Gastos · Cierre). `vsRealHref` = mes que abre "Vs. real". */
-export function flowSubTabs(menu: MenuLike, vsRealHref: string): { key: SubTabKey; href: string }[] {
+/**
+ * Pestañas chicas arriba de las pantallas de Flujo de caja (Plan · Gastos · Cierre).
+ * "Vs. real" se quitó el 3 dic 2026 (Jonathan): repetía el Plan anual. Su resumen del mes vive arriba del Plan anual y
+ * "Sin concepto del plan" es un filtro de Control de gastos.
+ */
+export function flowSubTabs(menu: MenuLike): { key: SubTabKey; href: string }[] {
   const on = (k: FlowKey) => (menu[k] ?? "on") !== "off";
   const all: { key: SubTabKey; href: string; show: boolean }[] = [
     { key: "plan", href: "/plan", show: on("plan") },
-    { key: "vsreal", href: vsRealHref, show: on("plan") },
     { key: "gastos", href: "/movimientos", show: on("movimientos") },
     { key: "cierre", href: "/cierre", show: on("cierre") },
   ];
@@ -86,7 +89,6 @@ export function flowSubTabs(menu: MenuLike, vsRealHref: string): { key: SubTabKe
 /** Pestaña chica activa en esa ruta (null si la pantalla no es una de las cuatro; /movimientos/importar no cuenta). */
 export function subTabOf(path: string): SubTabKey | null {
   if (path === "/plan") return "plan";
-  if (/^\/plan\/mes\/[^/]+/.test(path)) return "vsreal";
   if (under(path, "/cierre")) return "cierre";
   if (path === "/movimientos") return "gastos";
   return null;
@@ -105,7 +107,7 @@ export type GroupKey = "patrimonio";
 export const GROUP_HOME: Record<GroupKey, string> = { patrimonio: "/patrimonio" };
 /** Secciones de cada grupo que muestran "‹ Grupo" arriba en vez del título. */
 export const GROUP_PATHS: Record<GroupKey, readonly string[]> = {
-  patrimonio: ["/cuentas", "/metas", "/retos", "/deudas", "/inversiones", "/libertad"],
+  patrimonio: ["/cuentas", "/metas", "/retos", "/deudas", "/impuestos", "/inversiones", "/libertad"],
 };
 
 /** Título de pantallas fuera de un grupo: clave de texto (t.nav o NAV_M). */

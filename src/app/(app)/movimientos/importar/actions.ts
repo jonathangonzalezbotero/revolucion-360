@@ -220,7 +220,7 @@ export async function finishImport(input: unknown) {
       await touchWeek(s);
       points = await firstStep(s, "gasto");
     }
-    revalidatePath("/(app)/plan/mes/[mes]", "page");
+    revalidatePath("/plan");
     return ok({ imported, rules: ruleCount }, { points: points || undefined });
   });
 }

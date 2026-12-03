@@ -1,18 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { fill } from "@/i18n";
 import { Empty, PageHeader } from "@/components/ui/basics";
 import { cellMap, cellOf, todayIn, yearTotals } from "@/lib/engine";
 import { fetchAll, loadAccounts, loadPlan, must } from "@/server/data";
 import { requireUser } from "@/server/session";
 import { term } from "@/server/terms";
 import { Deudas, type DebtView } from "./Deudas";
-import { Empresa } from "./Empresa";
-import { Impuestos } from "./Impuestos";
-import { companySummary, parseSchedule, taxReserveOf, taxStatus, type CompanyClass, type DebtKind, type PayFreq } from "./lib";
+import { parseSchedule, type DebtKind, type PayFreq } from "./lib";
 import { M } from "./messages";
 
-export const metadata: Metadata = { title: "Deudas e impuestos" };
+export const metadata: Metadata = { title: "Deudas" };
+
+// Solo deudas desde el 3 dic 2026 (Jonathan): el apartado para impuestos y la cuenta de la empresa viven en /impuestos.
 
 export default async function DeudasPage() {
   const s = await requireUser();
@@ -27,22 +26,17 @@ export default async function DeudasPage() {
   }
 
   const jan1 = `${s.year}-01-01`;
-  const [debtsRes, payments, taxRes, taxEntries, coEntries, plan, accounts, countryRes, futureRes] = await Promise.all([
+  const [debtsRes, payments, plan, accounts, countryRes, futureRes] = await Promise.all([
     s.supabase.from("debts").select("id, name, kind, balance_cents, start_balance_cents, rate_bps, payment_cents, payment_frequency, next_due, schedule, closed_at").order("created_at"),
     fetchAll<{ debt_id: string; amount_cents: number }>((a, b) => s.supabase.from("debt_payments").select("debt_id, amount_cents").gte("date", jan1).lte("date", `${s.year}-12-31`).order("id").range(a, b)),
-    s.supabase.from("tax_settings").select("enabled, percent_bps").maybeSingle(),
-    fetchAll<{ id: string; date: string; kind: string; amount_cents: number; note: string }>((a, b) => s.supabase.from("tax_entries").select("id, date, kind, amount_cents, note").order("date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b)),
-    fetchAll<{ id: string; date: string; kind: string; class: string; amount_cents: number; note: string }>((a, b) => s.supabase.from("company_entries").select("id, date, kind, class, amount_cents, note").order("date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b)),
     loadPlan(s, s.year), loadAccounts(s),
-    s.supabase.from("countries").select("terms, tax_reserve_enabled, tax_reserve_note").eq("code", s.profile.country).maybeSingle(),
+    s.supabase.from("countries").select("terms").eq("code", s.profile.country).maybeSingle(),
     s.supabase.from("plan_lines").select("debt_id").gt("year", s.year).is("archived_at", null).not("debt_id", "is", null),
   ]);
-  const debts = must(debtsRes), tax = must(taxRes), future = new Set(must(futureRes).map((l) => l.debt_id));
+  const debts = must(debtsRes), future = new Set(must(futureRes).map((l) => l.debt_id));
   const countryRow = must(countryRes);
   const countryTerms = (countryRow?.terms ?? {}) as Record<string, string>;
-  const taxReserve = taxReserveOf(countryRow);
-  const freelance = term(s, "freelance", countryTerms), retirement = term(s, "retirement", countryTerms), taxOffice = term(s, "tax_office", countryTerms);
-  const company = term(s, "company", countryTerms), bnpl = term(s, "bnpl", countryTerms);
+  const bnpl = term(s, "bnpl", countryTerms);
 
   // Plan: cuota del año por deuda (de su línea), ingresos del mes y del año para los porcentajes.
   const cells = cellMap(plan.cells);
@@ -65,12 +59,6 @@ export default async function DeudasPage() {
   });
   const debtCat = plan.categories.find((c) => c.kind === "debt");
 
-  const taxList = taxEntries.map((e) => ({ id: e.id, date: e.date, kind: e.kind as "ingreso" | "apartado" | "pago", amountCents: e.amount_cents, note: e.note }));
-  const coList = coEntries.map((e) => ({ id: e.id, date: e.date, kind: e.kind as "aporte" | "retiro", cls: e.class as CompanyClass, amountCents: e.amount_cents, note: e.note }));
-  const coSum = companySummary(coList.map((e) => ({ date: e.date, kind: e.kind, class: e.cls, amountCents: e.amountCents })), s.year);
-  const business = accounts.find((a) => a.kind === "business");
-  const coTitle = business?.name || fill(m.coDefault, { company });
-
   return (
     <main className="page">
       <Deudas
@@ -78,17 +66,6 @@ export default async function DeudasPage() {
         paidYearCents={payments.reduce((a, x) => a + x.amount_cents, 0)}
         fmt={s.fmt} locale={s.locale} today={s.today} year={s.year} canEdit={s.canEdit} m={m} t={{ cancel: s.t.actions.cancel, save: s.t.actions.save }}
         bnpl={bnpl} category={debtCat?.name ?? m.category} planOn={s.config.menu.plan === "on"} cardsInAccounts={accounts.some((a) => a.kind === "card")}
-      />
-      {taxReserve.show ? <Impuestos
-        note={taxReserve.note} enabled={!!tax?.enabled} percentBps={tax?.percent_bps ?? 0} status={taxStatus(taxList, tax?.percent_bps ?? 0, s.year, s.month)} entries={taxList.slice(0, 8)}
-        freelance={freelance} retirement={retirement} taxOffice={taxOffice} year={s.year} today={s.today} canEdit={s.canEdit} m={m} fmt={s.fmt} locale={s.locale}
-      /> : null}
-      <Empresa
-        title={coTitle} summaryLabel={business?.name ? fill(m.coSummaryNamed, { name: business.name }) : m.coSummary}
-        note={s.profile.country === "AU" ? fill(m.co7a, { name: business?.name || m.coYours, company }) : m.coNoAdvice}
-        retirement={retirement} taxOffice={taxOffice} sum={coSum}
-        unclassified={coList.filter((e) => e.kind === "retiro" && e.cls === "sin_clasificar")} recent={coList.slice(0, 8)}
-        year={s.year} today={s.today} canEdit={s.canEdit} m={m} fmt={s.fmt} locale={s.locale}
       />
     </main>
   );

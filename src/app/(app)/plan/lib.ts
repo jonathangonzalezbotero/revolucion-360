@@ -30,7 +30,13 @@ export function clampYear(raw: string | string[] | undefined, curYear: number): 
   return Number.isInteger(n) && Math.abs(n - curYear) <= 1 ? n : curYear;
 }
 export const planHref = (year: number, curYear: number) => (year === curYear ? "/plan" : `/plan?anio=${year}`);
-export const monthHref = (year: number, month: number, curYear: number) => `/plan/mes/${month}${year === curYear ? "" : `?anio=${year}`}`;
+/** Un mes del Plan anual (en el celular abre ese mes). Reemplaza al viejo "Plan vs. real" (/plan/mes/N), que se quitó el 3 dic 2026. */
+export const monthHref = (year: number, month: number, curYear: number) => `/plan?mes=${month}${year === curYear ? "" : `&anio=${year}`}`;
+/** `?mes=` del Plan anual: 1–12, o null. */
+export function clampMonth(raw: string | string[] | undefined): number | null {
+  const n = Number(Array.isArray(raw) ? raw[0] : raw);
+  return Number.isInteger(n) && n >= 1 && n <= 12 ? n : null;
+}
 
 /** Mes anterior (−1) o siguiente (+1), cruzando de año. null si se sale de los años que se pueden ver. */
 export function adjacentMonth(year: number, month: number, delta: -1 | 1, curYear: number): { year: number; month: number } | null {

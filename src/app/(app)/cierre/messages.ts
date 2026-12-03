@@ -10,7 +10,7 @@ export const M = {
     // 1. Revisa
     reviewTitle: "¿Qué quedó pendiente en {month}?",
     toReview: "{n} movimientos sin categoría", toReviewOne: "1 movimiento sin categoría",
-    unplanned: "{n} movimientos sin línea del plan", unplannedOne: "1 movimiento sin línea del plan",
+    unplanned: "{n} movimientos sin concepto del plan", unplannedOne: "1 movimiento sin concepto del plan", unplannedOut: "{amount} en gastos",
     whatHappened: "¿Qué pasó con {name}?", opts: { paid: "Ya la pagué", move: "Pasar a {next}", skip: "No aplica" },
     partialSub: "Pagaste {paid} de {planned}", pendingSub: "Pendiente", undo: "Deshacer", done: { paid: "Marcada como pagada.", move: "Pasó a {next}.", skip: "Quedó fuera de {month}." },
     overTitle: "Pagaste de más", overLine: "+{amount} sobre el plan",
@@ -61,7 +61,7 @@ export const M = {
     steps: ["Balances", "Review pending", "Your net worth", "Adjust {next}"], stepsAria: "Steps", stepOf: "Step {n} of 4",
     reviewTitle: "What was left pending in {month}?",
     toReview: "{n} transactions without a category", toReviewOne: "1 transaction without a category",
-    unplanned: "{n} transactions outside your plan", unplannedOne: "1 transaction outside your plan",
+    unplanned: "{n} transactions outside your plan", unplannedOne: "1 transaction outside your plan", unplannedOut: "{amount} spent",
     whatHappened: "What happened with {name}?", opts: { paid: "I paid it", move: "Move to {next}", skip: "Doesn't apply" },
     partialSub: "You paid {paid} of {planned}", pendingSub: "Pending", undo: "Undo", done: { paid: "Marked as paid.", move: "Moved to {next}.", skip: "Left out of {month}." },
     overTitle: "You overpaid", overLine: "+{amount} over plan",

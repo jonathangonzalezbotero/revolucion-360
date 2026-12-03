@@ -2,9 +2,10 @@ import type { Messages } from "@/i18n";
 
 export const M = {
   es: {
-    title: "Deudas e impuestos", eyebrow: "Lo que debes y lo que tienes que apartar", add: "+ Agregar deuda", addAria: "Agregar deuda",
+    title: "Deudas", eyebrow: "Lo que debes y cuándo terminas de pagarlo",
+    taxesPage: { title: "Impuestos y empresa", eyebrow: "Lo que apartas si cobras con {freelance} y lo que mueves con tu empresa" }, add: "+ Agregar deuda", addAria: "Agregar deuda",
     soonTitle: "Esta sección llega pronto", soonText: "Por ahora no está disponible. Sigue con tu plan desde Inicio.", goHome: "Ir a Inicio",
-    proTitle: "Sal de deudas con fecha", proBullets: ["Cuándo terminas cada deuda y cuánto pagas de interés", "Simulador: qué pasa si pagas un poco más", "Apartado para impuestos y cuenta con tu empresa"],
+    proTitle: "Sal de deudas con fecha", proBullets: ["Cuándo terminas cada deuda y cuánto pagas de interés", "Simulador: qué pasa si pagas un poco más", "Cada cuota, dentro de tu plan del mes"],
     category: "Deudas",
 
     newTitle: "Nueva deuda", newSub: "Préstamo, tarjeta, compra a cuotas o lo que le debes a alguien.", kindAria: "Tipo de deuda",
@@ -74,9 +75,10 @@ export const M = {
     tClassified: "Retiro clasificado.",
   },
   en: {
-    title: "Debts & taxes", eyebrow: "What you owe and what you need to set aside", add: "+ Add debt", addAria: "Add debt",
+    title: "Debts", eyebrow: "What you owe and when you'll be done",
+    taxesPage: { title: "Taxes & company", eyebrow: "What you set aside when paid as {freelance} and what moves through your company" }, add: "+ Add debt", addAria: "Add debt",
     soonTitle: "This section is coming soon", soonText: "It isn't available yet. Keep going with your plan from Home.", goHome: "Go to Home",
-    proTitle: "Get out of debt with a date", proBullets: ["When each debt ends and how much interest you pay", "Simulator: what happens if you pay a bit more", "Tax set-aside and your company account"],
+    proTitle: "Get out of debt with a date", proBullets: ["When each debt ends and how much interest you pay", "Simulator: what happens if you pay a bit more", "Every payment, inside your monthly plan"],
     category: "Debts",
 
     newTitle: "New debt", newSub: "A loan, a card, a purchase in instalments or what you owe someone.", kindAria: "Type of debt",

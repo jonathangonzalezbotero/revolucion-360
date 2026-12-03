@@ -71,8 +71,9 @@ export function buildRows(txs: TxLike[]): MovRow[] {
   });
 }
 
-export type StateFilter = "" | "revisar" | "plan" | "transfer" | "manual";
-export const STATES: StateFilter[] = ["", "revisar", "plan", "transfer", "manual"];
+/** `sinplan` (3 dic 2026): gastos e ingresos que no están unidos a un concepto del plan (antes vivía en "Plan vs. real"). */
+export type StateFilter = "" | "revisar" | "plan" | "sinplan" | "transfer" | "manual";
+export const STATES: StateFilter[] = ["", "revisar", "plan", "sinplan", "transfer", "manual"];
 export type Filter = { cat: string; account: string; state: StateFilter; q: string; line: string };
 export const NO_FILTER: Filter = { cat: "", account: "", state: "", q: "", line: "" };
 
@@ -85,6 +86,7 @@ export function matchRow(r: MovRow, f: Filter): boolean {
   if (f.line && !hasLine(r, f.line)) return false;
   if (f.state === "revisar" && r.status !== "review") return false;
   if (f.state === "plan" && !hasLine(r)) return false;
+  if (f.state === "sinplan" && (hasLine(r) || r.kind === "transfer")) return false;
   if (f.state === "transfer" && r.kind !== "transfer") return false;
   if (f.state === "manual" && r.source !== "manual") return false;
   if (f.q.trim()) {

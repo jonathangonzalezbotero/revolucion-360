@@ -15,6 +15,7 @@ import { tourSeen, tourStops } from "./tour-lib";
 import type { IconName } from "@/components/ui/Icon";
 import { freeMonths, usdShort } from "@/app/(app)/suscripcion/lib";
 import { loadRetoSignal } from "@/app/(app)/retos/server";
+import { loadTaxesActive } from "@/app/(app)/impuestos/server";
 import { pointsTotal } from "@/server/rewards";
 
 const FLOW_ICON: Record<FlowKey, IconName> = { plan: "plan", movimientos: "mov", proyeccion: "trend", analisis: "pie", cierre: "check" };
@@ -24,11 +25,12 @@ type Item = { key: string; href: string; icon: IconName; label: string; state: M
 /** Marco de la app: menú lateral en escritorio, barra inferior en móvil. Admin decide qué secciones se ven. */
 export async function AppShell({ s, children }: { s: Session; children: React.ReactNode }) {
   const t = s.t;
-  const [points, { count: unread }, retos] = await Promise.all([
+  const [points, { count: unread }, retos, taxes] = await Promise.all([
     // Una cifra calculada en la base (antes: hasta 5,000 filas sumadas aquí). Si falla, el menú sigue sin puntos, como antes.
     pointsTotal(s).catch(() => 0),
     s.supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     loadRetoSignal(s), // retos activos y si falta el check-in de hoy (1 consulta, 2 si tiene retos; nunca lanza)
+    loadTaxesActive(s), // "Impuestos y empresa" solo para quien la usa (nunca lanza)
   ]);
   const n = NAV_M[s.locale];
   const menu = s.config.menu;
@@ -47,7 +49,8 @@ export async function AppShell({ s, children }: { s: Session; children: React.Re
     { key: "cuentas", href: "/cuentas", icon: "wallet", label: t.nav.cuentas, state: menu.cuentas },
     { key: "metas", href: "/metas", icon: "target", label: t.nav.metas, state: menu.metas },
     { key: "retos", href: "/retos", icon: "flame", label: t.nav.retos, state: retosState(menu) },
-    { key: "deudas", href: "/deudas", icon: "receipt", label: t.nav.deudas, state: menu.deudas },
+    { key: "deudas", href: "/deudas", icon: "card", label: t.nav.deudas, state: menu.deudas },
+    { key: "impuestos", href: "/impuestos", icon: "receipt", label: t.nav.impuestos, state: taxes ? menu.deudas : "off" },
     { key: "inversiones", href: "/inversiones", icon: "trend", label: t.nav.inversiones, state: menu.inversiones },
     { key: "libertad", href: "/libertad", icon: "compass", label: n.libertad, state: menu.inversiones },
   ] satisfies Item[]).filter((i) => i.state !== "off");

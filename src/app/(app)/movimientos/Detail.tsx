@@ -117,7 +117,7 @@ export function Detail({ header, months, children, rows, categories, accounts, l
     toast(fill(t.edit.linked, { name: r.data.name }));
   };
 
-  const stateLabel: Record<StateFilter, string> = { "": t.filters.allStates, revisar: t.filters.toReview, plan: t.filters.inPlan, transfer: t.filters.transfers, manual: t.filters.manual };
+  const stateLabel: Record<StateFilter, string> = { "": t.filters.allStates, revisar: t.filters.toReview, plan: t.filters.inPlan, sinplan: t.filters.outPlan, transfer: t.filters.transfers, manual: t.filters.manual };
   const monthValue = period.kind === "any" ? "any" : period.kind === "year" ? "all" : String(period.month);
 
   const pillOf = (r: MovRow): { label: string; cls: string; style?: React.CSSProperties } => {

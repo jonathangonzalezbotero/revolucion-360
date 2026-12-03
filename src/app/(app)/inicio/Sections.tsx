@@ -70,7 +70,7 @@ export async function TodaySection({ s }: { s: Session }) {
   const todo: React.ReactNode[] = [];
   if (s.config.menu.plan === "on") for (const p of payday) todo.push(<ListLink key={`pd${p.lineId}`} href={`/dia-de-pago?linea=${p.lineId}`} icon="wallet" iconColor="var(--verde)" title={fill(m.payday, { name: p.name, amount: money(p.amountCents) })} text={m.paydaySub} />);
   if (review > 0 && s.config.menu.movimientos === "on") todo.push(<ListLink key="rev" href="/movimientos?ver=revisar" icon="mov" iconColor="var(--naranja)" title={review === 1 ? m.reviewOne : fill(m.review, { n: review })} text={m.reviewSub} />);
-  if (unclassified > 0 && s.config.menu.deudas === "on") todo.push(<ListLink key="co" href="/deudas#empresa" icon="receipt" iconColor="var(--azul-oscuro)" title={fill(m.company, { amount: money(unclassified), name: business?.name ?? "" })} text={m.companySub} />);
+  if (unclassified > 0 && s.config.menu.deudas === "on") todo.push(<ListLink key="co" href="/impuestos#empresa" icon="receipt" iconColor="var(--azul-oscuro)" title={fill(m.company, { amount: money(unclassified), name: business?.name ?? "" })} text={m.companySub} />);
   if (target) todo.push(<ListLink key="cl" href="/cierre" icon="check" title={fill(m.closure, { month: monthName(target.month, s.locale).toLowerCase() })} text={fill(m.closureSub, { next: monthName((target.month % 12) + 1, s.locale).toLowerCase() })} />);
   if (stale && s.config.menu.cuentas === "on") todo.push(<ListLink key="bal" href="/cuentas" icon="wallet" title={m.balances} text={m.balancesSub} />);
   if (st.missedWeek && st.wildcardAvailable && s.config.gamification) todo.push(<ListLink key="wc" href="/perfil#racha" icon="flame" iconColor="var(--amarillo-oscuro)" title={m.wildcard} text={m.wildcardSub} />);

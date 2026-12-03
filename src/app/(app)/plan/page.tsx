@@ -4,12 +4,13 @@ import Link from "next/link";
 import { fill } from "@/i18n";
 import { Empty, PageHeader, Skeleton } from "@/components/ui/basics";
 import { fixedReasons, type FixedReason } from "@/lib/engine/habito";
-import { loadAccounts, loadLinkedTx, loadPlan, must } from "@/server/data";
+import { loadAccounts, loadLinkedTx, loadMonthView, loadPlan, must } from "@/server/data";
 import { requireUser, type Session } from "@/server/session";
 import { FlowTabs } from "@/components/shell/FlowTabs";
-import { abonosByLine, clampYear, linkedByMonth, marksByLine, paidByLine, monthState, toCellState, type LineLite, type LinkOptions } from "./lib";
+import { abonosByLine, clampMonth, clampYear, linkedByMonth, marksByLine, paidByLine, monthState, toCellState, type LineLite, type LinkOptions } from "./lib";
 import { M } from "./messages";
 import { loadFixedInput } from "../repaso/data";
+import { MonthSummary } from "./MonthSummary";
 import { PlanGrid } from "./PlanGrid";
 import { loadPlanStartMonth } from "./start";
 
@@ -18,26 +19,29 @@ import { Soon } from "./Soon";
 
 export const metadata: Metadata = { title: "Plan anual" };
 
-export default async function PlanPage({ searchParams }: { searchParams: Promise<{ anio?: string | string[] }> }) {
+export default async function PlanPage({ searchParams }: { searchParams: Promise<{ anio?: string | string[]; mes?: string | string[] }> }) {
   const s = await requireUser();
   const m = M[s.locale];
   if (s.config.menu.plan !== "on") return <Soon title={s.t.nav.plan} t={m.soon} />;
-  const year = clampYear((await searchParams).anio, s.year);
+  const sp = await searchParams;
+  const year = clampYear(sp.anio, s.year);
+  // `?mes=`: el mes que abre en el celular (vienen del Cierre y de los enlaces viejos de "Plan vs. real").
+  const month = clampMonth(sp.mes) ?? (year === s.year ? s.month : 1);
   // Pantalla por partes (Jonathan, 3 dic 2026): las pestañas salen enseguida y la rejilla llega en su propio bloque.
   // FlowTabs pide `closureTarget` (en caché por petición) en paralelo con los datos de la rejilla.
   return (
     <main className="page" style={{ maxWidth: 1280 }}>
       <FlowTabs s={s} active="plan" />
       <Suspense fallback={<Skeleton blocks={[44, 52, 420]} label={s.t.actions.loading} />}>
-        <PlanBody s={s} m={m} year={year} />
+        <PlanBody s={s} m={m} year={year} month={month} />
       </Suspense>
     </main>
   );
 }
 
 /** Rejilla del plan. Todo lo que necesita se pide en UNA ronda a la base (`Promise.all`); nada espera a otra consulta. */
-async function PlanBody({ s, m, year }: { s: Session; m: PlanMessages; year: number }) {
-  const [plan, startMonth, next, fixedInput, goals, debts, assets, linkedRows, accounts] = await Promise.all([
+async function PlanBody({ s, m, year, month }: { s: Session; m: PlanMessages; year: number; month: number }) {
+  const [plan, startMonth, next, fixedInput, goals, debts, assets, linkedRows, accounts, view] = await Promise.all([
     loadPlan(s, year),
     loadPlanStartMonth(s, year),
     // "Duplicar como plan N+1" solo se ofrece si el año siguiente aún no existe (abrirlo lo copia: `loadPlan`).
@@ -51,6 +55,8 @@ async function PlanBody({ s, m, year }: { s: Session; m: PlanMessages; year: num
     // Abonos: los movimientos unidos a cada línea este año (misma consulta que usa la regla de fijos: se pide una vez).
     loadLinkedTx(s, year),
     loadAccounts(s),
+    // "Cómo va {mes}": solo el mes en curso (lo que quedó de "Plan vs. real").
+    year === s.year ? loadMonthView(s, s.year, s.month) : Promise.resolve(null),
   ]);
 
   if (plan.lines.length === 0) {
@@ -89,7 +95,8 @@ async function PlanBody({ s, m, year }: { s: Session; m: PlanMessages; year: num
   };
 
   return (
-    <PlanGrid key={year} year={year} curYear={s.year} defaultMonth={year === s.year ? s.month : 1} canEdit={s.canEdit} startMonth={startMonth} nextExists={(next?.count ?? 0) > 0}
+    <PlanGrid key={`${year}-${month}`} year={year} curYear={s.year} defaultMonth={year === s.year ? s.month : 1} openMonth={month}
+      summary={view && s.month >= startMonth && (view.plan.expense > 0 || view.plan.income > 0) ? <MonthSummary view={view} fmt={s.fmt} locale={s.locale} m={m} /> : null} canEdit={s.canEdit} startMonth={startMonth} nextExists={(next?.count ?? 0) > 0}
       states={Array.from({ length: 12 }, (_, i) => monthState(year, i + 1, s.year, s.month))}
       categories={plan.categories} lines={lines} auto={auto} cells={toCellState(lines, plan.cells)} fmt={s.fmt} locale={s.locale} m={m}
       linked={linked} marks={marksByLine(lines.map((l) => l.id), plan.marks)} paid={paidByLine(lines.map((l) => l.id), plan.paidCounts)} perPayment={plan.perPayment} linkedCount={linkedCount} links={links}

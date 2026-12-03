@@ -9,7 +9,7 @@ import { Modal, useToast } from "@/components/ui/client";
 import type { Category } from "@/server/data";
 import { saveCell, setPaidCount, toggleMark } from "./actions";
 import {
-  buildGroups, canMarkCell, cellProgress, cellStatus, cellText, isClosedCell, needsPayDate, patchPaid, paymentsLabel, type PaidState, type Abono, type AbonoState, compactNet, extraPays, isPaid, monthHref, negativeMonths, NORMAL_PAYS, parseCell, patchCell, patchMark, planHref, toPlanCells,
+  buildGroups, canMarkCell, cellProgress, cellStatus, cellText, isClosedCell, needsPayDate, patchPaid, paymentsLabel, type PaidState, type Abono, type AbonoState, compactNet, extraPays, isPaid, negativeMonths, NORMAL_PAYS, parseCell, patchCell, patchMark, planHref, toPlanCells,
   type CellState, type GridGroup, type LineLite, type LinkedState, type LinkOptions, type MarkState, type MonthState, type SavedLine,
   flowFrom, flowText, missingToMark, payDateLabel, projectionWarning, type FlowMonth,
 } from "./lib";
@@ -48,6 +48,10 @@ type Props = {
   abonos: AbonoState;
   today: ISODate;
   accounts: { id: string; name: string }[];
+  /** "Cómo va {mes}" del mes en curso (solo en el año en curso): lo que quedó de "Plan vs. real". */
+  summary?: React.ReactNode;
+  /** Mes que se abre en el celular (`?mes=`); sin él, `defaultMonth`. */
+  openMonth?: number;
 };
 type Commit = (e: React.FocusEvent<HTMLInputElement>) => void;
 /** Marca de un mes: de `from` a `to` pagos marcados, de `total` (1 = el mes entero). */
@@ -219,6 +223,8 @@ export function PlanGrid(props: Props) {
         ) : null}
       </PageHeader>
 
+      {props.summary}
+
       {adding?.where === "inline" ? (
         <section ref={inlineRef} className="form-open only-desktop" aria-label={m.add.title} style={{ padding: "26px 28px", scrollMarginTop: 16 }}>
           <AddForm key={adding.cat ?? ""} {...addProps} selMonth={defaultMonth} />
@@ -253,7 +259,7 @@ export function PlanGrid(props: Props) {
                 <th scope="col">{m.grid.concept}</th>
                 {MONTHS.map((x) => (
                   <th key={x} scope="col" className={`${css[states[x - 1]]} ${before[x - 1] ? css.before : ""}`} aria-current={states[x - 1] === "current" ? "date" : undefined}>
-                    <Link href={monthHref(year, x, curYear)} title={fill(m.grid.seeMonth, { month: monthName(x, locale).toLowerCase() })}>{monthShort(x, locale)}{states[x - 1] === "current" ? " •" : ""}</Link>
+                    {monthShort(x, locale)}{states[x - 1] === "current" ? " •" : ""}
                     {before[x - 1] ? <span className={css.beforeTag}>{m.grid.before}</span> : null}
                   </th>
                 ))}
@@ -279,7 +285,7 @@ export function PlanGrid(props: Props) {
       </section>
 
       <div className="only-mobile">
-        <MobileViews groups={groups} months={months} yearNet={annual.net} before={before} fromName={fromName} startMonth={startMonth} showPast={showPast} year={year} curYear={curYear} defaultMonth={defaultMonth} canEdit={canEdit} fmt={fmt} locale={locale} m={m}
+        <MobileViews groups={groups} months={months} yearNet={annual.net} before={before} fromName={fromName} startMonth={startMonth} showPast={showPast} year={year} curYear={curYear} defaultMonth={defaultMonth} openMonth={props.openMonth ?? defaultMonth} canEdit={canEdit} fmt={fmt} locale={locale} m={m}
           fresh={fresh} categories={categories} linked={linked} marks={marks} paid={paid} perPayment={perPayment} closes={closes} abonos={props.abonos} onMark={mark} onAddIn={addIn} links={props.links} linkedCount={props.linkedCount} auto={props.auto} today={props.today} />
       </div>
 
@@ -472,7 +478,7 @@ const LineRow = memo(function LineRow({ line, amounts, manual, total, r, isNew, 
 });
 
 type MobileProps = {
-  groups: GridGroup[]; months: FlowMonth[]; yearNet: number; before: boolean[]; fromName: string; startMonth: number; showPast: boolean; year: number; curYear: number; defaultMonth: number;
+  groups: GridGroup[]; months: FlowMonth[]; yearNet: number; before: boolean[]; fromName: string; startMonth: number; showPast: boolean; year: number; curYear: number; defaultMonth: number; openMonth: number;
   canEdit: boolean; fmt: MoneyFormat; locale: Locale; m: PlanText; fresh: string[]; categories: Category[];
   linked: LinkedState; marks: MarkState; paid: PaidState; perPayment: boolean; closes: MarkState; abonos: AbonoState; onMark: Mark; onAddIn: (cat: string) => void;
   links: LinkOptions; linkedCount: Record<string, number>; auto: Record<string, FixedReason | null>; today: ISODate;
@@ -480,8 +486,8 @@ type MobileProps = {
 type MRow = { line: LineLite; amounts: number[]; manual: boolean[]; total: number };
 
 /** Móvil: una sola pantalla, el mes. Resumen arriba, aviso de proyección y los conceptos con un círculo para marcar. */
-function MobileViews({ groups, months, yearNet, before, fromName, startMonth, showPast, year, curYear, defaultMonth, canEdit, fmt, locale, m, fresh, categories, linked, marks, paid, perPayment, closes, abonos, onMark, onAddIn, links, linkedCount, auto, today }: MobileProps) {
-  const [sel, setSel] = useState(defaultMonth);
+function MobileViews({ groups, months, yearNet, before, fromName, startMonth, showPast, year, curYear, defaultMonth, openMonth, canEdit, fmt, locale, m, fresh, categories, linked, marks, paid, perPayment, closes, abonos, onMark, onAddIn, links, linkedCount, auto, today }: MobileProps) {
+  const [sel, setSel] = useState(openMonth);
   const [openId, setOpenId] = useState<string | null>(null);
   // "Ponle fecha ›" abre la hoja directo en el día de pago.
   const [payFocus, setPayFocus] = useState(false);

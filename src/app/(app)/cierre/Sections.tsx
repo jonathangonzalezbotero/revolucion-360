@@ -12,10 +12,14 @@ import { leftoverFor, raw } from "../metas/server";
 import { movMode } from "@/lib/engine/registro";
 import { loadRetoSignal, loadRetos } from "../retos/server";
 import { pickReto } from "../retos/lib";
+import { monthHref } from "../plan/lib";
 
 type CierreMessages = (typeof M)[keyof typeof M];
 
-const planMonthHref = (p: Period, curYear: number) => `/plan/mes/${p.month}${p.year === curYear ? "" : `?anio=${p.year}`}`;
+// Un mes en el Plan anual ("Plan vs. real" se quitó el 3 dic 2026).
+const planMonthHref = (p: Period, curYear: number) => monthHref(p.year, p.month, curYear);
+// Movimientos del mes que no están unidos al plan, en Control de gastos.
+const unplannedHref = (p: Period, curYear: number) => `/movimientos?mes=${p.month}${p.year === curYear ? "" : `&anio=${p.year}`}&estado=sinplan`;
 
 /**
  * Contenido principal del cierre. Todo lo que necesita se pide en un solo `Promise.all`; lo que depende de otra consulta
@@ -137,13 +141,13 @@ export async function CierreBody({ s, m, period }: { s: Session; m: CierreMessag
     closed: row && !row.reopened_at ? { closedOn: closedSnap?.closedOn ? formatDate(closedSnap.closedOn, s.locale) : null, snapshot: closedSnap } : null,
     reopened: !!row?.reopened_at,
     hasPlan: thisPlan.lines.length > 0,
-    pending, over, review: reviewRes.count ?? 0, unplanned: view.unplanned.length, assumed: data.assumed, saved: data.saved,
+    pending, over, review: reviewRes.count ?? 0, unplanned: view.unplanned.length, unplannedOutCents: view.unplanned.reduce((a, t) => a + (t.amountCents < 0 ? -t.amountCents : 0), 0), assumed: data.assumed, saved: data.saved,
     compare: { plan: data.plan, real, devs: deviations(data.cats) },
     spend,
     adjust: { year: next.year, month: next.month, income: nextIncome, lines: nextLines },
     balances, investments, list, leftover, debtsCents, reto,
     prevNetworth: prevNw ? { month: prevNw.month, totalCents: prevNw.total_cents, label: monthName(prevNw.month, s.locale) } : null,
-    links: { review: s.config.menu.movimientos === "on" ? "/movimientos?ver=revisar" : null, monthPlan: planMonthHref(period, s.year), nextPlan: planMonthHref(next, s.year), cuentas: "/cuentas" },
+    links: { review: s.config.menu.movimientos === "on" ? "/movimientos?ver=revisar" : null, monthPlan: planMonthHref(period, s.year), unplanned: s.config.menu.movimientos === "on" ? unplannedHref(period, s.year) : planMonthHref(period, s.year), nextPlan: planMonthHref(next, s.year), cuentas: "/cuentas" },
   };
   return <Cierre {...props} />;
 }

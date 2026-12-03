@@ -39,6 +39,7 @@ export const M = {
     name: "Nombre", lastName: "Apellido", phone: "Teléfono (opcional)", phonePh: "+61", phoneBad: "Revisa el teléfono: solo números, espacios y +.", email: "Correo", verified: "Verificado", unverified: "Sin verificar", emailPending: "Pendiente de confirmar: {email}",
     emailSent: "Te mandamos un correo a {email} para confirmar el cambio.", emailBad: "Ese correo no es válido.", emailTaken: "Ese correo ya tiene una cuenta.",
     nameMissing: "Falta tu nombre.",
+    taxes: { title: "¿Cobras con {freelance} o tienes una empresa?", text: "Aparta cada mes lo de impuestos y lleva la cuenta de lo que mueves con tu empresa. Si la activas, aparece en tu menú, dentro de Patrimonio.", open: "Abrir Impuestos y empresa ›" },
     plan: {
       title: "Tu plan", see: "Ver suscripción ›",
       states: { free: "Sin activar", trial: "Primer mes", pro: "Suscripción activa", alumno: "Acceso de alumno", fundador: "Acceso fundador", read_only: "Solo lectura" },
@@ -152,6 +153,7 @@ export const M = {
     name: "First name", lastName: "Last name", phone: "Phone (optional)", phonePh: "+61", phoneBad: "Check the phone: numbers, spaces and + only.", email: "Email", verified: "Verified", unverified: "Not verified", emailPending: "Waiting for confirmation: {email}",
     emailSent: "We sent an email to {email} to confirm the change.", emailBad: "That email isn't valid.", emailTaken: "That email already has an account.",
     nameMissing: "Your name is missing.",
+    taxes: { title: "Paid as {freelance} or have a company?", text: "Set tax aside every month and keep track of what moves through your company. Once you turn it on, it shows in your menu under Net worth.", open: "Open Taxes & company ›" },
     plan: {
       title: "Your plan", see: "See subscription ›",
       states: { free: "Not activated", trial: "First month", pro: "Active subscription", alumno: "Student access", fundador: "Founder access", read_only: "Read-only" },

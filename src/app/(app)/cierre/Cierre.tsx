@@ -20,7 +20,7 @@ export type CierreProps = {
   period: Period; name: string; nextName: string; lower: string; nextLower: string;
   canEdit: boolean; fmt: MoneyFormat; locale: Locale; m: CierreText; actions: { save: string };
   closed: { closedOn: string | null; snapshot: Snapshot | null } | null; reopened: boolean; hasPlan: boolean;
-  pending: Pending[]; over: { lineId: string; name: string; overCents: Cents }[]; review: number; unplanned: number;
+  pending: Pending[]; over: { lineId: string; name: string; overCents: Cents }[]; review: number; unplanned: number; unplannedOutCents: Cents;
   /** Modo Mensual: lo del día a día que se supone gastado según el plan (no tenía movimientos unidos). */
   assumed: { lineId: string; name: string; cents: Cents }[];
   /** "Dar por cerrado con $X" en el Plan anual: lo que te ahorraste en cada línea. */
@@ -33,7 +33,7 @@ export type CierreProps = {
   investments: { id: string; name: string; byUnits: boolean; note: string; baseCents: Cents; /** unidades que tienes (texto de la base); null si es por saldo */ qty: string | null }[];
   balances: { id: string; name: string; kind: string; inNetworth: boolean; card: boolean; balanceCents: Cents; shownCents: Cents; expectedCents: Cents; reconcile: boolean; dateLabel: string }[];
   list: { month: number; label: string; reopened: boolean; href: string; current: boolean }[];
-  links: { review: string | null; monthPlan: string; nextPlan: string; cuentas: string };
+  links: { review: string | null; monthPlan: string; unplanned: string; nextPlan: string; cuentas: string };
   /** Metas activas para mandar lo que sobró, y si ya se decidió qué hacer con lo de este mes. */
   /** Deudas abiertas hoy (suman a lo que debes en el patrimonio). */
   debtsCents: Cents;
@@ -257,7 +257,7 @@ export function Cierre(p: CierreProps) {
             <Link href={p.links.review} className={css.alert}>{p.review === 1 ? m.toReviewOne : fill(m.toReview, { n: p.review })} <span aria-hidden="true">›</span></Link>
           ) : null}
           {p.unplanned > 0 ? (
-            <Link href={p.links.monthPlan} className={css.soft}>{p.unplanned === 1 ? m.unplannedOne : fill(m.unplanned, { n: p.unplanned })} <span aria-hidden="true">›</span></Link>
+            <Link href={p.links.unplanned} className={css.soft}>{p.unplanned === 1 ? m.unplannedOne : fill(m.unplanned, { n: p.unplanned })}{p.unplannedOutCents > 0 ? ` · ${fill(m.unplannedOut, { amount: money(p.unplannedOutCents) })}` : ""} <span aria-hidden="true">›</span></Link>
           ) : null}
           {!p.hasPlan ? (
             <Empty icon="plan" title={fill(m.noPlanTitle, { month: p.lower })} text={m.noPlanText}><Link href="/asistente" className="btn btn-secondary btn-sm">{m.noPlanCta}</Link></Empty>

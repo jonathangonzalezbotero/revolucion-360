@@ -8,6 +8,7 @@ import { loadMonthView, loadPlan } from "@/server/data";
 import { loadPatrimonio } from "@/server/patrimonio";
 import { requireUser } from "@/server/session";
 import { loadRetoSignal } from "../retos/server";
+import { loadTaxesActive } from "../impuestos/server";
 import { retosState } from "@/components/shell/nav-lib";
 import { Chart } from "./Chart";
 import { Tiles, type Tile } from "./Tiles";
@@ -52,7 +53,7 @@ export default async function PatrimonioPage() {
   const since = p.changeFrom ? monthName(p.changeFrom.month, locale) : "";
 
   // Lo que sigue es independiente entre sí: una sola ronda (cada bloque con su condición de siempre).
-  const [goalsData, libertadData, retos] = await Promise.all([
+  const [goalsData, libertadData, retos, taxes] = await Promise.all([
     menu.metas !== "off"
       ? Promise.all([
           u.supabase.from("goals").select("id, account_id, account_mode").is("archived_at", null).is("completed_at", null),
@@ -61,6 +62,7 @@ export default async function PatrimonioPage() {
       : null,
     menu.inversiones !== "off" ? Promise.all([loadMonthView(u, u.year, u.month), loadPlan(u, u.year)]) : null,
     retosState(menu) === "off" ? null : loadRetoSignal(u),
+    loadTaxesActive(u),
   ]);
 
   // Metas activas: ahorrado (cuenta propia = saldo; si no, aportes).
@@ -94,6 +96,8 @@ export default async function PatrimonioPage() {
   add("metas", menu.metas, "target", m.goals, "/metas", goalsLine);
   add("retos", retosState(menu), "flame", m.retos, "/retos", !retos || retos.active === 0 ? m.retosNone : retos.active === 1 ? m.retosOne : fill(m.retosMany, { n: retos.active }));
   add("deudas", menu.deudas, "card", m.debts, "/deudas", p.debtsCents > 0 ? fill(m.debtsLine, { amount: formatMoney(p.debtsCents, fmt) }) : m.debtsNone);
+  // Impuestos y empresa: solo para quien la usa (apartado activo o cuenta de empresa). Los demás la abren desde Perfil.
+  add("impuestos", taxes ? menu.deudas : "off", "receipt", m.taxes, "/impuestos", m.taxesLine);
   add("inversiones", menu.inversiones, "trend", m.investments, "/inversiones", p.investmentsCents > 0 ? fill(m.investmentsLine, { amount: formatMoney(p.investmentsCents, fmt) }) : m.investmentsNone);
   add("libertad", menu.inversiones, "flag", m.libertad, "/libertad", libertadLine);
 

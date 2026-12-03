@@ -16,9 +16,9 @@ import { M } from "./messages";
 import { clearMark, insertManualTx, lineForDate, lineOfYear, suggestionFor, txBetween } from "./server";
 import { countChallenge } from "../retos/server";
 
-// Rutas que leen movimientos: Inicio, Plan, Detalle del mes, Cuentas, Cierre, Análisis y Metas.
+// Rutas que leen movimientos: Inicio, Plan, Cuentas, Cierre, Análisis y Metas.
 const PATHS = ["/movimientos", "/inicio", "/plan", "/cuentas", "/cierre", "/analisis", "/metas"];
-const touchPaths = () => revalidatePath("/(app)/plan/mes/[mes]", "page");
+const touchPaths = () => revalidatePath("/plan");
 
 const id = z.guid();
 const optId = z.guid().nullable().catch(null);

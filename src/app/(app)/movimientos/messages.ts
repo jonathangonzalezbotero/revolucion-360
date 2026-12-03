@@ -11,7 +11,7 @@ export const M = {
     soon: { title: "Control de gastos llega pronto", text: "Estamos terminando esta sección. Mientras tanto, tu plan sigue en Inicio.", cta: "Ir a Inicio" },
     months: { label: "Mes", prev: "Mes anterior", next: "Mes siguiente", wholeYear: "Todo el año", allYear: "Todo {year}", any: "Todas las fechas", year: "Año" },
     filters: {
-      account: "Cuenta", allAccounts: "Todas", state: "Estado", allStates: "Todos", toReview: "Por revisar", inPlan: "Coinciden con tu plan", transfers: "Transferencias", manual: "Manuales",
+      account: "Cuenta", allAccounts: "Todas", state: "Estado", allStates: "Todos", toReview: "Por revisar", inPlan: "Coinciden con tu plan", outPlan: "Sin concepto del plan", transfers: "Transferencias", manual: "Manuales",
       search: "Buscar", searchPh: "Descripción o comercio", category: "Categoría", allCats: "Todas las categorías", more: "Filtros", moreN: "Filtros ({n})",
       line: "Solo los pagos de \"{name}\"", clearLine: "Quitar",
     },
@@ -93,7 +93,7 @@ export const M = {
     soon: { title: "Transactions is coming soon", text: "We're finishing this section. Meanwhile, your plan is on Home.", cta: "Go to Home" },
     months: { label: "Month", prev: "Previous month", next: "Next month", wholeYear: "Whole year", allYear: "All of {year}", any: "All dates", year: "Year" },
     filters: {
-      account: "Account", allAccounts: "All", state: "Status", allStates: "All", toReview: "To review", inPlan: "Match your plan", transfers: "Transfers", manual: "By hand",
+      account: "Account", allAccounts: "All", state: "Status", allStates: "All", toReview: "To review", inPlan: "Match your plan", outPlan: "Not in your plan", transfers: "Transfers", manual: "By hand",
       search: "Search", searchPh: "Description or merchant", category: "Category", allCats: "All categories", more: "Filters", moreN: "Filters ({n})",
       line: "Only payments for \"{name}\"", clearLine: "Clear",
     },

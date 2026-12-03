@@ -327,7 +327,7 @@ export async function addAbono(input: { lineId: string; month: number; amount: s
     const id = await insertManualTx(s, { accountId: d.accountId, date: d.date, amountCents: -abs, description: line.name, categoryId: line.categoryId, lineId: line.id, kind: "normal", note: "" });
     await touchWeek(s);
     await countChallenge(s, "expense", id); // Retos: "registrar un gasto" (nunca lanza)
-    revalidatePath("/(app)/plan/mes/[mes]", "page");
+    revalidatePath("/plan");
     return ok({ id });
   });
 }
@@ -352,7 +352,7 @@ export async function setLineClosed(input: { lineId: string; month: number; clos
       if (r.error.code === "PGRST205" || r.error.code === "42P01") return fail(m.abono.closeSoon);
       throw new Error(`db: ${r.error.message}`);
     }
-    revalidatePath("/(app)/plan/mes/[mes]", "page");
+    revalidatePath("/plan");
     return ok(undefined);
   });
 }

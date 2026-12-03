@@ -42,7 +42,7 @@ export const M = {
       closeSoon: "\"Dar por cerrado\" llega muy pronto. Por ahora puedes registrar abonos.",
     },
     grid: {
-      aria: "Plan de {year}, mes a mes", concept: "Concepto", total: "Total", in: "Entra", out: "Sale", net: "Flujo de caja", seeMonth: "Ver plan vs. real de {month}",
+      aria: "Plan de {year}, mes a mes", concept: "Concepto", total: "Total", in: "Entra", out: "Sale", net: "Flujo de caja",
       cellAria: "{line} {month}", newTag: "NUEVO", passiveTag: "Pasivo", editLine: "Editar {name}", invalid: "Eso no es un monto.",
       paid: "Pagado", partial: "Parcial", over: "De más", paidTx: "Pagado con un movimiento. Para cambiarlo, edita el movimiento.",
       mark: "Marcar pagado: {line}, {month}", undo: "Volver a pendiente: {line}, {month}", markShort: "Marcar pagado", undoShort: "Deshacer",
@@ -111,6 +111,7 @@ export const M = {
       link: "No encontramos eso para unirlo. Elige otra opción.",
     },
     mes: {
+      summary: "Cómo va {month}",
       meta: "Detalle del mes", back: "‹ Plan anual · detalle del mes", backShort: "‹ Plan anual", vsReal: "Plan vs. real", title: "{month} {year}",
       prev: "Mes anterior", next: "Mes siguiente", adjust: "Ajustar en Plan anual",
       progress: "Avance del mes", paidOf: "Pagado de {amount} planeados", paidOfShort: "Pagado de {amount}",
@@ -171,7 +172,7 @@ export const M = {
       closeSoon: "\"Close it\" is coming very soon. For now you can record payments.",
     },
     grid: {
-      aria: "{year} plan, month by month", concept: "Item", total: "Total", in: "In", out: "Out", net: "Cash flow", seeMonth: "See plan vs. actual for {month}",
+      aria: "{year} plan, month by month", concept: "Item", total: "Total", in: "In", out: "Out", net: "Cash flow",
       cellAria: "{line} {month}", newTag: "NEW", passiveTag: "Passive", editLine: "Edit {name}", invalid: "That's not an amount.",
       paid: "Paid", partial: "Partial", over: "Over", paidTx: "Paid with a transaction. To change it, edit the transaction.",
       mark: "Mark paid: {line}, {month}", undo: "Set back to pending: {line}, {month}", markShort: "Mark paid", undoShort: "Undo",
@@ -240,6 +241,7 @@ export const M = {
       link: "We couldn't find that to link it. Pick another option.",
     },
     mes: {
+      summary: "How {month} is going",
       meta: "Month detail", back: "‹ Yearly plan · month detail", backShort: "‹ Yearly plan", vsReal: "Plan vs. actual", title: "{month} {year}",
       prev: "Previous month", next: "Next month", adjust: "Adjust in yearly plan",
       progress: "Month progress", paidOf: "Paid of {amount} planned", paidOfShort: "Paid of {amount}",

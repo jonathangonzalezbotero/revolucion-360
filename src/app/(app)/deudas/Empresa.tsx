@@ -17,7 +17,7 @@ type Props = {
   unclassified: Entry[]; recent: Entry[]; year: number; today: ISODate; canEdit: boolean; m: DeudasMessages; fmt: MoneyFormat; locale: Locale;
 };
 
-/** Cuenta con la empresa: sección avanzada plegada. Se abre sola al llegar con /deudas#empresa (enlace del Inicio). */
+/** Cuenta con la empresa: sección avanzada plegada. Se abre sola al llegar con /impuestos#empresa (enlace del Inicio). */
 export function Empresa(p: Props) {
   const { m, fmt, locale, sum, canEdit } = p;
   const toast = useToast();

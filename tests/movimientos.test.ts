@@ -97,6 +97,13 @@ describe("lista y totales del filtro", () => {
     expect(filterTotals(rows, { ...NO_FILTER, state: "transfer" })).toEqual({ count: 1, inCents: 0, outCents: 0 });
     expect(filterTotals(rows, { ...NO_FILTER, state: "manual" }).count).toBe(3);
   });
+  it("\"Sin concepto del plan\": lo que no está unido al plan, sin transferencias; con \"Coinciden\" y transferencias suman todo", () => {
+    const sin = rows.filter((r) => matchRow(r, { ...NO_FILTER, state: "sinplan" }));
+    expect(sin.length).toBeGreaterThan(0);
+    for (const r of sin) { expect(r.kind).toBe("normal"); expect(r.lineId).toBeNull(); expect(r.parts.every((p) => !p.lineId)).toBe(true); }
+    const n = (state: "plan" | "transfer") => rows.filter((r) => matchRow(r, { ...NO_FILTER, state })).length;
+    expect(sin.length + n("plan") + n("transfer")).toBe(rows.length);
+  });
   it("busca por descripción sin importar tildes ni mayúsculas, y también en el texto del banco", () => {
     const cafe = rows.find((r) => r.id === "rev") as MovRow;
     expect(matchRow(cafe, { ...NO_FILTER, q: "CAFE" })).toBe(true);

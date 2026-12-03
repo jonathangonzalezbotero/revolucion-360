@@ -237,7 +237,7 @@ export async function settleDebtLine(input: unknown) {
 
 // ───────── Impuestos ─────────
 export async function setTaxEnabled(input: unknown) {
-  return run({ feature: "deudas", revalidate: ["/deudas"] }, async (s) => {
+  return run({ feature: "deudas", revalidate: ["/impuestos", "/patrimonio"] }, async (s) => {
     const p = z.object({ enabled: z.boolean() }).safeParse(input);
     if (!p.success) return fail(s.t.errors.generic);
     must(await s.supabase.from("tax_settings").upsert({ user_id: s.userId, enabled: p.data.enabled, updated_at: new Date().toISOString() }, { onConflict: "user_id" }).select("user_id"));
@@ -246,7 +246,7 @@ export async function setTaxEnabled(input: unknown) {
 }
 
 export async function setTaxPercent(input: unknown) {
-  return run({ feature: "deudas", revalidate: ["/deudas"] }, async (s) => {
+  return run({ feature: "deudas", revalidate: ["/impuestos", "/patrimonio"] }, async (s) => {
     const p = z.object({ percent: z.string().max(12) }).safeParse(input);
     const bps = p.success ? parsePercent(p.data.percent) : null;
     if (bps === null) return fail(M[s.locale].errPct);
@@ -256,7 +256,7 @@ export async function setTaxPercent(input: unknown) {
 }
 
 export async function addTaxEntry(input: unknown) {
-  return run({ feature: "deudas", revalidate: ["/deudas", "/inicio"] }, async (s) => {
+  return run({ feature: "deudas", revalidate: ["/impuestos", "/inicio"] }, async (s) => {
     const p = z.object({ kind: z.enum(["ingreso", "apartado", "pago"]), amount: z.string().max(40), date: z.union([Day, z.literal("")]).default(""), note: z.string().trim().max(120).default("") }).safeParse(input);
     const amount = p.success ? parseMoney(p.data.amount) : null;
     if (!p.success || amount === null || amount <= 0) return fail(s.t.errors.amount);
@@ -267,7 +267,7 @@ export async function addTaxEntry(input: unknown) {
 }
 
 export async function deleteTaxEntry(input: unknown) {
-  return run({ feature: "deudas", revalidate: ["/deudas"] }, async (s) => {
+  return run({ feature: "deudas", revalidate: ["/impuestos", "/patrimonio"] }, async (s) => {
     const p = z.object({ id: Id }).safeParse(input);
     if (!p.success) return fail(s.t.errors.generic);
     const rows = must(await s.supabase.from("tax_entries").delete().eq("id", p.data.id).select("id"));
@@ -279,7 +279,7 @@ export async function deleteTaxEntry(input: unknown) {
 const Class = z.enum(["sin_clasificar", ...COMPANY_CLASSES]);
 
 export async function addCompanyEntry(input: unknown) {
-  return run({ feature: "deudas", revalidate: ["/deudas", "/inicio"] }, async (s) => {
+  return run({ feature: "deudas", revalidate: ["/impuestos", "/inicio"] }, async (s) => {
     const p = z.object({ kind: z.enum(["aporte", "retiro"]), amount: z.string().max(40), date: z.union([Day, z.literal("")]).default(""), cls: Class.default("sin_clasificar"), note: z.string().trim().max(120).default("") }).safeParse(input);
     const amount = p.success ? parseMoney(p.data.amount) : null;
     if (!p.success || amount === null || amount <= 0) return fail(s.t.errors.amount);
@@ -292,7 +292,7 @@ export async function addCompanyEntry(input: unknown) {
 }
 
 export async function classifyCompanyEntry(input: unknown) {
-  return run({ feature: "deudas", revalidate: ["/deudas", "/inicio"] }, async (s) => {
+  return run({ feature: "deudas", revalidate: ["/impuestos", "/inicio"] }, async (s) => {
     const p = z.object({ id: Id, cls: z.enum(COMPANY_CLASSES) }).safeParse(input);
     if (!p.success) return fail(M[s.locale].pickClass);
     const rows = must(await s.supabase.from("company_entries").update({ class: p.data.cls }).eq("id", p.data.id).eq("kind", "retiro").select("id"));
@@ -301,7 +301,7 @@ export async function classifyCompanyEntry(input: unknown) {
 }
 
 export async function deleteCompanyEntry(input: unknown) {
-  return run({ feature: "deudas", revalidate: ["/deudas", "/inicio"] }, async (s) => {
+  return run({ feature: "deudas", revalidate: ["/impuestos", "/inicio"] }, async (s) => {
     const p = z.object({ id: Id }).safeParse(input);
     if (!p.success) return fail(s.t.errors.generic);
     const rows = must(await s.supabase.from("company_entries").delete().eq("id", p.data.id).select("id"));

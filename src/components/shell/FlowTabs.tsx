@@ -5,18 +5,18 @@ import { flowSubTabs, type SubTabKey } from "./nav-lib";
 import css from "./flow-tabs.module.css";
 
 const T = {
-  es: { aria: "Secciones de Flujo de caja", plan: "Plan", vsreal: "Vs. real", cierre: "Cierre", gastos: "Gastos", pending: "Hay un mes por cerrar" },
-  en: { aria: "Cash flow sections", plan: "Plan", vsreal: "Vs. actual", cierre: "Close", gastos: "Spending", pending: "A month is waiting to be closed" },
+  es: { aria: "Secciones de Flujo de caja", plan: "Plan", cierre: "Cierre", gastos: "Gastos", pending: "Hay un mes por cerrar" },
+  en: { aria: "Cash flow sections", plan: "Plan", cierre: "Close", gastos: "Spending", pending: "A month is waiting to be closed" },
 } as const;
 
 /**
- * Pestañas chicas de Flujo de caja (Plan · Vs. real · Cierre · Gastos), debajo de la barra superior. Las oculta lo que admin apagó.
+ * Pestañas chicas de Flujo de caja (Plan · Gastos · Cierre), debajo de la barra superior. Las oculta lo que admin apagó.
  * `pending`: si la página ya sabe si hay un mes por cerrar, lo pasa; si no, se consulta aquí.
  */
 export async function FlowTabs({ s, active, pending }: { s: Session; active: SubTabKey; pending?: boolean }) {
   const t = T[s.locale];
   const menu = s.config.menu;
-  const tabs = flowSubTabs(menu, `/plan/mes/${s.month}`);
+  const tabs = flowSubTabs(menu);
   if (tabs.length === 0) return null;
   const due = tabs.some((x) => x.key === "cierre") && (pending ?? (await closureTarget(s)) !== null);
   return (

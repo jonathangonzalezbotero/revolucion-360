@@ -55,6 +55,7 @@ export default async function PerfilPage() {
         <PersonalForm m={m} name={s.profile.name} lastName={extra.last_name} phone={extra.phone} email={extra.email} verified={!!user?.email_confirmed_at} pendingEmail={user?.new_email ?? null}
           initial={(s.profile.name || s.profile.email).trim().charAt(0).toUpperCase()} />
         <PlanSummary s={s} m={m} />
+        {s.config.menu.deudas === "on" ? <TaxesLink m={m} freelance={term(s, "freelance", (myCountry?.terms ?? {}) as Record<string, string>)} /> : null}
       </div>
     ),
     region: (
@@ -125,6 +126,20 @@ function PlanSummary({ s, m }: { s: Session; m: PerfilMessages }) {
       </div>
       {text ? <p className="small" style={{ color: "var(--tinta-2)", lineHeight: 1.5 }}>{text}</p> : null}
       <Link href="/suscripcion" className="link" style={{ alignSelf: "flex-start", fontSize: 14, minHeight: 44, display: "inline-flex", alignItems: "center" }}>{m.plan.see}</Link>
+    </section>
+  );
+}
+
+/**
+ * "¿Cobras con ABN o tienes empresa?" (Jonathan, 3 dic 2026): "Impuestos y empresa" solo sale en el menú a quien ya la usa,
+ * así que aquí siempre queda la puerta de entrada para quien empieza a facturar o abre una empresa a mitad de año.
+ */
+function TaxesLink({ m, freelance }: { m: PerfilMessages; freelance: string }) {
+  return (
+    <section aria-labelledby="impuestos-h" id="impuestos" className={css.section} style={{ gap: 10 }}>
+      <h2 id="impuestos-h" style={{ fontSize: 17 }}>{fill(m.taxes.title, { freelance })}</h2>
+      <p className="small" style={{ color: "var(--tinta-2)", lineHeight: 1.5, margin: 0 }}>{fill(m.taxes.text, { freelance })}</p>
+      <Link href="/impuestos" className="link" style={{ alignSelf: "flex-start", fontSize: 14, minHeight: 44, display: "inline-flex", alignItems: "center" }}>{m.taxes.open}</Link>
     </section>
   );
 }

@@ -37,8 +37,8 @@ describe("plan: año y meses", () => {
   it("arma los enlaces sin ?anio= en el año en curso", () => {
     expect(planHref(2026, 2026)).toBe("/plan");
     expect(planHref(2027, 2026)).toBe("/plan?anio=2027");
-    expect(monthHref(2026, 11, 2026)).toBe("/plan/mes/11");
-    expect(monthHref(2025, 3, 2026)).toBe("/plan/mes/3?anio=2025");
+    expect(monthHref(2026, 11, 2026)).toBe("/plan?mes=11");
+    expect(monthHref(2025, 3, 2026)).toBe("/plan?mes=3&anio=2025");
   });
   it("pasa de diciembre a enero y se detiene en el borde", () => {
     expect(adjacentMonth(2026, 12, 1, 2026)).toEqual({ year: 2027, month: 1 });

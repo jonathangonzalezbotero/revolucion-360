@@ -12,7 +12,7 @@ describe("activeTab (barra inferior)", () => {
     for (const p of ["/plan", "/plan/mes/3", "/movimientos", "/proyeccion", "/analisis", "/cierre", "/dia-de-pago", "/movimientos/importar"]) expect(activeTab(p)).toBe("flujo");
   });
   it("cuentas, metas, deudas, inversiones y libertad marcan Patrimonio", () => {
-    for (const p of ["/patrimonio", "/cuentas", "/metas", "/deudas", "/inversiones", "/libertad", "/cuentas/abc"]) expect(activeTab(p)).toBe("patrimonio");
+    for (const p of ["/patrimonio", "/cuentas", "/metas", "/deudas", "/impuestos", "/inversiones", "/libertad", "/cuentas/abc"]) expect(activeTab(p)).toBe("patrimonio");
   });
   it("Academia marca Aprender; Retos marca Patrimonio", () => {
     expect(activeTab("/academia")).toBe("aprender");
@@ -53,22 +53,22 @@ describe("menú lateral de Flujo de caja", () => {
 });
 
 describe("pestañas chicas de Flujo de caja", () => {
-  const keys = (m: Parameters<typeof flowSubTabs>[0]) => flowSubTabs(m, "/plan/mes/3").map((t) => t.key);
-  it("las cuatro, en orden, con su destino", () => {
-    expect(flowSubTabs({}, "/plan/mes/3")).toEqual([
-      { key: "plan", href: "/plan" }, { key: "vsreal", href: "/plan/mes/3" }, { key: "gastos", href: "/movimientos" }, { key: "cierre", href: "/cierre" },
+  const keys = (m: Parameters<typeof flowSubTabs>[0]) => flowSubTabs(m).map((t) => t.key);
+  it("las tres, en orden, con su destino (sin \"Vs. real\" desde el 3 dic 2026)", () => {
+    expect(flowSubTabs({})).toEqual([
+      { key: "plan", href: "/plan" }, { key: "gastos", href: "/movimientos" }, { key: "cierre", href: "/cierre" },
     ]);
   });
   it("Gastos siempre está (no depende del modo)", () => expect(keys({})).toContain("gastos"));
-  it("oculta la que admin apagó; Plan apagado quita Plan y Vs. real", () => {
-    expect(keys({ cierre: "off" })).toEqual(["plan", "vsreal", "gastos"]);
-    expect(keys({ movimientos: "off" })).toEqual(["plan", "vsreal", "cierre"]);
+  it("oculta la que admin apagó; Plan apagado quita Plan", () => {
+    expect(keys({ cierre: "off" })).toEqual(["plan", "gastos"]);
+    expect(keys({ movimientos: "off" })).toEqual(["plan", "cierre"]);
     expect(keys({ plan: "off" })).toEqual(["gastos", "cierre"]);
   });
   it("una sección \"pronto\" se ve", () => expect(keys({ cierre: "soon" })).toContain("cierre"));
   it("subTabOf marca la activa; las hijas hondas no", () => {
     expect(subTabOf("/plan")).toBe("plan");
-    expect(subTabOf("/plan/mes/5")).toBe("vsreal");
+    expect(subTabOf("/plan/mes/5")).toBeNull(); // la ruta vieja solo redirige al Plan anual
     expect(subTabOf("/cierre")).toBe("cierre");
     expect(subTabOf("/movimientos")).toBe("gastos");
     expect(subTabOf("/movimientos/importar")).toBeNull();
@@ -126,7 +126,7 @@ describe("recorrido", () => {
 describe("barra superior (izquierda)", () => {
   it("Inicio muestra el logo", () => expect(barLeft("/inicio")).toEqual({ kind: "home" }));
   it("secciones de Patrimonio: ‹ Patrimonio a /patrimonio", () => {
-    for (const p of ["/cuentas", "/metas", "/retos", "/deudas", "/inversiones", "/libertad", "/metas/abc"]) expect(barLeft(p)).toEqual({ kind: "group", group: "patrimonio", href: "/patrimonio" });
+    for (const p of ["/cuentas", "/metas", "/retos", "/deudas", "/impuestos", "/inversiones", "/libertad", "/metas/abc"]) expect(barLeft(p)).toEqual({ kind: "group", group: "patrimonio", href: "/patrimonio" });
   });
   it("secciones hijas de Flujo de caja sin pestaña: ‹ Plan anual a /plan", () => {
     for (const p of ["/proyeccion", "/analisis", "/dia-de-pago"]) expect(barLeft(p)).toEqual({ kind: "parent", key: "plan", href: "/plan" });

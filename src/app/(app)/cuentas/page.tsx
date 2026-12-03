@@ -61,7 +61,7 @@ export default async function CuentasPage() {
     <Cuentas
       accounts={views} goals={activeGoals} fmt={s.fmt} locale={s.locale} canEdit={s.canEdit} m={m} t={s.t.actions}
       totals={{ net: netWorth(accounts), avail: cashToday(accounts), cards: cardDebt(accounts), businessOut: accounts.some((a) => a.kind === "business" && !a.inNetworth) }}
-      company={term(s, "company")} auRule={s.profile.country === "AU"} companyHref={s.config.menu.deudas === "on" ? "/deudas#empresa" : null}
+      company={term(s, "company")} auRule={s.profile.country === "AU"} companyHref={s.config.menu.deudas === "on" ? "/impuestos#empresa" : null}
       movHref={s.config.menu.movimientos === "on" ? "/movimientos" : null}
     />
   );
